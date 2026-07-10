@@ -33,7 +33,7 @@ class DatabaseSeeder extends Seeder
             'email' => env('SIMAQ_ADMIN_EMAIL', 'admin@simaq.test'),
         ], [
             'role_id' => $superAdminRole->id,
-            'name' => env('SIMAQ_ADMIN_NAME', 'Super Admin SIMAQ'),
+            'name' => env('SIMAQ_ADMIN_NAME', 'Super Admin HAQU'),
             'username' => env('SIMAQ_ADMIN_USERNAME', 'superadmin'),
             'password' => env('SIMAQ_ADMIN_PASSWORD', 'password'),
             'status' => UserStatus::Active->value,

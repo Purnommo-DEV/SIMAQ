@@ -33,6 +33,6 @@ class FoundationNavigationTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Dashboard')
-            ->assertSee('Admin SIMAQ');
+            ->assertSee('Admin HAQU');
     }
 }

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Laporan - SIMAQ')
+@section('title', 'Laporan - HAQU')
 @section('page-title', 'Laporan')
 
 @section('content')

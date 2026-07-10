@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'User Management - SIMAQ')
+@section('title', 'User Management - HAQU')
 @section('page-title', 'User Management')
 
 @section('content')

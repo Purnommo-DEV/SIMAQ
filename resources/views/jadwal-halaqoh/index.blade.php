@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Jadwal Halaqoh - SIMAQ')
+@section('title', 'Jadwal Halaqoh - HAQU')
 @section('page-title', 'Jadwal Halaqoh')
 
 @section('content')

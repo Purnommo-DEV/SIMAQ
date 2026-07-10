@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Catatan Belajar Peserta - SIMAQ')
+@section('title', 'Catatan Belajar Peserta - HAQU')
 @section('page-title', 'Catatan Belajar Peserta')
 
 @section('content')

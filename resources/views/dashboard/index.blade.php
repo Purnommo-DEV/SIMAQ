@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard - SIMAQ')
+@section('title', 'Dashboard - HAQU')
 @section('page-title', 'Dashboard')
 
 @section('content')
@@ -59,7 +59,7 @@
                     {{ $greeting }}
                 </h1>
                 <p class="mt-3 max-w-2xl text-sm font-medium leading-6 text-emerald-50/82">
-                    Semoga setiap catatan belajar hari ini menjadi amal yang rapi, mudah ditelusuri, dan bermanfaat untuk perjalanan belajar Al-Qur'an peserta.
+                    Semoga setiap catatan pembelajaran yang tersimpan menjadi dokumentasi yang tertata, mudah ditelusuri, serta bermanfaat dalam mendukung perjalanan belajar Al-Qur'an setiap peserta.
                 </p>
 
                 <div class="mt-5 grid min-w-0 gap-3 md:grid-cols-3">

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'FAQ - SIMAQ')
+@section('title', 'FAQ - HAQU')
 @section('page-title', 'FAQ')
 
 @php

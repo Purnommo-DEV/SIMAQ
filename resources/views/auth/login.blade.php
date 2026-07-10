@@ -1,12 +1,12 @@
 @extends('layouts.guest')
 
-@section('title', 'Masuk - SIMAQ')
+@section('title', 'Masuk - HAQU')
 
 @section('content')
     <x-card>
         <div class="mb-6">
             <h2 class="text-xl font-semibold text-slate-900">Masuk</h2>
-            <p class="mt-2 text-sm text-slate-600">Gunakan akun yang telah terdaftar di SIMAQ.</p>
+            <p class="mt-2 text-sm text-slate-600">Gunakan akun yang telah terdaftar di HAQU.</p>
         </div>
 
         @if (session('status'))
