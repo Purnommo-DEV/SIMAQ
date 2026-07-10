@@ -1,1 +1,29 @@
 import './bootstrap';
+import { SimaqAjax } from './helpers/ajax';
+import { SimaqAlert } from './helpers/alert';
+import { SimaqDataTable } from './helpers/datatable';
+import { SimaqForm } from './helpers/form';
+import { SimaqLoading } from './helpers/loading';
+import './modules/absensi';
+import './modules/foundation';
+import './modules/faq';
+import './modules/guru';
+import './modules/halaqoh';
+import './modules/jadwal-halaqoh';
+import './modules/jurnal-pembinaan';
+import './modules/keanggotaan-halaqoh';
+import './modules/laporan';
+import './modules/peserta';
+import './modules/profile';
+import './modules/pwa';
+import './modules/roles';
+import './modules/timeline-peserta';
+import './modules/users';
+
+window.Simaq = {
+    ajax: SimaqAjax,
+    alert: SimaqAlert,
+    datatable: SimaqDataTable,
+    form: SimaqForm,
+    loading: SimaqLoading,
+};

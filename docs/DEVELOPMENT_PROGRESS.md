@@ -1,0 +1,482 @@
+# Development Progress
+
+Version: SIMAQ V1 Halaqoh
+
+## Completed
+- [x] Dokumentasi
+- [x] Laravel 12 Setup
+- [x] Git Repository
+- [x] Branch v1-halaqoh
+- [x] Foundation structure
+- [x] Authentication login/logout
+- [x] Emerald application layout
+- [x] Reusable Blade components
+- [x] JavaScript helpers for AJAX, DataTables, alert, form, loading
+- [x] Foundation tests
+- [x] Master Guru
+- [x] Master Peserta
+- [x] Master Halaqoh
+- [x] Keanggotaan Halaqoh
+- [x] Jadwal Halaqoh
+- [x] Absensi
+- [x] Jurnal Pembinaan
+- [x] Timeline Peserta
+- [x] Dashboard
+- [x] Laporan
+- [x] System Administration
+- [x] UX Polish + PWA
+- [x] FAQ Management
+
+## Last Completed
+FAQ Management selesai pada 2026-07-09.
+
+Foundation implemented:
+- Role foundation: roles table, Role model, RoleSeeder, user role/status fields.
+- Authentication: LoginRequest, LoginService, AuthenticatedSessionController, auth routes.
+- Layout: guest layout, app layout, mobile sidebar, dashboard entry page.
+- Shared UI components: button, card, input, label, badge, modal, page header, stat card, empty state, sidebar link.
+- Shared JavaScript: jQuery bootstrap, CSRF setup, AJAX helper, DataTables helper, alert helper, form helper, loading helper, foundation UI module.
+- Testing: authentication and foundation navigation feature tests.
+
+Master Guru implemented:
+- Migration: teachers table with soft deletes and indexes.
+- Model: Teacher with casts, active/inactive scopes, factory.
+- Policy: TeacherPolicy for Super Admin/Admin master-data access.
+- Form Request: StoreGuruRequest and UpdateGuruRequest.
+- Service: GuruService for server-side DataTables, store, update, soft delete.
+- Controller: Master/GuruController with policy authorization and JSON AJAX response.
+- Route: guru.index, guru.datatable, guru.store, guru.show, guru.update, guru.destroy.
+- Blade: guru index, modal create/edit/show, form partial, status badge, action buttons.
+- JavaScript: guru.js module for AJAX CRUD, filter/search, DataTables reload, SweetAlert delete confirmation.
+- Tests: GuruManagementTest covers index, authorization, DataTables, store, validation, show, update, soft delete.
+
+Master Peserta implemented:
+- Migration: participants table with gender, phone, address, joined_at, status, soft deletes, and indexes.
+- Model: Participant with casts, active/inactive scopes, factory.
+- Policy: ParticipantPolicy for Super Admin/Admin master-data access.
+- Form Request: StorePesertaRequest and UpdatePesertaRequest.
+- Service: PesertaService for server-side DataTables, duplicate master-data guard, store, update, soft delete.
+- Controller: Master/PesertaController with policy authorization and JSON AJAX response.
+- Route: peserta.index, peserta.datatable, peserta.store, peserta.show, peserta.update, peserta.destroy.
+- Blade: peserta index, modal create/edit/show, form partial, status badge, action buttons.
+- JavaScript: peserta.js module for AJAX CRUD, gender/status filter, search, DataTables reload, SweetAlert delete confirmation.
+- Tests: PesertaManagementTest covers index, authorization, no participant.group_id, DataTables, store, validation, duplicate rejection, show, update, soft delete.
+
+Master Halaqoh implemented:
+- Migration: programs table and groups table with program_id, teacher_id, location, day, start_time, end_time, status, soft deletes, and indexes.
+- Seed: ProgramSeeder creates default HALAQOH program.
+- Model: Program and Group with relationships, casts, active/inactive scopes, and GroupFactory.
+- Policy: GroupPolicy for Super Admin/Admin master-data access.
+- Form Request: StoreHalaqohRequest and UpdateHalaqohRequest.
+- Service: HalaqohService for HALAQOH-scoped server-side DataTables, duplicate group-name guard, store, update, soft delete.
+- Controller: Master/HalaqohController with policy authorization and JSON AJAX response.
+- Route: halaqoh.index, halaqoh.datatable, halaqoh.store, halaqoh.show, halaqoh.update, halaqoh.destroy.
+- Blade: halaqoh index, modal create/edit/show, form partial, status badge, action buttons.
+- JavaScript: halaqoh.js module for AJAX CRUD, teacher/day/status filters, search, DataTables reload, SweetAlert delete confirmation.
+- Tests: HalaqohManagementTest covers index, authorization, groups schema relation, DataTables, store, validation, duplicate rejection, show, update, soft delete.
+
+Keanggotaan Halaqoh implemented:
+- Migration: group_members table with participant_id, group_id, joined_at, left_at, status, timestamps, and membership indexes.
+- Model: GroupMember with casts, active/inactive scopes, participant and group relationships, and GroupMemberFactory.
+- Relations: Participant and Group now expose memberships and many-to-many group_members relation.
+- Policy: GroupMemberPolicy for Super Admin/Admin membership management.
+- Form Request: StoreKeanggotaanHalaqohRequest and UpdateKeanggotaanHalaqohRequest.
+- Service: KeanggotaanHalaqohService for server-side DataTables, active duplicate guard per participant/group, lifecycle date normalization, store, update, and deactivate without deleting history.
+- Controller: Master/KeanggotaanHalaqohController with policy authorization and JSON AJAX response.
+- Route: keanggotaan-halaqoh.index, keanggotaan-halaqoh.datatable, keanggotaan-halaqoh.store, keanggotaan-halaqoh.show, keanggotaan-halaqoh.update, keanggotaan-halaqoh.destroy.
+- Blade: keanggotaan-halaqoh index, modal create/edit/show, form partial, status badge, and action buttons.
+- JavaScript: keanggotaan-halaqoh.js module for AJAX CRUD, participant/group/status filters, search, DataTables reload, and SweetAlert deactivate confirmation.
+- Tests: KeanggotaanHalaqohManagementTest covers index, authorization, schema relation, DataTables, multi-keanggotaan, duplicate active rejection, validation, show, update, deactivate without deleting history.
+
+Jadwal Halaqoh implemented:
+- Foundation adjustment: users table now has nullable teacher_id to map Guru role users to master Teacher for operational policy scope.
+- Migration: schedules table with group_id, schedule_date, start_time, end_time, location, topic, notes, status, timestamps, and schedule indexes.
+- Model: Schedule with casts, active/inactive scopes, group relationship, and ScheduleFactory.
+- Relation: Group now exposes schedules; User now belongs to Teacher; Teacher now has one User.
+- Policy: SchedulePolicy allows Super Admin/Admin management and Guru read access to own teacher scope.
+- Form Request: StoreJadwalHalaqohRequest and UpdateJadwalHalaqohRequest.
+- Service: JadwalHalaqohService for server-side DataTables, teacher-scoped visibility, active duplicate slot guard, group filter options, store, update, and deactivate without deleting history.
+- Controller: Activity/JadwalHalaqohController with policy authorization and JSON AJAX response.
+- Route: jadwal-halaqoh.index, jadwal-halaqoh.datatable, jadwal-halaqoh.store, jadwal-halaqoh.show, jadwal-halaqoh.update, jadwal-halaqoh.destroy.
+- Blade: jadwal-halaqoh index, modal create/edit/show, form partial, status badge, and action buttons.
+- JavaScript: jadwal-halaqoh.js module for AJAX CRUD, group/date/status filters, search, DataTables reload, and SweetAlert deactivate confirmation.
+- Tests: JadwalHalaqohManagementTest covers index, teacher scope, schema, DataTables, store, validation, duplicate slot rejection, show, update, deactivate without deleting history, and teacher write denial.
+
+Absensi implemented:
+- Enum: AttendanceStatus with Present, Permission, Sick, and Absent labels.
+- Migration: attendance_sessions table with group_id, teacher_id, meeting_date, topic, notes, timestamps, and indexes.
+- Migration: attendance_details table with attendance_session_id, participant_id, status, remark, timestamps, unique attendance detail key, and indexes.
+- Model: AttendanceSession and AttendanceDetail with relationships, casts, scopes, and factories.
+- Relations: Group, Teacher, and Participant now expose attendance relationships.
+- Policy: AttendanceSessionPolicy allows Super Admin/Admin full access, Guru read/create/update access for own teacher scope, and admin-only delete.
+- Form Request: StoreAbsensiRequest and UpdateAbsensiRequest validate header and nested participant status details.
+- Service: AbsensiService handles server-side DataTables with status summary counts, teacher-scoped visibility, active membership validation by meeting date, duplicate group/date guard, transactional store/update, and controlled delete.
+- Controller: Activity/AbsensiController with policy authorization, member loading endpoint, and JSON AJAX response.
+- Route: absensi.index, absensi.datatable, absensi.members, absensi.store, absensi.show, absensi.update, absensi.destroy.
+- Blade: absensi index, modal create/edit/show, form partial with dynamic participant details, and action buttons.
+- JavaScript: absensi.js module for AJAX CRUD, member loading, nested detail fields, search/date/group filters, DataTables reload, and SweetAlert delete confirmation.
+- Tests: AbsensiManagementTest covers index, teacher scope, schema, member loading, DataTables summaries, store, validation, duplicate group/date rejection, membership enforcement, show, update, admin delete, and teacher write-scope denial.
+
+Jurnal Pembinaan implemented:
+- Migration: participant_journals table with participant_id, group_id, teacher_id, journal_date, topic, note, next_target, timestamps, and journal indexes.
+- Model: ParticipantJournal with relationships, casts, scope, and ParticipantJournalFactory.
+- Relations: Participant, Group, and Teacher now expose participant journal relationships.
+- Policy: ParticipantJournalPolicy allows Super Admin/Admin full access, Guru read access for participants in own halaqoh, Guru update only for own teacher journal, and denies delete because journals are permanent history.
+- Form Request: StoreJurnalPembinaanRequest and UpdateJurnalPembinaanRequest.
+- Service: JurnalPembinaanService handles server-side DataTables, teacher-scoped cross-halaqoh journal visibility by participant, participant loading by group/date, membership validation, store, and update.
+- Controller: Activity/JurnalPembinaanController with policy authorization, participant loading endpoint, and JSON AJAX response.
+- Route: jurnal-pembinaan.index, jurnal-pembinaan.datatable, jurnal-pembinaan.participants, jurnal-pembinaan.store, jurnal-pembinaan.show, jurnal-pembinaan.update, jurnal-pembinaan.destroy.
+- Blade: jurnal-pembinaan index, modal create/edit/show, form partial, and action buttons.
+- JavaScript: jurnal-pembinaan.js module for AJAX CRUD, participant loading, search/group/participant/date filters, DataTables reload, and modal detail/edit.
+- Tests: JurnalPembinaanManagementTest covers index, teacher scope, schema, participant loading, DataTables, cross-halaqoh teacher visibility, store, validation, membership enforcement, show, update, owner update rule, delete denial, and permanent-history retention.
+
+Timeline Peserta implemented:
+- No new migration/model by design; timeline reads permanent history from participant_journals as required by BR-003 and PRD Timeline Pembinaan.
+- Policy: ParticipantPolicy now has viewTimelineAny for Timeline access without opening Master Peserta index to Guru; ParticipantPolicy view allows Guru to view participants in own halaqoh.
+- Service: TimelinePesertaService provides teacher-scoped participant DataTables and chronological cross-halaqoh journal timeline.
+- Controller: Activity/TimelinePesertaController with policy authorization and JSON AJAX response.
+- Route: timeline-peserta.index, timeline-peserta.datatable, timeline-peserta.show.
+- Blade: timeline-peserta index, action partial, and timeline modal.
+- JavaScript: timeline-peserta.js module for DataTables search, AJAX timeline loading, and chronological card rendering.
+- Tests: TimelinePesertaTest covers admin access, Guru Timeline access without Master Peserta index access, DataTables counts/latest journal, teacher scope, cross-halaqoh timeline visibility, and unrelated participant denial.
+
+Dashboard implemented:
+- No new migration/model by design; dashboard aggregates existing master, schedule, attendance, and journal data.
+- Service: DashboardService now returns role-aware stats, today's schedules, and recent activities.
+- Admin dashboard: active teachers, active participants, active halaqoh, today's schedules, global today's schedule list, and recent activity feed.
+- Guru dashboard: own active halaqoh, own active participants, own today's schedules, own journals, scoped today's schedule list, and scoped recent activity feed.
+- Blade: dashboard index now renders real schedule cards and recent activity cards with empty states only when data is empty.
+- Tests: DashboardOverviewTest covers admin global dashboard data and teacher-scoped dashboard data.
+
+Laporan implemented:
+- No new migration/model by design; reports aggregate attendance_sessions, attendance_details, participants, group_members, and participant_journals.
+- Authorization: viewReports gate allows Super Admin/Admin only; Guru access is forbidden.
+- Service: LaporanService provides server-side DataTables for attendance recap, participant data, and journal history with search, filters, date range, ordering, and pagination.
+- Controller: Report/LaporanController keeps authorization and JSON row mapping thin while report logic stays in service.
+- Route: laporan.index, laporan.absensi.datatable, laporan.peserta.datatable, laporan.jurnal.datatable.
+- Blade: laporan index renders three responsive report panels for Rekap Absensi, Data Peserta, and Riwayat Pembinaan.
+- JavaScript: laporan.js initializes independent server-side DataTables, filters, search, and reset actions for each report.
+- Tests: LaporanManagementTest covers Admin access, Guru denial, attendance recap DataTables, participant report DataTables, and journal history DataTables.
+
+System Administration implemented:
+- Dependency: spatie/laravel-permission installed and configured with existing roles table as the role model source.
+- Migration: permission tables, user username/last_login_at fields, and existing-user username backfill.
+- Model: User now uses Spatie HasRoles while preserving legacy role_id and RoleCode helpers; Role extends Spatie Role and keeps code/description/status fields.
+- Permission source: PermissionCatalog defines source-code permissions grouped by module; permissions are seeded, not managed by CRUD.
+- Seeder: PermissionSeeder creates permissions, assigns defaults to Super Admin/Admin/Guru, and backfills Spatie role pivots for existing users.
+- User Management: migration-ready fields, UserPolicy, Store/Update/ResetPassword requests, UserManagementService, Admin/UserController, admin/users routes, Blade modals, AJAX CRUD, server-side DataTables, activate/deactivate, and reset password.
+- Role Management: RolePolicy, Store/Update requests, RoleManagementService, Admin/RoleController, admin/roles routes, Blade permission checklist grouped by module, AJAX CRUD, server-side DataTables, and protected default-role deletion.
+- Profile: profile view/update/password routes, requests, ProfileService, ProfileController, Blade forms, and AJAX submit handling.
+- Permission integration: route middleware aliases, permission middleware on existing module routes, permission-based policies for master/activity/report modules, and permission-aware sidebar/menu visibility.
+- Business-rule preservation: multi-halaqoh membership remains, teacher-owned absensi/jurnal access remains scoped, jurnal delete remains denied, timeline remains chronological across halaqoh, and history records remain append-only/permanent.
+- Tests: UserManagementTest, RoleManagementTest, and ProfileManagementTest added; full regression passes.
+- Browser QA: desktop User/Role/Profile pages verified; mobile 390px viewport verified with no horizontal overflow and no console errors.
+
+Verification:
+- php artisan test: passed, 107 tests, 489 assertions.
+- npm.cmd run build: passed.
+- vendor/bin/pint --test: passed.
+- php artisan migrate --force: passed.
+- php artisan db:seed --class=RoleSeeder --force: passed.
+- php artisan db:seed --class=PermissionSeeder --force: passed.
+- php artisan route:list: 76 routes.
+- Browser smoke: /admin/users, /admin/roles, /profile passed using seeded admin account.
+
+Safe architecture refactor Guru-as-User implemented:
+- Business rule update: Guru is now treated as User with role Guru for operational assignment; legacy Teacher model/table remains as compatibility bridge and is not deleted.
+- Migration: added nullable teacher_user_id to groups, attendance_sessions, and participant_journals; added participant_teacher_user pivot/history table for assigning one participant to one or more Guru users.
+- Compatibility: existing teacher_id fields remain populated; legacy Teacher records are safely bridged to active User role Guru where needed.
+- Halaqoh: assignment now accepts teacher_user_id, validates role Guru, stores teacher_user_id, and backfills legacy teacher_id.
+- Keanggotaan: active membership changes now sync participant-to-guru assignments without deleting history.
+- Jadwal, Absensi, Jurnal, Timeline, Dashboard, and Laporan now prefer teacher_user_id/user role Guru labels and retain teacher_id fallback for existing records.
+- Visibility: Guru sees groups/participants through user assignment and legacy fallback; Guru can see full participant history when assigned to that participant.
+- Ownership: Guru can update only participant_journals owned by their teacher_user_id, with legacy teacher_id fallback for old journals.
+- Permanence: Jurnal delete remains denied; timeline/history records are not removed.
+- Legacy Master Guru: existing CRUD remains available as a safe bridge and syncs active Teacher records to User role Guru.
+- Tests added: Halaqoh assignment to User role Guru without existing master Teacher; Jurnal multi-guru participant assignment visibility and update ownership rule.
+
+Safe refactor verification:
+- php -l on changed PHP files: passed.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- php artisan migrate --force: passed.
+- php artisan test: passed, 109 tests, 509 assertions.
+- vendor/bin/pint.bat: passed and formatted files.
+- npm.cmd run build: passed.
+- Browser smoke mobile width 319px: /laporan, /master/halaqoh, /activity/absensi, /activity/jurnal-pembinaan, /activity/timeline-peserta passed with DataTables wrappers, no horizontal overflow, and no console errors.
+- Browser smoke desktop 1366px: /laporan and /activity/jurnal-pembinaan passed with DataTables wrappers, no horizontal overflow, and no console errors.
+
+Design System V2 Islamic Premium implemented:
+- Scope honored: frontend/UI only; no database, route, controller, model, service, form request, policy, permission, or business rule changes.
+- Layout: main app shell redesigned with dark premium Islamic sidebar, glass topbar, subtle geometric pattern, profile block, date, notification visual, and search visual.
+- Guest/login layout: upgraded with premium background, brand treatment, and Islamic SaaS identity.
+- Components: application logo, page header, card, stat card, button, badge, input, label, modal, empty state, and sidebar link refreshed for consistent premium styling.
+- Dashboard: redesigned with greeting hero, Islamic welcome copy, quick actions, gradient stat cards, today's schedule, recent activities, visual progress cards, quote card, and prayer reminder visual.
+- DataTables: desktop table styling modernized with rounded containers, hover states, icon-only actions, modern pagination, and premium controls.
+- Mobile DataTables: generic frontend-only card renderer added in DataTables helper; desktop table layout is hidden on mobile and server-side DataTables behavior remains unchanged.
+- Timeline: participant timeline modal and journal cards redesigned into a premium vertical timeline.
+- Icon registry: Lucide icon set expanded to cover new visual components.
+
+Design System V2 verification:
+- npm.cmd run build: passed.
+- php artisan test: passed, 109 tests, 509 assertions.
+- vendor/bin/pint.bat --test: passed.
+- Browser QA mobile 390px: /dashboard, /admin/users, /master/guru, /activity/timeline-peserta, /laporan passed with no horizontal overflow and no console errors.
+- Browser QA desktop 1366px: /dashboard, /admin/users, /master/guru, /activity/timeline-peserta, /laporan passed with tables visible, mobile cards hidden, no horizontal overflow, no missing Lucide icons, and no console errors.
+
+Responsive UI bug fix implemented:
+- Scope honored: UI/frontend only; no database, route, controller, service, model, form request, policy, permission, or business-flow changes.
+- Sidebar drawer: hamburger now toggles open/close, close button works, backdrop click closes, menu click closes, ESC closes, body scroll is locked while drawer is open, and desktop resize clears stale drawer state.
+- Drawer mobile layout: header remains available above the drawer so the hamburger can toggle while the drawer is open; backdrop area is outside the drawer to prevent menu-click collisions.
+- Modal responsiveness: shared modal component now uses a bounded viewport-height panel with internal scroll, overscroll containment, and mobile-safe max width.
+- Card/layout overflow: shared responsive CSS now constrains cards, forms, DataTables wrappers, grid/flex children, and mobile record cards to prevent viewport overflow and clipped content.
+- Touch targets: mobile button-like controls and DataTables action/pagination buttons now meet the 44px minimum touch target.
+- Mobile DataTables: card renderer hardened with min-width guards, break-word content, wrapped detail rows, and card action wrapping; desktop tables remain hidden on mobile.
+
+Responsive UI verification:
+- npm.cmd run build: passed.
+- php artisan migrate --force: passed, nothing to migrate.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- php artisan test: passed, 109 tests, 509 assertions.
+- vendor/bin/pint.bat --test: passed.
+- Browser drawer QA at 390px: open, close button, hamburger toggle, backdrop close, ESC close, menu click close, body scroll lock, and no horizontal overflow passed.
+- Browser responsive audit batch: Dashboard and Master pages checked at 320px, 360px, 375px, 390px, 414px, 768px, 1024px, and 1440px; DataTables card view active on mobile with no table-layout exposure. A 40px DataTables pagination touch target was found and fixed to 44px.
+- Full browser sweep across every page/viewport was attempted but the browser automation runtime timed out on large batches; remaining validation was covered by targeted browser checks plus full Laravel/Vite regression.
+
+UI Bug Fix Only follow-up implemented:
+- Scope honored: UI/frontend only; no database, route, controller, service, model, form request, policy, permission, business-flow, or CRUD process changes.
+- Sidebar drawer state hardened with a single data-sidebar-state source of truth, namespaced listener rebinding, explicit translate3d transforms, reload/pageshow reset, and stale body-lock cleanup.
+- Mobile drawer layout now starts below the sticky header; the header remains above the drawer so it is not covered.
+- Vite asset order adjusted so SIMAQ app.css loads after vendor CSS from the JavaScript bundle; responsive DataTables overrides now win consistently.
+- DataTables search controls constrained to their container on mobile and desktop.
+- Mobile DataTables table layout forcibly hidden on mobile; generated card view remains the only visible record layout.
+- Mobile card renderer no longer renders the large avatar-initial box; title, subtitle, status badge, details, and actions are prioritized.
+- Pagination compacted with smaller font, padding, height, subtle border container, and clearer active page state.
+- Mobile header height, icon size, font sizing, and spacing reduced while keeping sticky behavior.
+- Dashboard cards/grid spacing hardened with min-width guards, responsive grid tracks, safer padding, and break-word text.
+
+UI Bug Fix Only verification:
+- npm.cmd run build: passed.
+- php artisan migrate --force: passed, nothing to migrate.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- vendor/bin/pint.bat --test: passed.
+- php artisan test: passed, 109 tests, 509 assertions.
+- Browser responsive sweep passed at 320px, 360px, 375px, 390px, 414px, 768px, 1024px, and 1440px for Dashboard and Laporan with no horizontal overflow, no content overflowers, sticky header active, and no search overflow.
+- Browser CRUD/mobile sweep passed at 390px for Guru, Peserta, Halaqoh, Keanggotaan Halaqoh, Users, and Timeline Peserta with DataTables card view active, table layout hidden, no avatar-initial box, compact pagination, and no horizontal overflow.
+- Browser drawer QA at 390px passed for hamburger open, backdrop close, close button, ESC close, menu navigation close, reload closed state, body scroll lock, and header above drawer.
+- Browser console error log: empty.
+
+UI Bug Fix V3 implemented:
+- Scope honored: UI/frontend only; no database, route, controller, service, model, form request, policy, permission, business-flow, CRUD, or design-system changes.
+- Sticky header root fix: replaced fragile sticky-in-scroll-shell behavior with a fixed app header and content top offset, avoiding Chromium/Opera sticky calculation issues with the app shell and overflow constraints.
+- Header scroll state: foundation JS now sets data-header-state from one scroll listener; shadow/border/background are applied only after scroll.
+- Sidebar root fix: foundation JS now uses data-sidebar-state as the only drawer source of truth through setSidebarState(), with explicit ARIA/body-lock/overlay updates and timeout cleanup.
+- Opera navigation hardening: drawer reset now runs on load, pageshow, pagehide, beforeunload, popstate, hashchange, resize, orientationchange, and media-query changes so bfcache/history navigation cannot restore stale open state.
+- Sidebar/header layering: mobile drawer starts below the fixed header; header remains z-50 while drawer is z-40.
+- Guru menu hidden from sidebar only; existing Guru routes, controllers, module, permissions, and tests are untouched.
+- Desktop DataTables header fixed: full-width layout table wrapper, full-width table, fixed table layout, full-width thead/tr background, and aligned th/td sizing.
+
+UI Bug Fix V3 verification:
+- npm.cmd run build: passed.
+- php artisan migrate --force: passed, nothing to migrate.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- vendor/bin/pint.bat --test: passed.
+- php artisan test: passed, 109 tests, 509 assertions.
+- Browser QA at 390px: header fixed top 0 before/after scroll, scroll shadow visible, no horizontal overflow, mobile DataTables card view active, Guru menu hidden.
+- Browser QA at 1440px: DataTables header/body columns aligned on Absensi, Laporan, and Peserta; header/table width delta only border/rounding level; Guru menu hidden.
+- Drawer QA at 390px: hamburger open, hamburger toggle close, close button, backdrop close, ESC close, menu navigation close, reload, history back, and history forward all leave sidebar closed with no stale overlay/body class.
+- Browser console error log: empty.
+
+App Shell & Adaptive UI implemented:
+- Scope honored: UI/frontend only; no database, route, controller, service, model, form request, policy, permission, CRUD process, or business-flow changes.
+- App shell: layout now separates desktop SaaS workspace and mobile native shell while preserving all existing module routes and permission guards.
+- Desktop experience: sidebar supports smooth collapse/expand, header/content offset follow the sidebar width, global search is visible on wide screens, notification dropdown is available, and profile menu contains Profile/Logout actions.
+- Mobile experience: bottom navigation displays Dashboard, Peserta, Halaqoh, Jadwal, and Menu when permitted; Menu opens a bottom sheet for remaining modules; a floating action button opens a quick-action bottom sheet.
+- Mobile navigation: desktop sidebar drawer is disabled on mobile; mobile uses compact sticky header, bottom navigation, and bottom sheets only.
+- DataTables adaptive layout: desktop keeps full-width professional tables; mobile continues to hide the table layout and shows generated card records only.
+- Touch and overflow hardening: mobile DataTables pagination buttons now meet the 44px touch target; bottom nav, FAB, bottom sheets, cards, and shell containers are constrained to avoid horizontal overflow.
+- Loading/transitions: shell-level top loading bar is shown on normal internal page navigation and hidden on pageshow/load.
+- Icon registry: Lucide registry expanded for the new collapse and dropdown shell icons.
+- Global search bridge: header search mirrors input to the visible module search field on the active page, including clear/search events, without adding backend endpoints.
+
+App Shell & Adaptive UI verification:
+- npm.cmd run build: passed.
+- php artisan view:clear && php artisan view:cache: passed.
+- php artisan migrate --force: passed, nothing to migrate.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- vendor/bin/pint.bat --test: passed.
+- php artisan test: passed, 109 tests, 509 assertions.
+- Browser QA mobile 390px: Dashboard shell shows fixed compact header, bottom navigation, FAB, no horizontal overflow, drawer open/toggle close works with header above drawer, Menu bottom sheet opens/closes by ESC, quick-action FAB bottom sheet opens/closes, and body scroll lock clears.
+- Browser QA mobile 390px on /activity/absensi: DataTables desktop layout hidden, mobile card view active, no tiny visible buttons, sticky/fixed header keeps top 0 with scrolled shadow, and no horizontal overflow.
+- Browser QA desktop 1440px on /laporan: bottom navigation hidden, global search visible, sidebar/header/content aligned, DataTables table layout visible and full width, no horizontal overflow.
+- Browser QA desktop 1440px: sidebar collapse changes width from 288px to 88px, hides labels, updates collapse icon, and moves header/content offset; expand restores full width.
+- Browser QA desktop 1440px: notification dropdown opens, profile menu opens and closes by ESC, and global search writes to and clears the active report search field.
+- Browser console error log: empty.
+
+Smart Halaqoh Workflow + App Shell UI implemented:
+- Scope honored: UI/frontend only; no database, route, controller, service, model, form request, policy, permission, CRUD process, or business-flow changes.
+- App shell: Guru mobile bottom navigation follows the final meeting workflow: Beranda, Pertemuan, and Menu; admin/default shell remains permission-aware.
+- App shell: visible navigation labels now use "Pembinaan Peserta" while preserving existing jurnal-pembinaan route names and module internals.
+- Focus Mode: shell-level "Pertemuan Sedang Berlangsung" banner added with session-scoped UI state, Absensi/Pembinaan/Selesai actions, TTL cleanup, and finish-to-dashboard support.
+- Dashboard Guru: Smart Halaqoh Workflow section guides today's meetings with one Mulai Pertemuan action and clear Absensi -> Pembinaan -> Selesai flow using existing dashboard data.
+- Absensi UI: create/edit detail peserta is now a mobile-friendly card list with one-tap status buttons, participant initials, per-form attendance summary, and the same original nested form payload.
+- Pembinaan Peserta UI: page title, actions, modal titles, labels, helper copy, confirmation text, and read-only Riwayat Belajar panel updated without changing endpoints or validation.
+- Timeline and Laporan UI: visible "Jurnal" wording adjusted to "Pembinaan" where appropriate; Timeline Peserta remains available by permission and is framed as Riwayat Belajar for Guru.
+- Tests: updated UI assertion for Pembinaan Peserta label to match the new wording.
+
+Smart Halaqoh Workflow verification:
+- npm.cmd run build: passed.
+- php artisan view:clear && php artisan view:cache: passed.
+- php artisan migrate --force: passed, nothing to migrate.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- vendor/bin/pint.bat --test: passed before final doc update.
+- php artisan test tests/Feature/Activity/JurnalPembinaanManagementTest.php: passed, 13 tests, 80 assertions.
+- php artisan test: passed, 109 tests, 509 assertions.
+- Browser QA mobile 390px: /dashboard, /activity/absensi, /activity/jurnal-pembinaan, and /activity/timeline-peserta passed with bottom navigation visible, mobile DataTables card view active where applicable, no page horizontal overflow, and no console errors.
+- Browser QA mobile 390px Absensi modal: participant card list rendered, one-tap Izin status changed the hidden status value and summary counts, and no horizontal overflow occurred.
+- Browser QA desktop 1440px: /activity/absensi, /activity/jurnal-pembinaan, and /laporan passed with desktop tables visible, mobile cards/bottom nav hidden, header fixed at top, no horizontal overflow, and no console errors.
+
+Final Architecture Guided Meeting Workflow UI implemented:
+- Scope honored: UI/frontend only; no database, route, controller, service, model, form request, policy, permission, CRUD process, or business-flow changes.
+- Admin navigation now exposes Dashboard, Peserta, Halaqoh, Pertemuan, Laporan, User, Role, and Profile; standalone Guru, Jadwal, and Keanggotaan Halaqoh are hidden from the primary shell navigation while their routes/controllers remain intact.
+- Halaqoh index now presents Halaqoh as the parent module for Informasi, Guru Pengampu, Jadwal, Peserta, and Statistik.
+- Halaqoh detail modal now uses parent-module sections/tabs and contextual links to manage Jadwal and Peserta without adding backend dependencies.
+- Guru mobile bottom navigation is reduced to Beranda, Pertemuan, and Menu.
+- Focus Mode now shows only Absensi, Bina, and Selesai so Timeline/Riwayat Belajar is consumed inside the Pembinaan flow.
+- Dashboard Guru quick action is reduced to Mulai Pertemuan; direct Pembinaan/Timeline shortcuts were removed from the meeting card.
+- Pembinaan Peserta form now displays read-only Riwayat Belajar before the form by loading the existing Timeline Peserta show endpoint.
+- Timeline Peserta page remains accessible by permission, but Guru-facing copy frames it as Daftar Peserta/Riwayat Belajar under Step 2.
+- Lucide registry updated for new UI icons.
+
+Final Architecture verification:
+- Vite build via bundled Node and local Vite: passed.
+- php artisan view:clear: passed.
+- php artisan view:cache: passed.
+- php artisan migrate --force: passed, nothing to migrate.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- Laravel Pint via PHP Herd: passed.
+- php artisan test: passed, 109 tests, 509 assertions.
+- Static UI checks: no source references remain for Guru primary navigation, Peserta Saya bottom nav, Timeline bottom nav, data-focus timeline link, or data-focus-timeline-url.
+- In-app browser QA attempted after reconnecting to 127.0.0.1:8004; Laravel server returned HTTP 200, but the browser automation runtime timed out while reading the tab DOM after login attempt, so visual browser QA for this final pass is pending manual/UAT confirmation.
+
+Responsive Sidebar Rule implemented:
+- Scope honored: UI/frontend only; no database, route, controller, service, model, form request, policy, permission, CRUD process, or business-flow changes.
+- Mobile/responsive: desktop sidebar open button, close button, and sidebar overlay are no longer rendered in the app shell; desktop sidebar is hard-hidden below 1024px and made inert/aria-hidden by the UI state manager.
+- Mobile/responsive: bottom navigation and bottom sheet menu remain the only navigation surfaces below 1024px; body scroll locks only while bottom sheet/modal is open and clears after close/navigation.
+- Desktop: sidebar remains visible, supports collapse/expand, and resets state after reload/navigation without localStorage/sessionStorage persistence.
+- Desktop header/focus banner transition timing now matches sidebar width transition so collapse/expand no longer causes transient header/sidebar overlap.
+- Root cause fixed: previous mobile implementation reused the desktop sidebar as a drawer and retained drawer-specific triggers/state; previous desktop collapse used mismatched transition durations between sidebar width and header left offset.
+
+Responsive Sidebar Rule verification:
+- npm.cmd run build: passed.
+- php artisan view:cache: passed.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- php artisan migrate --force: passed, nothing to migrate.
+- php artisan test: passed, 109 tests, 509 assertions.
+- Browser QA mobile 390px on /activity/absensi: desktop sidebar display none, inert true, aria-hidden true, collapse toggle hidden, no sidebar open/close/overlay triggers rendered, bottom navigation visible, bottom sheet opens/closes, body scroll lock clears, no horizontal overflow, no console errors.
+- Browser QA desktop 1440px on /activity/absensi: sidebar visible, collapse toggle visible, bottom navigation hidden, collapse changes sidebar from 288px to 88px, header offset matches sidebar width, reload resets collapsed state, no horizontal overflow, no console errors.
+
+Student Card Refactor UX implemented:
+- Scope honored: information architecture and UI only; no database, route, CRUD contract, controller flow, validation rule, model relationship, permission, or business rule changes.
+- Pembinaan Peserta now uses one student card per participant as the primary workflow, so participants are not duplicated by teacher or journal history.
+- Student cards show participant identity, assigned halaqoh, current progress, current target, last coaching date, current coaching status, journal count, and the Mulai Pembinaan action.
+- Desktop and tablet card grid is capped at two cards per row; mobile stays one card per row; odd final cards expand full width on two-column layouts.
+- The operational DataTable remains available on desktop for audit/history operations while mobile uses the student-card workflow.
+- Create/edit coaching form now follows the selected-student flow: Informasi Peserta, Riwayat Belajar, then Pembinaan Hari Ini.
+- Learning history is loaded through the existing Timeline Peserta endpoint, grouped by teacher, read-only, newest first, and rendered as accordions with one group open by default.
+- Timeline Peserta modal now also groups permanent learning history by teacher using the same accordion pattern.
+- Regression coverage added to ensure one participant renders as exactly one student card even when the participant has multiple teacher journals.
+- Laravel Pint fixed an existing AppServiceProvider formatting issue detected during verification.
+
+Student Card Refactor verification:
+- PHP lint for JurnalPembinaanService, JurnalPembinaanController, and JurnalPembinaanManagementTest: passed.
+- php artisan test tests/Feature/Activity/JurnalPembinaanManagementTest.php: passed, 14 tests, 85 assertions.
+- npm.cmd run build: passed.
+- php artisan view:clear: passed.
+- php artisan view:cache: passed.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- php artisan migrate --force: passed, nothing to migrate.
+- vendor/bin/pint.bat --test: passed after formatting AppServiceProvider.
+- php artisan test: passed, 110 tests, 514 assertions.
+- Browser QA desktop 1440px on /activity/jurnal-pembinaan: 10 student cards, 10 unique names, no duplicate cards, max 2 cards per row, desktop DataTable visible, no horizontal overflow, no console errors.
+- Browser QA create modal: selected participant prefilled, history grouped into 3 teacher accordions, exactly 1 group expanded, form action unchanged, no horizontal overflow.
+- Browser QA mobile 390px on /activity/jurnal-pembinaan: cards render 1 per row, desktop table hidden, no horizontal overflow, no console errors.
+- Browser QA mobile 390px create modal: modal open within viewport, body scroll locked, grouped history accordion works, no horizontal overflow.
+
+Milestone 14 UX Polish implemented:
+- Scope honored: UI/UX/frontend only; no database, migration, route, controller, service, model, request, policy, permission, CRUD process, teacher/admin flow, or business-rule changes.
+- Skeleton loading added for app-level page navigation, DataTables loading, mobile record loading, and Pembinaan learning history.
+- Meaningful empty states added for student-card and DataTables mobile empty records.
+- Loading buttons now infer action-aware labels, preserve original content, and set aria-busy consistently.
+- Toast and success feedback are centralized through the alert helper, including a lightweight success burst animation.
+- Toastr styling is standardized to the Emerald/Islamic Premium theme.
+- Mobile/tablet touch targets are aligned with the app shell breakpoint below 1024px; DataTables mobile pagination now meets the 44px minimum target.
+- DataTables skeleton and mobile card layout now follow the same lg breakpoint as the adaptive app shell.
+
+Milestone 15 PWA implemented:
+- PWA metadata added to app and guest layouts: manifest, theme color, mobile web app meta, favicon, app icon, and apple touch icon.
+- Manifest added with SIMAQ identity, standalone display mode, scoped start URL, theme/background color, and standard plus maskable icons.
+- Service worker added with separated cache strategies: navigation network-first, static assets cache-first, images stale-while-revalidate, and offline fallback.
+- Offline page added with retry action and mobile-safe responsive layout.
+- Install prompt UI added with dismiss memory and successful install feedback.
+- Offline/online banner added to the app shell without changing application flow.
+- PWA icon assets generated for favicon, standard icon, maskable icon, and apple touch icon.
+
+Milestone 14 & 15 verification:
+- npm.cmd run build: passed.
+- php artisan view:cache: passed.
+- php artisan migrate --force: passed, nothing to migrate.
+- php artisan route:list --except-vendor: passed, 73 routes.
+- vendor/bin/pint.bat --test: passed.
+- php artisan test tests/Feature/PwaAssetTest.php: passed, 2 tests, 21 assertions.
+- php artisan test: passed, 112 tests, 535 assertions.
+- Browser QA 45 combinations across /dashboard, /master/peserta, /master/halaqoh, /activity/jadwal-halaqoh, /activity/absensi, /activity/jurnal-pembinaan, /activity/timeline-peserta, /laporan, and /admin/users at 320px, 390px, 768px, 1024px, and 1440px: no horizontal overflow, sticky header active, PWA prompt present, offline banner present, and no console errors.
+- Browser QA 16 navigation combinations at 320px, 768px, 1024px, and 1440px: mobile uses bottom navigation with desktop sidebar hidden below 1024px; desktop uses sidebar with bottom navigation hidden at 1024px and above.
+- Browser QA offline page at 390px: retry action present, no horizontal overflow, and title "SIMAQ Offline".
+- In-app browser runtime does not expose navigator.serviceWorker in its evaluation context; service worker registration and cache strategy coverage are validated by code/static asset tests and local asset availability.
+
+FAQ Management implemented:
+- Scope honored: new content/settings module only; existing dashboard, meeting, attendance, student coaching, learning history, reports, PWA, teacher/admin workflow, and CRUD contracts remain unchanged.
+- Database: new faqs table with question, answer, category, sort_order, status, created_by, updated_by, timestamps, soft deletes, foreign keys, and search/order indexes.
+- Model: Faq model with status enum cast, creator/updater relationships, active scope, ordered scope, factory, and safe text storage.
+- Seeder: FaqSeeder creates 20 initial official FAQ entries across Pendaftaran, Pembelajaran, Jadwal, Kehadiran, Halaqoh, Tahfidz, and Lainnya.
+- Permission: faq.view, faq.create, faq.update, and faq.delete added to PermissionCatalog; Super Admin receives all, Admin receives full FAQ CRUD, Guru receives faq.view only.
+- Policy: FaqPolicy enforces administrator full access and teacher read-only access.
+- Request validation: StoreFaqRequest and UpdateFaqRequest validate question, answer, category, sort order, and status.
+- Service: FaqService owns DataTables query, filtering, category options, active grouped display, store/update/delete, activate/deactivate, and move up/down ordering logic.
+- Controller/routes: Setting/FaqController provides index, server-side DataTables, AJAX CRUD, detail, status toggle, and display-order endpoints under settings/faq.
+- UI: FAQ page displays active FAQs as searchable accordion cards with sticky search, category filter, category badges, question count, smooth expand/collapse, and empty states.
+- Admin UI: FAQ Management DataTable, create/edit/show modals, status toggle, display-order buttons, delete action, server-side search/filter, and responsive mobile card behavior.
+- Navigation: Administrator sees FAQ under Settings; Teacher sees FAQ in menu as read-only.
+- JavaScript: faq.js implements accordion behavior, live display search, DataTables, AJAX CRUD, status/order actions, and display refresh without full page reload.
+
+FAQ Management verification:
+- php -l on new FAQ PHP files: passed.
+- php artisan migrate --force: passed.
+- php artisan db:seed --class=PermissionSeeder --force: passed.
+- php artisan db:seed --class=FaqSeeder --force: passed.
+- npm.cmd run build: passed.
+- php artisan view:cache: passed.
+- vendor\bin\pint.bat --test: passed.
+- php artisan route:list --except-vendor: passed, 82 routes after FAQ endpoints.
+- php artisan test tests\Feature\Setting\FaqManagementTest.php: passed, 6 tests, 38 assertions.
+- php artisan test: passed, 118 tests, 573 assertions.
+- Browser QA desktop 1440px on /settings/faq: FAQ accordion opens, display search filters correctly, DataTable rows load, table header/body widths match, no horizontal overflow, and no console errors.
+- Browser QA mobile 390px on /settings/faq: desktop sidebar hidden, bottom navigation visible, FAQ card search works, DataTables mobile card view renders 10 records, table layout hidden, create modal stays within viewport, body scroll lock clears after close, no tiny visible controls, no horizontal overflow, and no console errors.
+- Browser QA mobile 320px on /settings/faq: bottom navigation visible, desktop sidebar hidden, DataTables mobile card view renders, no tiny visible controls, no horizontal scroll, and no console errors.
+- tests/Feature/Setting/FaqManagementTest.php covers admin access, teacher read-only access, DataTables search/filter, AJAX CRUD, validation, order/status, soft delete, and initial seeder.
+
+## Current
+- [x] SIMAQ V1 Halaqoh complete
+- [x] Safe architecture refactor Guru-as-User complete
+- [x] Design System V2 Islamic Premium frontend refresh complete
+- [x] Responsive UI bug fix complete
+- [x] App Shell & Adaptive UI complete
+- [x] Smart Halaqoh Workflow + App Shell UI complete
+- [x] Final Architecture Guided Meeting Workflow UI complete
+- [x] Responsive Sidebar Rule complete
+- [x] Student Card Refactor UX complete
+- [x] UX Polish + PWA complete
+- [x] FAQ Management complete
+
+## Next
+- [ ] Maintenance hardening only: deployment preparation, production environment configuration, and final UAT.

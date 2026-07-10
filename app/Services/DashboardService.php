@@ -1,0 +1,224 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AttendanceSession;
+use App\Models\Group;
+use App\Models\Participant;
+use App\Models\ParticipantJournal;
+use App\Models\Schedule;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+class DashboardService
+{
+    public function __construct(
+        private readonly GuruAssignmentService $guruAssignmentService,
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function foundationData(User $user): array
+    {
+        return $this->dashboardData($user);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function dashboardData(User $user): array
+    {
+        return [
+            'user' => $user->loadMissing('role'),
+            'stats' => $user->isTeacher() ? $this->teacherStats($user) : $this->adminStats(),
+            'todaySchedules' => $this->todaySchedules($user),
+            'recentActivities' => $this->recentActivities($user),
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    private function adminStats(): array
+    {
+        return [
+            [
+                'label' => 'Guru Aktif',
+                'value' => (string) $this->guruAssignmentService->guruUsersQuery()->count(),
+                'description' => 'User role Guru aktif',
+                'icon' => 'graduation-cap',
+            ],
+            [
+                'label' => 'Peserta Aktif',
+                'value' => (string) Participant::query()->active()->count(),
+                'description' => 'Peserta aktif terdaftar',
+                'icon' => 'users',
+            ],
+            [
+                'label' => 'Halaqoh Aktif',
+                'value' => (string) Group::query()->active()->count(),
+                'description' => 'Kelompok halaqoh berjalan',
+                'icon' => 'book-open-check',
+            ],
+            [
+                'label' => 'Jadwal Hari Ini',
+                'value' => (string) Schedule::query()->active()->whereDate('schedule_date', now()->toDateString())->count(),
+                'description' => 'Pertemuan terjadwal',
+                'icon' => 'calendar-days',
+            ],
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    private function teacherStats(User $user): array
+    {
+        $groupIds = $this->guruAssignmentService->visibleGroupIds($user);
+        $participantIds = $this->guruAssignmentService->visibleParticipantIds($user);
+
+        return [
+            [
+                'label' => 'Halaqoh Diampu',
+                'value' => (string) count($groupIds),
+                'description' => 'Kelompok aktif',
+                'icon' => 'book-open-check',
+            ],
+            [
+                'label' => 'Peserta Aktif',
+                'value' => (string) count($participantIds),
+                'description' => 'Peserta yang diassign',
+                'icon' => 'users',
+            ],
+            [
+                'label' => 'Jadwal Hari Ini',
+                'value' => (string) Schedule::query()->active()->whereIn('group_id', $groupIds)->whereDate('schedule_date', now()->toDateString())->count(),
+                'description' => 'Pertemuan terjadwal',
+                'icon' => 'calendar-days',
+            ],
+            [
+                'label' => 'Jurnal Saya',
+                'value' => (string) $this->teacherJournalQuery($user)->count(),
+                'description' => 'Catatan pembinaan',
+                'icon' => 'notebook-pen',
+            ],
+        ];
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function todaySchedules(User $user): Collection
+    {
+        $query = Schedule::query()
+            ->with(['group:id,teacher_id,teacher_user_id,name,location', 'group.teacher:id,full_name', 'group.teacherUser:id,name'])
+            ->active()
+            ->whereDate('schedule_date', now()->toDateString())
+            ->orderBy('start_time')
+            ->limit(6);
+
+        if ($user->isTeacher()) {
+            $query->whereIn('group_id', $this->guruAssignmentService->visibleGroupIds($user));
+        }
+
+        return $query->get()->map(fn (Schedule $schedule) => [
+            'group' => $schedule->group?->name ?? '-',
+            'teacher' => $schedule->group?->teacherLabel() ?? '-',
+            'time' => $this->timeRange($schedule->start_time, $schedule->end_time),
+            'topic' => $schedule->topic ?: 'Pertemuan Halaqoh',
+            'location' => $schedule->location ?: $schedule->group?->location,
+        ]);
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function recentActivities(User $user): Collection
+    {
+        $attendanceQuery = AttendanceSession::query()
+            ->with(['group:id,teacher_id,teacher_user_id,name', 'teacher:id,full_name', 'teacherUser:id,name'])
+            ->latest()
+            ->limit(5);
+
+        $journalQuery = ParticipantJournal::query()
+            ->with(['participant:id,full_name', 'group:id,name', 'teacher:id,full_name', 'teacherUser:id,name'])
+            ->latest()
+            ->limit(5);
+
+        if ($user->isTeacher()) {
+            $visibleGroupIds = $this->guruAssignmentService->visibleGroupIds($user);
+            $visibleParticipantIds = $this->guruAssignmentService->visibleParticipantIds($user);
+
+            if ($visibleGroupIds === [] && $visibleParticipantIds === [] && ! $user->teacher_id) {
+                return collect();
+            }
+
+            $attendanceQuery->where(function (Builder $query) use ($user, $visibleGroupIds) {
+                $query->where('teacher_user_id', $user->id);
+
+                if ($visibleGroupIds !== []) {
+                    $query->orWhereIn('group_id', $visibleGroupIds);
+                }
+
+                if ($user->teacher_id) {
+                    $query->orWhere('teacher_id', $user->teacher_id);
+                }
+            });
+
+            $journalQuery->whereIn('participant_id', $visibleParticipantIds === [] ? [0] : $visibleParticipantIds);
+        }
+
+        $attendances = $attendanceQuery->get()->toBase()->map(fn (AttendanceSession $attendance) => [
+            'type' => 'Absensi',
+            'title' => $attendance->topic,
+            'meta' => ($attendance->group?->name ?? '-').' - '.($attendance->meeting_date?->format('d/m/Y') ?? '-'),
+            'icon' => 'clipboard-check',
+            'created_at' => $attendance->created_at,
+        ]);
+
+        $journals = $journalQuery->get()->toBase()->map(fn (ParticipantJournal $journal) => [
+            'type' => 'Jurnal',
+            'title' => $journal->topic,
+            'meta' => ($journal->participant?->full_name ?? '-').' - '.($journal->journal_date?->format('d/m/Y') ?? '-'),
+            'icon' => 'notebook-pen',
+            'created_at' => $journal->created_at,
+        ]);
+
+        return $attendances
+            ->merge($journals)
+            ->sortByDesc('created_at')
+            ->take(6)
+            ->values();
+    }
+
+    /**
+     * @return Builder<ParticipantJournal>
+     */
+    private function teacherJournalQuery(User $user): Builder
+    {
+        return ParticipantJournal::query()
+            ->where(function (Builder $query) use ($user) {
+                $query->where('teacher_user_id', $user->id);
+
+                if ($user->teacher_id) {
+                    $query->orWhere('teacher_id', $user->teacher_id);
+                }
+            });
+    }
+
+    private function timeRange(mixed $startTime, mixed $endTime): string
+    {
+        return $this->formatTime($startTime).' - '.$this->formatTime($endTime);
+    }
+
+    private function formatTime(mixed $time): string
+    {
+        if ($time instanceof \DateTimeInterface) {
+            return $time->format('H:i');
+        }
+
+        return substr((string) $time, 0, 5);
+    }
+}

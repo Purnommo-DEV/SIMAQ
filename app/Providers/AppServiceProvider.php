@@ -2,6 +2,28 @@
 
 namespace App\Providers;
 
+use App\Models\AttendanceSession;
+use App\Models\Faq;
+use App\Models\Group;
+use App\Models\GroupMember;
+use App\Models\Participant;
+use App\Models\ParticipantJournal;
+use App\Models\Role;
+use App\Models\Schedule;
+use App\Models\Teacher;
+use App\Models\User;
+use App\Policies\AttendanceSessionPolicy;
+use App\Policies\FaqPolicy;
+use App\Policies\GroupMemberPolicy;
+use App\Policies\GroupPolicy;
+use App\Policies\ParticipantJournalPolicy;
+use App\Policies\ParticipantPolicy;
+use App\Policies\RolePolicy;
+use App\Policies\SchedulePolicy;
+use App\Policies\TeacherPolicy;
+use App\Policies\UserPolicy;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +41,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // if (app()->environment('local')) {
+        //     URL::forceScheme('https');
+        // }
+        Gate::define('viewReports', fn ($user) => $user->can('laporan.view'));
+
+        Gate::policy(AttendanceSession::class, AttendanceSessionPolicy::class);
+        Gate::policy(Faq::class, FaqPolicy::class);
+        Gate::policy(Group::class, GroupPolicy::class);
+        Gate::policy(GroupMember::class, GroupMemberPolicy::class);
+        Gate::policy(Participant::class, ParticipantPolicy::class);
+        Gate::policy(ParticipantJournal::class, ParticipantJournalPolicy::class);
+        Gate::policy(Role::class, RolePolicy::class);
+        Gate::policy(Schedule::class, SchedulePolicy::class);
+        Gate::policy(Teacher::class, TeacherPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
     }
 }

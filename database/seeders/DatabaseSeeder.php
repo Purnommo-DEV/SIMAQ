@@ -2,6 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Enums\RoleCode;
+use App\Enums\UserStatus;
+use App\Models\Role;
 use App\Models\User;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -13,11 +16,29 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            RoleSeeder::class,
+            PermissionSeeder::class,
+            ProgramSeeder::class,
+            TeacherSeeder::class,
+            GroupSeeder::class,
+            ParticipantSeeder::class,
         ]);
+
+        $superAdminRole = Role::query()
+            ->where('code', RoleCode::SuperAdmin->value)
+            ->firstOrFail();
+
+        User::query()->updateOrCreate([
+            'email' => env('SIMAQ_ADMIN_EMAIL', 'admin@simaq.test'),
+        ], [
+            'role_id' => $superAdminRole->id,
+            'name' => env('SIMAQ_ADMIN_NAME', 'Super Admin SIMAQ'),
+            'username' => env('SIMAQ_ADMIN_USERNAME', 'superadmin'),
+            'password' => env('SIMAQ_ADMIN_PASSWORD', 'password'),
+            'status' => UserStatus::Active->value,
+        ])->syncRoles([$superAdminRole]);
+
+        $this->call(FaqSeeder::class);
     }
 }

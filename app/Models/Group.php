@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\LearningDay;
+use App\Enums\UserStatus;
+use Database\Factories\GroupFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Group extends Model
+{
+    /** @use HasFactory<GroupFactory> */
+    use HasFactory, SoftDeletes;
+
+    protected $fillable = [
+        'program_id',
+        'teacher_id',
+        'teacher_user_id',
+        'name',
+        'location',
+        'day',
+        'start_time',
+        'end_time',
+        'status',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'day' => LearningDay::class,
+            'start_time' => 'datetime:H:i',
+            'end_time' => 'datetime:H:i',
+            'status' => UserStatus::class,
+            'deleted_at' => 'datetime',
+        ];
+    }
+
+    public function program(): BelongsTo
+    {
+        return $this->belongsTo(Program::class);
+    }
+
+    public function teacher(): BelongsTo
+    {
+        return $this->belongsTo(Teacher::class);
+    }
+
+    public function teacherUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'teacher_user_id');
+    }
+
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(GroupMember::class);
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(Schedule::class);
+    }
+
+    public function attendanceSessions(): HasMany
+    {
+        return $this->hasMany(AttendanceSession::class);
+    }
+
+    public function participantJournals(): HasMany
+    {
+        return $this->hasMany(ParticipantJournal::class);
+    }
+
+    public function participants(): BelongsToMany
+    {
+        return $this->belongsToMany(Participant::class, 'group_members')
+            ->withPivot(['joined_at', 'left_at', 'status'])
+            ->withTimestamps();
+    }
+
+    public function teacherLabel(): string
+    {
+        return $this->teacherUser?->name ?? $this->teacher?->full_name ?? '-';
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('status', UserStatus::Active->value);
+    }
+
+    public function scopeInactive(Builder $query): Builder
+    {
+        return $query->where('status', UserStatus::Inactive->value);
+    }
+}

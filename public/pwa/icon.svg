@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+    <title id="title">SIMAQ</title>
+    <desc id="desc">Logo aplikasi SIMAQ dengan warna emerald dan aksen emas.</desc>
+    <defs>
+        <linearGradient id="bg" x1="76" y1="42" x2="438" y2="466" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#059669"/>
+            <stop offset="0.58" stop-color="#047857"/>
+            <stop offset="1" stop-color="#0f766e"/>
+        </linearGradient>
+        <linearGradient id="gold" x1="166" y1="130" x2="358" y2="390" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#fde68a"/>
+            <stop offset="1" stop-color="#f59e0b"/>
+        </linearGradient>
+        <filter id="shadow" x="72" y="78" width="368" height="356" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+            <feDropShadow dx="0" dy="22" flood-color="#064e3b" flood-opacity="0.28" stdDeviation="18"/>
+        </filter>
+    </defs>
+    <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+    <path fill="#ffffff" fill-opacity="0.10" d="M58 108 108 58h74l-124 124v-74Zm0 202L310 58h74L58 384v-74Zm70 144L454 128v74L202 454h-74Zm202 0 124-124v74l-50 50h-74Z"/>
+    <g filter="url(#shadow)">
+        <path fill="#ffffff" d="M150 158c0-20 16-36 36-36h132c54 0 98 44 98 98v152c0 10-8 18-18 18H204c-30 0-54-24-54-54V158Z"/>
+        <path fill="#ecfdf5" d="M186 122h132c54 0 98 44 98 98v134H218c-38 0-68-30-68-68V158c0-20 16-36 36-36Z"/>
+        <path fill="url(#gold)" d="M206 178c0-10 8-18 18-18h83c38 0 69 31 69 69v84H240c-19 0-34-15-34-34V178Z"/>
+        <path fill="#047857" d="M246 202h76c9 0 16 7 16 16s-7 16-16 16h-76c-9 0-16-7-16-16s7-16 16-16Zm0 58h76c9 0 16 7 16 16s-7 16-16 16h-76c-9 0-16-7-16-16s7-16 16-16Z"/>
+        <path fill="#065f46" d="M150 336h266v36c0 10-8 18-18 18H204c-30 0-54-24-54-54Z"/>
+        <path fill="#ffffff" d="M202 352h162c6 0 11 5 11 11s-5 11-11 11H202c-6 0-11-5-11-11s5-11 11-11Z"/>
+    </g>
+</svg>

@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Http\Controllers\Activity;
+
+use App\Enums\AttendanceStatus;
+use App\Helpers\AjaxResponse;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreAbsensiRequest;
+use App\Http\Requests\UpdateAbsensiRequest;
+use App\Models\AttendanceDetail;
+use App\Models\AttendanceSession;
+use App\Models\Group;
+use App\Models\Participant;
+use App\Services\AbsensiService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+
+class AbsensiController extends Controller
+{
+    public function __construct(
+        private readonly AbsensiService $absensiService,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        Gate::authorize('viewAny', AttendanceSession::class);
+
+        return view('absensi.index', [
+            'groups' => $this->absensiService->groupsForFilter($request->user()),
+            'statuses' => AttendanceStatus::cases(),
+        ]);
+    }
+
+    public function datatable(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', AttendanceSession::class);
+
+        $result = $this->absensiService->datatable($request->all(), $request->user());
+
+        return response()->json([
+            'draw' => $result['draw'],
+            'recordsTotal' => $result['recordsTotal'],
+            'recordsFiltered' => $result['recordsFiltered'],
+            'data' => $result['data']->map(fn (AttendanceSession $attendanceSession, int $index) => $this->datatableRow($attendanceSession, $request, $index))->values(),
+        ]);
+    }
+
+    public function members(Group $group, Request $request): JsonResponse
+    {
+        Gate::authorize('create', AttendanceSession::class);
+
+        $members = $this->absensiService->membersForGroup($group, $request->user(), $request->string('meeting_date')->toString());
+
+        return AjaxResponse::success('Peserta halaqoh berhasil dimuat.', [
+            'members' => $members->map(fn (Participant $participant) => [
+                'id' => $participant->id,
+                'full_name' => $participant->full_name,
+            ])->values(),
+        ]);
+    }
+
+    public function store(StoreAbsensiRequest $request): JsonResponse
+    {
+        $attendanceSession = $this->absensiService->store($request->validated(), $request->user());
+
+        return AjaxResponse::success('Absensi berhasil disimpan.', [
+            'attendance' => $this->attendancePayload($attendanceSession),
+        ]);
+    }
+
+    public function show(AttendanceSession $attendanceSession): JsonResponse
+    {
+        Gate::authorize('view', $attendanceSession);
+
+        return AjaxResponse::success('Detail absensi berhasil dimuat.', [
+            'attendance' => $this->attendancePayload($attendanceSession->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.participant')),
+        ]);
+    }
+
+    public function update(UpdateAbsensiRequest $request, AttendanceSession $attendanceSession): JsonResponse
+    {
+        $attendanceSession = $this->absensiService->update($attendanceSession, $request->validated(), $request->user());
+
+        return AjaxResponse::success('Absensi berhasil diperbarui.', [
+            'attendance' => $this->attendancePayload($attendanceSession),
+        ]);
+    }
+
+    public function destroy(AttendanceSession $attendanceSession): JsonResponse
+    {
+        Gate::authorize('delete', $attendanceSession);
+
+        $this->absensiService->destroy($attendanceSession);
+
+        return AjaxResponse::success('Absensi berhasil dihapus.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function datatableRow(AttendanceSession $attendanceSession, Request $request, int $index): array
+    {
+        return [
+            'row_number' => (int) $request->input('start', 0) + $index + 1,
+            'meeting_date' => $attendanceSession->meeting_date?->format('d/m/Y') ?? '-',
+            'group' => e($attendanceSession->group?->name ?? '-'),
+            'teacher' => e($attendanceSession->teacherLabel()),
+            'topic' => e($attendanceSession->topic),
+            'details_count' => (int) $attendanceSession->details_count,
+            'present_count' => (int) $attendanceSession->present_count,
+            'permission_count' => (int) $attendanceSession->permission_count,
+            'sick_count' => (int) $attendanceSession->sick_count,
+            'absent_count' => (int) $attendanceSession->absent_count,
+            'created_at' => $attendanceSession->created_at?->format('d/m/Y H:i') ?? '-',
+            'actions' => view('absensi.partials.actions', [
+                'attendance' => $attendanceSession,
+                'canUpdate' => Gate::allows('update', $attendanceSession),
+                'canDelete' => Gate::allows('delete', $attendanceSession),
+            ])->render(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function attendancePayload(AttendanceSession $attendanceSession): array
+    {
+        $attendanceSession->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.participant');
+
+        return [
+            'id' => $attendanceSession->id,
+            'group_id' => $attendanceSession->group_id,
+            'group_label' => $attendanceSession->group?->name,
+            'teacher_id' => $attendanceSession->teacher_id,
+            'teacher_user_id' => $attendanceSession->teacher_user_id,
+            'teacher_label' => $attendanceSession->teacherLabel(),
+            'meeting_date' => $attendanceSession->meeting_date?->format('Y-m-d'),
+            'meeting_date_label' => $attendanceSession->meeting_date?->format('d/m/Y'),
+            'topic' => $attendanceSession->topic,
+            'notes' => $attendanceSession->notes,
+            'details' => $attendanceSession->details
+                ->sortBy(fn (AttendanceDetail $detail) => $detail->participant?->full_name)
+                ->map(fn (AttendanceDetail $detail) => [
+                    'participant_id' => $detail->participant_id,
+                    'participant_label' => $detail->participant?->full_name,
+                    'status' => $detail->status?->value,
+                    'status_label' => $detail->status?->label(),
+                    'remark' => $detail->remark,
+                ])->values(),
+            'created_at' => $attendanceSession->created_at?->format('d/m/Y H:i'),
+            'updated_at' => $attendanceSession->updated_at?->format('d/m/Y H:i'),
+        ];
+    }
+}
