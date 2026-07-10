@@ -1,6 +1,6 @@
 # Development Progress
 
-Version: SIMAQ V1 Halaqoh
+Version: HAQU Halaqoh
 
 ## Completed
 - [x] Dokumentasi
@@ -487,7 +487,7 @@ UX Refinement Meeting & Dashboard verification:
 - Browser QA desktop on /dashboard and /activity/jurnal-pembinaan: desktop sidebar active, bottom navigation hidden, Progress Catatan Belajar reads real visible student-card data, create modal uses Form Catatan Belajar and Simpan Catatan, no horizontal overflow, and no console errors.
 
 ## Current
-- [x] SIMAQ V1 Halaqoh complete
+- [x] HAQU Halaqoh complete
 - [x] Safe architecture refactor Guru-as-User complete
 - [x] Design System V2 Islamic Premium frontend refresh complete
 - [x] Responsive UI bug fix complete

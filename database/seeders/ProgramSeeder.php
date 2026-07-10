@@ -15,7 +15,7 @@ class ProgramSeeder extends Seeder
             ['code' => ProgramCode::Halaqoh->value],
             [
                 'name' => ProgramCode::Halaqoh->label(),
-                'description' => 'Program halaqoh SIMAQ V1.',
+                'description' => 'Program halaqoh HAQU.',
                 'status' => UserStatus::Active->value,
             ],
         );

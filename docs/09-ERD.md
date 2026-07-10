@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Dokumen ini menjelaskan hubungan antar entitas pada SIMAQ V1 dan menjadi
+Dokumen ini menjelaskan hubungan antar entitas pada HAQU dan menjadi
 acuan pembuatan migration, model Eloquent, serta relasi antar modul.
 
 ------------------------------------------------------------------------

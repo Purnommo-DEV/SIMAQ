@@ -30,8 +30,8 @@
             <div class="relative w-full max-w-md">
                 <div class="mb-8 flex flex-col items-center text-center">
                     <x-application-logo class="mb-4 h-14 w-14" />
-                    <h1 class="text-3xl font-black text-slate-950">SIMAQ</h1>
-                    <p class="mt-2 text-sm font-medium text-slate-600">Sistem Informasi Manajemen Al-Qur'an</p>
+                    <h1 class="text-3xl font-black text-slate-950">HAQU</h1>
+                    <p class="mt-2 text-sm font-medium text-slate-600">Platform Manajemen Pembelajaran Al-Qur'an Masjid Ummuh</p>
                     <div class="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/10">
                         <i data-lucide="sparkles" class="h-3.5 w-3.5"></i>
                         Premium Halaqoh Suite

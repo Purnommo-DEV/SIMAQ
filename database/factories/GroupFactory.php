@@ -26,12 +26,12 @@ class GroupFactory extends Factory
                 ['code' => ProgramCode::Halaqoh->value],
                 [
                     'name' => ProgramCode::Halaqoh->label(),
-                    'description' => 'Program halaqoh SIMAQ V1.',
+                    'description' => 'Program halaqoh HAQU.',
                     'status' => UserStatus::Active->value,
                 ],
             )->id,
             'teacher_id' => Teacher::factory(),
-            'name' => 'Halaqoh '.fake()->unique()->word(),
+            'name' => 'Halaqoh ' . fake()->unique()->word(),
             'location' => fake()->optional()->city(),
             'day' => fake()->randomElement(array_column(LearningDay::cases(), 'value')),
             'start_time' => sprintf('%02d:00', $startHour),
@@ -42,7 +42,7 @@ class GroupFactory extends Factory
 
     public function inactive(): static
     {
-        return $this->state(fn (array $attributes) => [
+        return $this->state(fn(array $attributes) => [
             'status' => UserStatus::Inactive->value,
         ]);
     }

@@ -11,7 +11,7 @@
 ### Autonomous Mode
 - Jangan meminta konfirmasi jika requirement sudah jelas.
 - Ambil keputusan teknis sesuai dokumentasi.
-- Fokus hanya pada SIMAQ V1 Halaqoh.
+- Fokus hanya pada HAQU Halaqoh.
 
 ### Resume Workflow
 Jika sesi terputus:

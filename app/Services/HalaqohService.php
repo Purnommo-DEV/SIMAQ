@@ -108,7 +108,7 @@ class HalaqohService
             ['code' => ProgramCode::Halaqoh->value],
             [
                 'name' => ProgramCode::Halaqoh->label(),
-                'description' => 'Program halaqoh SIMAQ V1.',
+                'description' => 'Program halaqoh HAQU.',
                 'status' => UserStatus::Active->value,
             ],
         );
@@ -125,8 +125,8 @@ class HalaqohService
             $query->where(function (Builder $query) use ($search) {
                 $query->where('name', 'like', "%{$search}%")
                     ->orWhere('location', 'like', "%{$search}%")
-                    ->orWhereHas('teacherUser', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
-                    ->orWhereHas('teacher', fn (Builder $query) => $query->where('full_name', 'like', "%{$search}%"));
+                    ->orWhereHas('teacherUser', fn(Builder $query) => $query->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('teacher', fn(Builder $query) => $query->where('full_name', 'like', "%{$search}%"));
             });
         }
 

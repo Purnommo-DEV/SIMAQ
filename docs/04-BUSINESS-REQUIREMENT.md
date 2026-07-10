@@ -4,7 +4,7 @@
 
 ## 1. Tujuan
 
-Mendefinisikan proses bisnis SIMAQ V1 agar implementasi sesuai kebutuhan
+Mendefinisikan proses bisnis HAQU agar implementasi sesuai kebutuhan
 operasional halaqoh.
 
 ------------------------------------------------------------------------

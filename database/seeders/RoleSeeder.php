@@ -18,7 +18,7 @@ class RoleSeeder extends Seeder
             ],
             RoleCode::Admin->value => [
                 'name' => RoleCode::Admin->label(),
-                'description' => 'Mengelola data operasional SIMAQ V1 Halaqoh.',
+                'description' => 'Mengelola data operasional HAQU Halaqoh.',
             ],
             RoleCode::Teacher->value => [
                 'name' => RoleCode::Teacher->label(),

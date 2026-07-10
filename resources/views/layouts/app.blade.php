@@ -289,7 +289,7 @@
                         </a>
 
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-[0.68rem] font-black uppercase text-emerald-700 sm:text-xs">SIMAQ V1 Halaqoh</p>
+                            <p class="truncate text-[0.68rem] font-black uppercase text-emerald-700 sm:text-xs">HAQU Halaqoh</p>
                             <p class="truncate text-[0.95rem] font-black leading-5 text-slate-950 sm:text-base lg:text-lg">@yield('page-title', 'Dashboard')</p>
                         </div>
 

@@ -6,7 +6,7 @@
 @section('content')
     <x-page-header
         title="Master Guru"
-        subtitle="Kelola data pengajar SIMAQ V1 Halaqoh."
+        subtitle="Kelola data pengajar HAQU Halaqoh."
     >
         <x-slot:actions>
             @can('create', \App\Models\Teacher::class)

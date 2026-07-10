@@ -6,7 +6,7 @@
 @section('content')
     <x-page-header
         title="Laporan"
-        subtitle="Rekap dasar operasional SIMAQ V1 Halaqoh."
+        subtitle="Rekap dasar operasional HAQU Halaqoh."
     />
 
     <div class="space-y-6">

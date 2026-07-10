@@ -1,4 +1,4 @@
-# SIMAQ V1 Tasks
+# HAQU Tasks
 
 Scope: Halaqoh
 

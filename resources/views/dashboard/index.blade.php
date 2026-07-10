@@ -295,7 +295,7 @@
                         Aktivitas
                     </div>
                     <h2 class="mt-3 text-xl font-black text-slate-950">Aktivitas Terbaru</h2>
-                    <p class="mt-1 text-sm font-medium text-slate-500">Riwayat operasional SIMAQ V1 Halaqoh.</p>
+                    <p class="mt-1 text-sm font-medium text-slate-500">Riwayat operasional HAQU V1 Halaqoh.</p>
                 </div>
 
                 @if ($recentActivities->isEmpty())
