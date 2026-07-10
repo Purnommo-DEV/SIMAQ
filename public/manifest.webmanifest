@@ -1,16 +1,22 @@
 {
-    "name": "SIMAQ - Sistem Informasi Manajemen Al-Qur'an",
-    "short_name": "SIMAQ",
-    "description": "Aplikasi manajemen halaqoh Al-Qur'an untuk guru dan admin.",
+    "name": "HAQU",
+    "short_name": "HAQU",
+    "description": "Platform Manajemen Pembelajaran Al-Qur'an Masjid Ummuh.",
     "id": "/",
     "start_url": "/dashboard?source=pwa",
     "scope": "/",
     "display": "standalone",
-    "display_override": ["standalone", "minimal-ui"],
+    "display_override": [
+        "standalone",
+        "minimal-ui"
+    ],
     "orientation": "portrait-primary",
     "theme_color": "#047857",
     "background_color": "#ecfdf5",
-    "categories": ["education", "productivity"],
+    "categories": [
+        "education",
+        "productivity"
+    ],
     "lang": "id",
     "dir": "ltr",
     "icons": [

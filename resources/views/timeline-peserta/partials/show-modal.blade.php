@@ -9,7 +9,7 @@
                 <div class="min-w-0">
                     <p class="text-xs font-bold uppercase text-emerald-50/70">Peserta</p>
                     <p class="mt-1 truncate text-2xl font-black" data-timeline-peserta-show="full_name">-</p>
-                    <p class="mt-2 max-w-2xl text-sm font-medium text-emerald-50/75">Riwayat pembinaan permanen peserta dalam satu timeline.</p>
+                    <p class="mt-2 max-w-2xl text-sm font-medium text-emerald-50/75">Riwayat catatan belajar permanen peserta dalam satu timeline.</p>
                 </div>
             </div>
         </div>
@@ -32,10 +32,10 @@
         </dl>
 
         <div>
-            <h3 class="mb-4 text-lg font-black text-slate-950">Riwayat Pembinaan</h3>
+            <h3 class="mb-4 text-lg font-black text-slate-950">Riwayat Catatan Belajar</h3>
             <div data-timeline-peserta-items class="space-y-4"></div>
             <div data-timeline-peserta-empty class="rounded-3xl border border-dashed border-emerald-200 bg-emerald-50/70 p-5 text-center text-sm font-semibold text-emerald-700">
-                Belum ada catatan pembinaan peserta.
+                Belum ada catatan belajar peserta.
             </div>
         </div>
 

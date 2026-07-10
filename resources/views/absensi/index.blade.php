@@ -14,7 +14,7 @@
 
     <x-page-header
         title="{{ $isTeacherWorkflow ? 'Pertemuan Halaqoh' : 'Absensi' }}"
-        subtitle="{{ $isTeacherWorkflow ? 'Step 1 - Absensi. Catat kehadiran peserta sebelum lanjut ke Pembinaan Peserta.' : 'Catat kehadiran peserta per pertemuan halaqoh.' }}"
+        subtitle="{{ $isTeacherWorkflow ? 'Step 1 - Absensi. Catat kehadiran peserta sebelum lanjut ke Catatan Belajar Peserta.' : 'Catat kehadiran peserta per pertemuan halaqoh.' }}"
     >
         <x-slot:actions>
             @can('create', \App\Models\AttendanceSession::class)
@@ -51,13 +51,13 @@
                 </div>
                 <div class="flex items-center gap-2 rounded-2xl bg-sky-50 px-3 py-2">
                     <i data-lucide="circle" class="h-3.5 w-3.5 text-sky-600"></i>
-                    Lanjut Pembinaan Peserta
+                    Lanjut Catatan Belajar Peserta
                 </div>
             </div>
             @if ($isTeacherWorkflow)
                 <a href="{{ route('jurnal-pembinaan.index') }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-black text-white shadow-lg shadow-emerald-700/18 transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                     <i data-lucide="notebook-pen" class="h-4 w-4"></i>
-                    Lanjut ke Pembinaan Peserta
+                    Lanjut ke Catatan Belajar Peserta
                 </a>
             @endif
         </x-card>

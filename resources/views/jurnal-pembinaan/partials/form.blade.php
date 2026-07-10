@@ -10,7 +10,7 @@
                 <i data-lucide="notebook-pen" class="h-4 w-4"></i>
             </span>
             <div class="min-w-0">
-                <p class="text-sm font-black text-amber-950">Langkah 2 - Pembinaan Peserta</p>
+                <p class="text-sm font-black text-amber-950">Langkah 2 - Catatan Belajar Peserta</p>
                 <p class="mt-1 text-sm font-medium leading-6 text-amber-900/80">Catatan ini menjadi bagian dari timeline permanen peserta. Tulis singkat, jelas, dan mudah dilanjutkan pada pertemuan berikutnya.</p>
             </div>
         </div>
@@ -23,7 +23,7 @@
             </div>
             <div class="min-w-0 flex-1">
                 <p class="text-xs font-black uppercase text-emerald-700">Informasi Peserta</p>
-                <h3 data-jurnal-student-name class="mt-1 break-words text-xl font-black text-slate-950">Pilih peserta untuk memulai pembinaan.</h3>
+                <h3 data-jurnal-student-name class="mt-1 break-words text-xl font-black text-slate-950">Pilih peserta untuk memulai catatan.</h3>
                 <p data-jurnal-student-group class="mt-1 break-words text-sm font-semibold leading-5 text-slate-500">Halaqoh akan tampil setelah peserta dipilih.</p>
 
                 <dl class="mt-4 grid gap-2 sm:grid-cols-2">
@@ -36,7 +36,7 @@
                         <dd data-jurnal-student-target class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
                     </div>
                     <div class="rounded-2xl bg-white/80 p-3 ring-1 ring-slate-100">
-                        <dt class="text-xs font-black uppercase text-slate-400">Terakhir Dibina</dt>
+                        <dt class="text-xs font-black uppercase text-slate-400">Terakhir Dicatat</dt>
                         <dd data-jurnal-student-last class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
                     </div>
                     <div class="rounded-2xl bg-white/80 p-3 ring-1 ring-slate-100">
@@ -51,7 +51,7 @@
     <section class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div class="mb-4">
             <p class="text-sm font-black text-slate-950">Pilih Peserta dan Pertemuan</p>
-            <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Field ini tetap memakai alur CRUD lama agar data pembinaan tersimpan konsisten.</p>
+            <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Field ini tetap memakai alur CRUD lama agar data catatan belajar tersimpan konsisten.</p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -66,7 +66,7 @@
             </div>
 
             <div>
-                <x-label for="{{ $idPrefix }}-journal-date" value="Tanggal Pembinaan" required />
+                <x-label for="{{ $idPrefix }}-journal-date" value="Tanggal Catatan" required />
                 <x-input id="{{ $idPrefix }}-journal-date" class="mt-2" type="date" name="journal_date" required data-jurnal-pembinaan-date-input />
             </div>
 
@@ -98,19 +98,19 @@
 
     <section class="rounded-3xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5">
         <div class="mb-4">
-            <p class="text-sm font-black text-slate-950">Pembinaan Hari Ini</p>
+            <p class="text-sm font-black text-slate-950">Catatan Belajar Hari Ini</p>
             <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Simpan satu catatan baru untuk menambah riwayat belajar peserta.</p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
             <div class="sm:col-span-2">
-                <x-label for="{{ $idPrefix }}-topic" value="Materi Pembinaan" required />
+                <x-label for="{{ $idPrefix }}-topic" value="Materi Catatan Belajar" required />
                 <x-input id="{{ $idPrefix }}-topic" class="mt-2" type="text" name="topic" required maxlength="150" placeholder="Contoh: Murajaah Al-Baqarah ayat 1-5" />
             </div>
 
             <div class="sm:col-span-2">
-                <x-label for="{{ $idPrefix }}-note" value="Catatan Pembinaan" required />
-                <textarea id="{{ $idPrefix }}-note" name="note" rows="4" required maxlength="2000" placeholder="Catatan guru tentang bacaan, adab, konsistensi, atau hal yang perlu dibina" class="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"></textarea>
+                <x-label for="{{ $idPrefix }}-note" value="Catatan Belajar" required />
+                <textarea id="{{ $idPrefix }}-note" name="note" rows="4" required maxlength="2000" placeholder="Catatan guru tentang bacaan, adab, konsistensi, atau hal yang perlu dilatih" class="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"></textarea>
             </div>
 
             <div class="sm:col-span-2">

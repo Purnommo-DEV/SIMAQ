@@ -1,4 +1,4 @@
-<x-modal id="jurnal-pembinaan-show-modal" title="Detail Pembinaan Peserta" size="max-w-3xl">
+<x-modal id="jurnal-pembinaan-show-modal" title="Detail Catatan Belajar Peserta" size="max-w-3xl">
     <div class="space-y-5">
         <div>
             <p class="text-sm font-medium text-slate-500">Peserta</p>
@@ -17,7 +17,7 @@
             </div>
 
             <div>
-                <dt class="text-sm font-medium text-slate-500">Tanggal Pembinaan</dt>
+                <dt class="text-sm font-medium text-slate-500">Tanggal Catatan</dt>
                 <dd class="mt-1 text-sm font-semibold text-slate-900" data-jurnal-pembinaan-show="journal_date_label">-</dd>
             </div>
 

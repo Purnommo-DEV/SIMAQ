@@ -65,7 +65,8 @@ class DashboardOverviewTest extends TestCase
             ->assertSee('Halaqoh Aktif')
             ->assertSee('Jadwal Hari Ini')
             ->assertSee('Jadwal Dashboard')
-            ->assertSee('Absensi Dashboard');
+            ->assertSee('Absensi Dashboard')
+            ->assertDontSee('Pengingat Shalat');
     }
 
     public function test_teacher_dashboard_is_scoped_to_own_halaqoh(): void
@@ -115,6 +116,7 @@ class DashboardOverviewTest extends TestCase
             ->assertSee('Peserta Aktif')
             ->assertSee('Jadwal Sendiri')
             ->assertSee('Jurnal Sendiri')
+            ->assertDontSee('Pengingat Shalat')
             ->assertDontSee('Jadwal Lain');
     }
 }

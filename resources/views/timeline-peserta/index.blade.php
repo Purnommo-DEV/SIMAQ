@@ -14,7 +14,7 @@
 
     <x-page-header
         title="{{ $isTeacherWorkflow ? 'Daftar Peserta' : 'Timeline Peserta' }}"
-        subtitle="{{ $isTeacherWorkflow ? 'Step 2 - Pilih peserta untuk melihat Timeline Peserta dan melanjutkan pembinaan.' : 'Lihat riwayat pembinaan peserta dari seluruh halaqoh yang pernah tercatat.' }}"
+        subtitle="{{ $isTeacherWorkflow ? 'Step 2 - Pilih peserta untuk melihat Timeline Peserta dan melanjutkan catatan belajar.' : 'Lihat riwayat catatan belajar peserta dari seluruh halaqoh yang pernah tercatat.' }}"
     />
 
     <div class="mb-6">
@@ -25,7 +25,7 @@
                 </span>
                 <div class="min-w-0">
                     <h2 class="text-lg font-black text-slate-950">{{ $isTeacherWorkflow ? 'Riwayat Belajar Peserta' : 'Tentang Halaman Ini' }}</h2>
-                    <p class="mt-2 text-sm font-medium leading-6 text-slate-600">{{ $isTeacherWorkflow ? 'Gunakan daftar ini sebagai bagian dari workflow pembinaan. Riwayat belajar tampil read-only dan tidak menghapus history lama.' : 'Timeline adalah riwayat permanen milik peserta. Guru dapat melihat seluruh history peserta yang memang diassign kepadanya.' }}</p>
+                    <p class="mt-2 text-sm font-medium leading-6 text-slate-600">{{ $isTeacherWorkflow ? 'Gunakan daftar ini sebagai bagian dari workflow catatan belajar. Riwayat belajar tampil read-only dan tidak menghapus history lama.' : 'Timeline adalah riwayat permanen milik peserta. Guru dapat melihat seluruh history peserta yang memang diassign kepadanya.' }}</p>
                 </div>
             </div>
         </x-card>
@@ -59,7 +59,7 @@
                         <th>HP</th>
                         <th>Bergabung</th>
                         <th>Status</th>
-                        <th>Pembinaan</th>
+                        <th>Catatan Belajar</th>
                         <th>Terakhir</th>
                         <th>Aksi</th>
                     </tr>

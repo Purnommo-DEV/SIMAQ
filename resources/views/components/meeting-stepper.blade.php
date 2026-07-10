@@ -15,7 +15,7 @@
         [
             'key' => 'pembinaan',
             'number' => '2',
-            'label' => 'Pembinaan Peserta',
+            'label' => 'Catatan Belajar Peserta',
             'description' => 'Baca riwayat dan isi catatan',
             'href' => route('jurnal-pembinaan.index'),
             'icon' => 'notebook-pen',

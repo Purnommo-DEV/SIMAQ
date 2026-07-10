@@ -146,7 +146,7 @@ function journalCard(group, groupIndex) {
                     </span>
                     <span class="min-w-0">
                         <span class="block break-words text-sm font-black text-slate-950">${escapeHtml(group.teacher)}</span>
-                        <span class="mt-0.5 block text-xs font-semibold text-slate-500">${group.journals.length} catatan pembinaan</span>
+                        <span class="mt-0.5 block text-xs font-semibold text-slate-500">${group.journals.length} catatan belajar</span>
                     </span>
                 </span>
                 <i data-lucide="${isOpen ? 'chevron-up' : 'chevron-down'}" data-timeline-learning-history-chevron class="h-4 w-4 shrink-0 text-slate-400"></i>

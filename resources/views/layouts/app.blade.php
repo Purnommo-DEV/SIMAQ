@@ -8,9 +8,9 @@
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-        <meta name="apple-mobile-web-app-title" content="SIMAQ">
+        <meta name="apple-mobile-web-app-title" content="HAQU">
 
-        <title>@yield('title', 'SIMAQ')</title>
+        <title>@yield('title', 'HAQU')</title>
 
         <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
         <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('pwa/favicon-32x32.png') }}">
@@ -179,7 +179,7 @@
                 ->all();
 
             $quickActionItems = array_values(array_filter([
-                ['label' => 'Buka Pertemuan', 'description' => 'Mulai alur absensi dan pembinaan', 'href' => route('absensi.index'), 'icon' => 'clipboard-check', 'visible' => $canAbsensi],
+                ['label' => 'Buka Pertemuan', 'description' => 'Mulai alur absensi dan catatan belajar', 'href' => route('absensi.index'), 'icon' => 'clipboard-check', 'visible' => $canAbsensi],
                 ['label' => 'Kelola Halaqoh', 'description' => 'Atur informasi, guru, jadwal, peserta', 'href' => route('halaqoh.index'), 'icon' => 'book-open-check', 'visible' => $canHalaqoh && ! $isTeacher],
                 ['label' => 'Data Peserta', 'description' => 'Kelola master peserta', 'href' => route('peserta.index'), 'icon' => 'users', 'visible' => $canPeserta && ! $isTeacher],
                 ['label' => 'Laporan', 'description' => 'Buka rekap operasional', 'href' => route('laporan.index'), 'icon' => 'bar-chart-3', 'visible' => $canReports && ! $isTeacher],
@@ -366,7 +366,7 @@
                                     <p class="truncate text-sm font-black"><span data-focus-group>Halaqoh</span> <span class="text-emerald-100/60">-</span> <span data-focus-time>Hari ini</span></p>
                                 </div>
                             </div>
-                            <p class="mt-1 hidden truncate text-xs font-semibold text-emerald-50/70 sm:block" data-focus-topic>Pandu absensi, pembinaan peserta, lalu selesaikan pertemuan.</p>
+                            <p class="mt-1 hidden truncate text-xs font-semibold text-emerald-50/70 sm:block" data-focus-topic>Pandu absensi, catatan belajar peserta, lalu selesaikan pertemuan.</p>
                         </div>
                         <div class="grid grid-cols-3 gap-1.5 text-[0.68rem] font-black sm:flex sm:text-xs">
                             <a href="{{ route('absensi.index') }}" data-focus-link="absensi" class="inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl bg-white/10 px-2 text-emerald-50 ring-1 ring-white/10 transition hover:bg-white/15 sm:px-3">
@@ -375,7 +375,7 @@
                             </a>
                             <a href="{{ route('jurnal-pembinaan.index') }}" data-focus-link="pembinaan" class="inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl bg-white/10 px-2 text-emerald-50 ring-1 ring-white/10 transition hover:bg-white/15 sm:px-3">
                                 <i data-lucide="notebook-pen" class="h-3.5 w-3.5"></i>
-                                Bina
+                                Catatan
                             </a>
                             <button type="button" data-focus-end class="inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl bg-amber-300 px-2 text-emerald-950 transition hover:bg-amber-200 sm:px-3">
                                 <i data-lucide="x" class="h-3.5 w-3.5"></i>

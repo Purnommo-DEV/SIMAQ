@@ -15,8 +15,8 @@ class PwaAssetTest extends TestCase
 
         $manifest = json_decode(File::get($manifestPath), true, flags: JSON_THROW_ON_ERROR);
 
-        $this->assertSame('SIMAQ - Sistem Informasi Manajemen Al-Qur\'an', $manifest['name']);
-        $this->assertSame('SIMAQ', $manifest['short_name']);
+        $this->assertSame('HAQU - Halaqah Al-Qur\'an Masjid Ummuh', $manifest['name']);
+        $this->assertSame('HAQU', $manifest['short_name']);
         $this->assertSame('standalone', $manifest['display']);
         $this->assertSame('#047857', $manifest['theme_color']);
         $this->assertSame('#ecfdf5', $manifest['background_color']);

@@ -134,6 +134,7 @@ function filterStudentCards() {
 
     $('[data-student-coaching-empty]').toggleClass('hidden', visibleCount > 0);
     $('[data-student-card-visible-count]').text(visibleCount);
+    updateLearningProgress();
 }
 
 function studentFromCard($card) {
@@ -150,6 +151,91 @@ function studentFromCard($card) {
         lastCoaching: String($card.attr('data-student-last-coaching') || '-'),
         status: String($card.attr('data-student-status') || '-'),
     };
+}
+
+function isCompletedTodayCard($card) {
+    const status = String($card.attr('data-student-status') || '').toLowerCase();
+    const lastCoaching = String($card.attr('data-student-last-coaching') || '').toLowerCase();
+
+    return lastCoaching === 'hari ini' || status.includes('hari ini');
+}
+
+function updateLearningProgress() {
+    const $progressCard = $('[data-learning-progress-card]');
+
+    if (! $progressCard.length) {
+        return;
+    }
+
+    const $cards = $('[data-student-coaching-card]').not('.hidden');
+    const total = $cards.length;
+    const completed = $cards.filter(function () {
+        return isCompletedTodayCard($(this));
+    }).length;
+    const remaining = Math.max(total - completed, 0);
+    const percent = total > 0 ? Math.floor((completed / total) * 100) : 0;
+
+    $('[data-learning-progress-total]').text(total);
+    $('[data-learning-progress-completed]').text(completed);
+    $('[data-learning-progress-remaining]').text(remaining);
+    $('[data-learning-progress-percent]').text(`${percent}%`);
+    $('[data-learning-progress-bar]').css('width', `${percent}%`);
+}
+
+function normalizeLearningText(value) {
+    return String(value || '')
+        .replaceAll('Belum ada progress pembinaan', 'Belum ada progress catatan belajar')
+        .replaceAll('Dibina Hari Ini', 'Dicatat Hari Ini')
+        .replaceAll('Belum Dibina', 'Belum Dicatat')
+        .replaceAll('Aktif Dibina', 'Aktif Dicatat')
+        .replaceAll('Belum pernah dibina', 'Belum pernah dicatat')
+        .replaceAll('Memiliki riwayat pembinaan', 'Memiliki riwayat belajar')
+        .replaceAll('Belum ada riwayat pembinaan', 'Belum ada riwayat belajar');
+}
+
+function syncStudentCardFromJournal(journal, options = {}) {
+    if (! journal?.participant_id) {
+        updateLearningProgress();
+        return;
+    }
+
+    const $card = $(`[data-student-coaching-card][data-student-id="${journal.participant_id}"]`);
+
+    if (! $card.length) {
+        updateLearningProgress();
+        return;
+    }
+
+    if (options.incrementCount) {
+        const nextCount = Number($card.attr('data-student-journals-count') || 0) + 1;
+
+        $card.attr('data-student-journals-count', nextCount);
+        $card.find('[data-student-count-text]').text(`${nextCount} catatan`);
+    }
+
+    if (journal.journal_date !== todayIsoDate()) {
+        updateLearningProgress();
+        return;
+    }
+
+    const progress = String(journal.topic || '-');
+    const target = String(journal.next_target || 'Target berikutnya belum ditentukan');
+    const status = 'Dicatat Hari Ini';
+
+    $card
+        .attr('data-student-progress', progress)
+        .attr('data-student-target', target)
+        .attr('data-student-last-coaching', 'Hari ini')
+        .attr('data-student-status', status);
+
+    $card.find('[data-student-progress-text]').text(progress);
+    $card.find('[data-student-target-text]').text(target);
+    $card.find('[data-student-last-text]').text('Hari ini');
+    $card.find('[data-student-status-badge]')
+        .attr('class', 'inline-flex w-fit shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-800 ring-1 ring-emerald-600/15')
+        .text(status);
+
+    updateLearningProgress();
 }
 
 function prepareCreateFormFromStudent($form, student) {
@@ -216,7 +302,10 @@ function bindCreate() {
             method: 'POST',
             data: window.Simaq.form.formData(form),
             form,
-            onSuccess() {
+            notify: false,
+            onSuccess(response) {
+                syncStudentCardFromJournal(response.data?.journal, { incrementCount: true });
+                window.Simaq.alert.success('Catatan belajar berhasil disimpan.');
                 window.Simaq.form.reset(form);
                 resetParticipantSelect($(form));
                 resetStudentContext($(form));
@@ -279,7 +368,10 @@ function bindEdit() {
             method: 'POST',
             data: window.Simaq.form.formData(form),
             form,
-            onSuccess() {
+            notify: false,
+            onSuccess(response) {
+                syncStudentCardFromJournal(response.data?.journal);
+                window.Simaq.alert.success('Catatan belajar berhasil disimpan.');
                 window.SimaqFoundation.closeModal('jurnal-pembinaan-edit-modal');
                 window.Simaq.datatable.reload(jurnalPembinaanTable);
             },
@@ -295,8 +387,8 @@ function bindDelete() {
         const url = routeFromTemplate($('#jurnal-pembinaan-table').data('destroy-url-template'), $(this).data('id'));
 
         window.Simaq.alert.confirmDelete({
-            title: 'Hapus catatan pembinaan?',
-            text: 'Pembinaan peserta merupakan riwayat permanen.',
+            title: 'Hapus catatan belajar?',
+            text: 'Catatan belajar peserta merupakan riwayat permanen.',
         }).then((result) => {
             if (! result.isConfirmed) {
                 return;
@@ -463,7 +555,7 @@ function renderLearningHistory($form, state) {
     if (state.type === 'empty' || ! state.journals?.length) {
         $history.html(`
             <div data-jurnal-learning-empty class="rounded-2xl border border-dashed border-sky-200 bg-white/80 p-4 text-center text-sm font-semibold text-sky-700">
-                ${escapeHtml(state.message || 'Belum ada riwayat pembinaan untuk peserta ini.')}
+                ${escapeHtml(state.message || 'Belum ada riwayat belajar untuk peserta ini.')}
             </div>
         `);
 
@@ -523,13 +615,13 @@ function groupedLearningHistories(journals) {
 
 function renderStudentContext($form, participant, journals = [], fallback = null) {
     const latestJournal = journals[0] || {};
-    const name = fallback?.full_name || participant?.full_name || selectedParticipantLabel($form) || 'Pilih peserta untuk memulai pembinaan.';
+    const name = fallback?.full_name || participant?.full_name || selectedParticipantLabel($form) || 'Pilih peserta untuk memulai catatan.';
     const initial = fallback?.initial || name.trim().charAt(0).toUpperCase() || '?';
     const groupLabel = fallback?.group_label || latestJournal.group_label || selectedGroupLabel($form) || 'Halaqoh akan tampil setelah peserta dipilih.';
-    const progress = fallback?.progress || latestJournal.topic || '-';
+    const progress = normalizeLearningText(fallback?.progress || latestJournal.topic || '-');
     const target = fallback?.target || latestJournal.next_target || '-';
-    const lastCoaching = fallback?.last_coaching || latestJournal.journal_date_label || '-';
-    const status = fallback?.status || (journals.length ? 'Memiliki riwayat pembinaan' : 'Belum ada riwayat pembinaan');
+    const lastCoaching = normalizeLearningText(fallback?.last_coaching || latestJournal.journal_date_label || '-');
+    const status = normalizeLearningText(fallback?.status || (journals.length ? 'Memiliki riwayat belajar' : 'Belum ada riwayat belajar'));
 
     $form.find('[data-jurnal-student-avatar]').text(initial);
     $form.find('[data-jurnal-student-name]').text(name);
@@ -542,7 +634,7 @@ function renderStudentContext($form, participant, journals = [], fallback = null
 
 function resetStudentContext($form) {
     $form.find('[data-jurnal-student-avatar]').text('?');
-    $form.find('[data-jurnal-student-name]').text('Pilih peserta untuk memulai pembinaan.');
+    $form.find('[data-jurnal-student-name]').text('Pilih peserta untuk memulai catatan.');
     $form.find('[data-jurnal-student-group]').text('Halaqoh akan tampil setelah peserta dipilih.');
     $form.find('[data-jurnal-student-progress]').text('-');
     $form.find('[data-jurnal-student-target]').text('-');

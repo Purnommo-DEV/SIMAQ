@@ -559,7 +559,7 @@ function renderFocusState(state) {
 
     $('[data-focus-group]').text(state.group || 'Halaqoh');
     $('[data-focus-time]').text(state.time || 'Hari ini');
-    $('[data-focus-topic]').text(state.topic || 'Pandu absensi, pembinaan peserta, lalu selesaikan pertemuan.');
+    $('[data-focus-topic]').text(state.topic || 'Pandu absensi, catatan belajar peserta, lalu selesaikan pertemuan.');
 
     const links = {
         absensi: state.absensiUrl,

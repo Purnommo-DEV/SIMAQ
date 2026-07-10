@@ -465,6 +465,27 @@ FAQ Management verification:
 - Browser QA mobile 320px on /settings/faq: bottom navigation visible, desktop sidebar hidden, DataTables mobile card view renders, no tiny visible controls, no horizontal scroll, and no console errors.
 - tests/Feature/Setting/FaqManagementTest.php covers admin access, teacher read-only access, DataTables search/filter, AJAX CRUD, validation, order/status, soft delete, and initial seeder.
 
+UX Refinement Meeting & Dashboard implemented:
+- Scope honored: UI/UX only; no database, migration, route, controller, service, model, request, policy, permission, CRUD, or workflow changes.
+- Dashboard no longer displays the Pengingat Shalat card; remaining dashboard content fills the available space with real operational counts.
+- Dashboard dummy Progress Pembinaan card was removed to avoid fake progress values.
+- Teacher workflow UI wording changed from Pembinaan to Catatan Belajar across dashboard, absensi handoff, meeting stepper, jurnal screens, modals, timeline copy, and JavaScript feedback.
+- Progress Catatan Belajar now uses real student-card data from today's meeting: total visible students, completed notes today, remaining notes, and percentage.
+- After successful create/update, the selected student card and Progress Catatan Belajar card update immediately from the AJAX response without changing CRUD flow.
+- Purple/fuchsia/pink UI accents in shared badge/stat variants were replaced with HAQU emerald/teal/amber palette outputs.
+- Jurnal student-card markup was adjusted so journal count remains readable as plain UI text and still updates after successful save.
+
+UX Refinement Meeting & Dashboard verification:
+- php artisan view:cache: passed.
+- php artisan route:list --except-vendor: passed, 82 routes.
+- php artisan migrate --force: passed, nothing to migrate.
+- Vite production build with bundled Node runtime: passed.
+- vendor/bin/pint --test: passed.
+- php artisan test --stop-on-failure: passed, 118 tests, 575 assertions.
+- Fixed regression found during testing: "2 catatan" text was split by nested markup; simplified count markup and updated JavaScript count sync.
+- Browser QA mobile on /dashboard and /activity/jurnal-pembinaan: no Pengingat Shalat, no Progress Pembinaan, bottom navigation active, desktop sidebar hidden, Progress Catatan Belajar reads real visible student-card data, and no horizontal overflow.
+- Browser QA desktop on /dashboard and /activity/jurnal-pembinaan: desktop sidebar active, bottom navigation hidden, Progress Catatan Belajar reads real visible student-card data, create modal uses Form Catatan Belajar and Simpan Catatan, no horizontal overflow, and no console errors.
+
 ## Current
 - [x] SIMAQ V1 Halaqoh complete
 - [x] Safe architecture refactor Guru-as-User complete
@@ -477,6 +498,7 @@ FAQ Management verification:
 - [x] Student Card Refactor UX complete
 - [x] UX Polish + PWA complete
 - [x] FAQ Management complete
+- [x] UX Refinement Meeting & Dashboard complete
 
 ## Next
 - [ ] Maintenance hardening only: deployment preparation, production environment configuration, and final UAT.

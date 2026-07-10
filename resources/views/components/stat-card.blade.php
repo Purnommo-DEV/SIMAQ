@@ -11,7 +11,7 @@
         'emerald' => 'from-emerald-600 to-teal-600 text-white',
         'gold' => 'from-amber-400 to-yellow-500 text-amber-950',
         'blue' => 'from-sky-500 to-blue-600 text-white',
-        'purple' => 'from-purple-500 to-fuchsia-600 text-white',
+        'purple' => 'from-emerald-600 to-teal-600 text-white',
         'orange' => 'from-orange-500 to-amber-500 text-white',
     ];
     $toneKeys = array_keys($tones);

@@ -29,10 +29,10 @@ class JurnalPembinaanManagementTest extends TestCase
         $this->actingAs($admin)
             ->get(route('jurnal-pembinaan.index'))
             ->assertOk()
-            ->assertSee('Pembinaan Peserta')
+            ->assertSee('Catatan Belajar Peserta')
             ->assertSee('Ahmad Peserta')
             ->assertSee('Halaqoh Jurnal A')
-            ->assertSee('Tambah Pembinaan');
+            ->assertSee('Tambah Catatan');
     }
 
     public function test_teacher_can_view_only_own_jurnal_index_options(): void

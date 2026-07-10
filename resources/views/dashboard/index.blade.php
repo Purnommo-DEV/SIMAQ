@@ -14,7 +14,7 @@
         $quickActions = $isTeacherDashboard ? [
             [
                 'label' => 'Mulai Pertemuan',
-                'description' => 'Ikuti alur absensi, pembinaan, selesai',
+                'description' => 'Ikuti alur absensi, catatan belajar, selesai',
                 'icon' => 'clipboard-check',
                 'href' => Route::has('absensi.index') && $user->can('absensi.view') ? route('absensi.index') : null,
                 'tone' => 'from-emerald-500 to-teal-600',
@@ -28,15 +28,15 @@
                 'tone' => 'from-emerald-500 to-teal-600',
             ],
             [
-                'label' => 'Pembinaan Peserta',
-                'description' => 'Tulis perkembangan peserta',
+                'label' => 'Catatan Belajar Peserta',
+                'description' => 'Tulis perkembangan belajar peserta',
                 'icon' => 'notebook-pen',
                 'href' => Route::has('jurnal-pembinaan.index') && $user->can('jurnal.view') ? route('jurnal-pembinaan.index') : null,
                 'tone' => 'from-amber-400 to-orange-500',
             ],
             [
                 'label' => 'Timeline Peserta',
-                'description' => 'Lihat riwayat pembinaan',
+                'description' => 'Lihat riwayat catatan belajar',
                 'icon' => 'clock-3',
                 'href' => Route::has('timeline-peserta.index') && $user->can('timeline.view') ? route('timeline-peserta.index') : null,
                 'tone' => 'from-sky-500 to-blue-600',
@@ -59,7 +59,7 @@
                     {{ $greeting }}
                 </h1>
                 <p class="mt-3 max-w-2xl text-sm font-medium leading-6 text-emerald-50/82">
-                    Semoga setiap catatan pembinaan hari ini menjadi amal yang rapi, mudah ditelusuri, dan bermanfaat untuk perjalanan belajar Al-Qur'an peserta.
+                    Semoga setiap catatan belajar hari ini menjadi amal yang rapi, mudah ditelusuri, dan bermanfaat untuk perjalanan belajar Al-Qur'an peserta.
                 </p>
 
                 <div class="mt-5 grid min-w-0 gap-3 md:grid-cols-3">
@@ -80,7 +80,7 @@
             <div class="min-w-0 rounded-[1.75rem] border border-white/12 bg-white/10 p-4 shadow-xl shadow-slate-950/10 backdrop-blur sm:p-5">
                 <div class="flex min-w-0 items-center gap-3">
                     <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-300 text-amber-950 shadow-lg shadow-amber-950/10">
-                        <i data-lucide="sun" class="h-6 w-6"></i>
+                        <i data-lucide="calendar-days" class="h-6 w-6"></i>
                     </div>
                     <div class="min-w-0">
                         <p class="text-sm font-bold text-emerald-50/75">Hari ini</p>
@@ -88,23 +88,23 @@
                     </div>
                 </div>
 
-                <div class="mt-5 rounded-3xl bg-white/10 p-4">
-                    <p class="text-xs font-bold uppercase text-emerald-50/70">Pengingat Shalat</p>
-                    <div class="mt-3 grid gap-2 text-center min-[380px]:grid-cols-3">
+                <div class="mt-5 grid gap-3">
+                    <div class="rounded-3xl bg-white/10 p-4">
+                        <p class="text-xs font-bold uppercase text-emerald-50/70">Fokus Kerja</p>
+                        <p class="mt-2 text-sm font-semibold leading-6 text-emerald-50/82">
+                            Jalankan pertemuan, catat kehadiran, lalu lengkapi catatan belajar peserta dengan ringkas.
+                        </p>
+                    </div>
+                    <div class="grid gap-2 min-[380px]:grid-cols-2">
                         <div class="rounded-2xl bg-white/12 p-3">
-                            <p class="text-xs text-emerald-50/70">Dzuhur</p>
-                            <p class="mt-1 text-sm font-black">12:08</p>
+                            <p class="text-xs text-emerald-50/70">Jadwal</p>
+                            <p class="mt-1 text-sm font-black">{{ $todaySchedules->count() }} hari ini</p>
                         </div>
                         <div class="rounded-2xl bg-white/12 p-3">
-                            <p class="text-xs text-emerald-50/70">Ashar</p>
-                            <p class="mt-1 text-sm font-black">15:28</p>
-                        </div>
-                        <div class="rounded-2xl bg-white/12 p-3">
-                            <p class="text-xs text-emerald-50/70">Maghrib</p>
-                            <p class="mt-1 text-sm font-black">18:02</p>
+                            <p class="text-xs text-emerald-50/70">Aktivitas</p>
+                            <p class="mt-1 text-sm font-black">{{ $recentActivities->count() }} terbaru</p>
                         </div>
                     </div>
-                    <p class="mt-3 text-xs font-medium text-emerald-50/65">Visual reminder, bukan jadwal resmi.</p>
                 </div>
             </div>
         </div>
@@ -120,7 +120,7 @@
                             Smart Halaqoh Workflow
                         </div>
                         <h2 class="mt-3 break-words text-xl font-black text-slate-950 sm:text-2xl">Pertemuan Hari Ini</h2>
-                                                <p class="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Mulai dari absensi, lanjut pembinaan peserta satu per satu dengan membaca riwayat belajar, lalu selesaikan pertemuan.</p>
+                                                <p class="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Mulai dari absensi, lanjut catatan belajar peserta satu per satu dengan membaca riwayat belajar, lalu selesaikan pertemuan.</p>
                     </div>
                     <x-badge variant="{{ $todaySchedules->isEmpty() ? 'neutral' : 'success' }}">
                         {{ $todaySchedules->count() }} Jadwal
@@ -167,12 +167,12 @@
                                                 <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Semua peserta default hadir, ubah hanya yang izin/sakit/alpa.</p>
                                             </div>
                                             <div class="rounded-2xl bg-slate-50 p-3">
-                                                <p class="text-xs font-black text-emerald-700">2. Pembinaan</p>
+                                                <p class="text-xs font-black text-emerald-700">2. Catatan Belajar</p>
                                                 <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Baca riwayat belajar sebelum mencatat materi, catatan, dan target.</p>
                                             </div>
                                             <div class="rounded-2xl bg-slate-50 p-3">
                                                 <p class="text-xs font-black text-emerald-700">3. Selesai</p>
-                                                <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Tutup Focus Mode setelah seluruh peserta selesai dibina.</p>
+                                                <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Tutup Focus Mode setelah seluruh peserta selesai dicatat.</p>
                                             </div>
                                         </div>
                                     </div>
@@ -226,8 +226,8 @@
     <div class="grid min-w-0 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-4">
         @foreach ($stats as $stat)
             @php
-                $statLabel = $stat['label'] === 'Jurnal Saya' ? 'Pembinaan Saya' : $stat['label'];
-                $statDescription = $stat['description'] === 'Catatan pembinaan' ? 'Catatan pembinaan peserta' : $stat['description'];
+                $statLabel = $stat['label'] === 'Jurnal Saya' ? 'Catatan Belajar Saya' : $stat['label'];
+                $statDescription = $stat['description'] === 'Catatan pembinaan' ? 'Catatan belajar peserta' : $stat['description'];
             @endphp
             <x-stat-card
                 :label="$statLabel"
@@ -301,14 +301,14 @@
                 @if ($recentActivities->isEmpty())
                     <x-empty-state
                         title="Belum ada aktivitas"
-                        description="Aktivitas akan tampil setelah absensi atau jurnal digunakan."
+                        description="Aktivitas akan tampil setelah absensi atau catatan belajar digunakan."
                         icon="history"
                     />
                 @else
                     <div class="space-y-3">
                         @foreach ($recentActivities as $activity)
                             @php
-                                $activityType = $activity['type'] === 'Jurnal' ? 'Pembinaan' : $activity['type'];
+                                $activityType = $activity['type'] === 'Jurnal' ? 'Catatan Belajar' : $activity['type'];
                             @endphp
                             <div class="flex min-w-0 gap-3 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-sm transition hover:bg-emerald-50/40 sm:p-4">
                                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-700/15">
@@ -324,48 +324,6 @@
                     </div>
                 @endif
             </x-card>
-
-            <x-card>
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h2 class="text-lg font-black text-slate-950">Progress Pembinaan</h2>
-                        <p class="mt-1 text-sm font-medium text-slate-500">Visual ringkas untuk menjaga ritme harian.</p>
-                    </div>
-                    <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-purple-50 text-purple-700">
-                        <i data-lucide="chart-no-axes-combined" class="h-5 w-5"></i>
-                    </div>
-                </div>
-
-                <div class="mt-5 space-y-4">
-                    <div>
-                        <div class="flex justify-between text-xs font-bold text-slate-600">
-                            <span>Absensi</span>
-                            <span>78%</span>
-                        </div>
-                        <div class="mt-2 h-3 rounded-full bg-slate-100">
-                            <div class="h-3 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500" style="width: 78%"></div>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-xs font-bold text-slate-600">
-                            <span>Pembinaan</span>
-                            <span>64%</span>
-                        </div>
-                        <div class="mt-2 h-3 rounded-full bg-slate-100">
-                            <div class="h-3 rounded-full bg-gradient-to-r from-amber-400 to-orange-500" style="width: 64%"></div>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-xs font-bold text-slate-600">
-                            <span>Timeline</span>
-                            <span>91%</span>
-                        </div>
-                        <div class="mt-2 h-3 rounded-full bg-slate-100">
-                            <div class="h-3 rounded-full bg-gradient-to-r from-sky-500 to-blue-600" style="width: 91%"></div>
-                        </div>
-                    </div>
-                </div>
-            </x-card>
         </div>
     </div>
 
@@ -378,7 +336,7 @@
                 <div>
                     <h2 class="text-lg font-black text-slate-950">Pengingat Hari Ini</h2>
                     <p class="mt-2 text-sm font-medium leading-6 text-slate-600">Sebaik-baik kalian adalah yang belajar Al-Qur'an dan mengajarkannya.</p>
-                    <p class="mt-3 text-xs font-bold uppercase text-emerald-700">Motivasi Pembinaan</p>
+                    <p class="mt-3 text-xs font-bold uppercase text-emerald-700">Motivasi Belajar</p>
                 </div>
             </div>
         </x-card>
@@ -390,7 +348,7 @@
                 </div>
                 <div>
                     <h2 class="text-lg font-black text-slate-950">Ruang kerja yang rapi</h2>
-                    <p class="mt-2 text-sm font-medium leading-6 text-slate-600">Dashboard ini disiapkan untuk membantu guru dan admin mengambil tindakan cepat tanpa kehilangan konteks pembinaan.</p>
+                    <p class="mt-2 text-sm font-medium leading-6 text-slate-600">Dashboard ini disiapkan untuk membantu guru dan admin mengambil tindakan cepat tanpa kehilangan konteks catatan belajar.</p>
                 </div>
             </div>
         </x-card>
