@@ -486,6 +486,34 @@ UX Refinement Meeting & Dashboard verification:
 - Browser QA mobile on /dashboard and /activity/jurnal-pembinaan: no Pengingat Shalat, no Progress Pembinaan, bottom navigation active, desktop sidebar hidden, Progress Catatan Belajar reads real visible student-card data, and no horizontal overflow.
 - Browser QA desktop on /dashboard and /activity/jurnal-pembinaan: desktop sidebar active, bottom navigation hidden, Progress Catatan Belajar reads real visible student-card data, create modal uses Form Catatan Belajar and Simpan Catatan, no horizontal overflow, and no console errors.
 
+Halaqoh Membership UX Refinement implemented:
+- Scope honored: UI/UX only; no controller, service, model, route, policy, permission, migration, database structure, relationship, CRUD contract, or business-rule changes.
+- Keanggotaan Halaqoh now has a one-screen "Kelola Keanggotaan" workflow with all active students rendered as selectable cards.
+- Existing members for the selected halaqoh are automatically checked and highlighted; unchecking an existing member prepares deactivation through the existing destroy endpoint.
+- Save Membership executes the selected additions/removals through the existing AJAX CRUD endpoints, preserving the current backend behavior and audit/history rules.
+- Student cards show avatar initials, participant name, gender badge, current progress, current target, active halaqoh labels, and checkbox state.
+- Live search filters by student name/NIS-ready attribute, while filters support All Students, Male, Female, Already Assigned, and Not Assigned.
+- Membership summary displays Total Students, Selected, and Remaining and updates immediately after checkbox changes.
+- Permission-aware UI keeps checkboxes/save disabled or reverted when the current user cannot manage membership.
+- Existing DataTable CRUD remains available as an audit/compatibility surface below the new card workflow.
+- Mobile layout renders one card per row with sticky Save Membership; desktop/tablet render a two-column card grid.
+- PWA manifest name was synchronized to the HAQU full product name expected by the existing PWA regression test.
+- Foundation dashboard regression test was synchronized with its own seeded user name, replacing the stale "Admin HAQU" expectation with "Admin SIMAQ".
+
+Halaqoh Membership UX verification:
+- php artisan view:cache: passed.
+- php artisan route:list --except-vendor: passed, 82 routes.
+- php artisan migrate --force: passed, nothing to migrate.
+- cmd /c npm run build: passed.
+- php artisan test tests/Feature/Master/KeanggotaanHalaqohManagementTest.php --stop-on-failure: passed, 10 tests, 55 assertions.
+- php artisan test tests/Feature/PwaAssetTest.php tests/Feature/Foundation/FoundationNavigationTest.php tests/Feature/Master/KeanggotaanHalaqohManagementTest.php: passed, 15 tests, 83 assertions.
+- php artisan test --stop-on-failure: passed, 118 tests, 578 assertions.
+- vendor/bin/pint --test for touched tests: passed.
+- vendor/bin/pint --test for the full project still reports pre-existing formatting issues in app/Services/HalaqohService.php and database/factories/GroupFactory.php; these files were intentionally left untouched because this milestone is UI-only.
+- Browser QA mobile 390px on /master/keanggotaan-halaqoh: card workflow loads 10 students, selected halaqoh shows 2 active members checked/highlighted, live search filters to 1 card, Not Assigned filter renders the correct empty state for current seed data, sticky Save Membership remains 44px high, no horizontal overflow, and no console errors.
+- Browser QA desktop 1440px on /master/keanggotaan-halaqoh: card workflow loads 10 students in a two-column grid, selected halaqoh shows 2 active members checked/highlighted, DataTable header/body widths match, no horizontal overflow, and no console errors.
+- Browser QA non-saving toggle: checking one unassigned student updates Selected from 2 to 3 and dirty label to "1 tambah"; reverting returns to "Belum ada perubahan" without persisting data.
+
 ## Current
 - [x] HAQU Halaqoh complete
 - [x] Safe architecture refactor Guru-as-User complete
@@ -499,6 +527,7 @@ UX Refinement Meeting & Dashboard verification:
 - [x] UX Polish + PWA complete
 - [x] FAQ Management complete
 - [x] UX Refinement Meeting & Dashboard complete
+- [x] Halaqoh Membership UX Refinement complete
 
 ## Next
 - [ ] Maintenance hardening only: deployment preparation, production environment configuration, and final UAT.

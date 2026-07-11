@@ -4,21 +4,245 @@
 @section('page-title', 'Keanggotaan Halaqoh')
 
 @section('content')
+    @php
+        $currentUser = auth()->user();
+        $canCreateMembership = $currentUser?->can('create', \App\Models\GroupMember::class) ?? false;
+        $canDeleteMembership = $currentUser?->can('keanggotaan.delete') ?? false;
+        $canManageMembership = $canCreateMembership || $canDeleteMembership;
+        $canViewParticipants = $currentUser?->can('peserta.view') ?? false;
+        $canViewTimeline = $currentUser?->can('timeline.view') ?? false;
+        $today = now()->toDateString();
+    @endphp
+
     <x-page-header
         title="Keanggotaan Halaqoh"
-        subtitle="Kelola relasi peserta dengan halaqoh tanpa memindahkan kepemilikan data peserta."
+        subtitle="Kelola relasi peserta dengan halaqoh dalam satu layar tanpa memindahkan kepemilikan data peserta."
     >
         <x-slot:actions>
-            @can('create', \App\Models\GroupMember::class)
-                <x-button type="button" data-modal-open="keanggotaan-halaqoh-create-modal">
-                    <i data-lucide="plus" class="h-4 w-4"></i>
-                    Tambah Keanggotaan
-                </x-button>
-            @endcan
+            <x-button type="button" data-membership-scroll-manager>
+                <i data-lucide="users-round" class="h-4 w-4"></i>
+                Kelola Keanggotaan
+            </x-button>
         </x-slot:actions>
     </x-page-header>
 
+    <x-card
+        class="mb-6 overflow-visible border-emerald-200 bg-gradient-to-br from-white via-emerald-50/70 to-teal-50/50"
+        data-membership-manager
+        data-membership-store-url="{{ route('keanggotaan-halaqoh.store') }}"
+        data-membership-datatable-url="{{ route('keanggotaan-halaqoh.datatable') }}"
+        data-membership-show-url-template="{{ route('keanggotaan-halaqoh.show', ['groupMember' => '__ID__']) }}"
+        data-membership-destroy-url-template="{{ route('keanggotaan-halaqoh.destroy', ['groupMember' => '__ID__']) }}"
+        data-participants-datatable-url="{{ route('peserta.datatable') }}"
+        data-timeline-show-url-template="{{ route('timeline-peserta.show', ['participant' => '__ID__']) }}"
+        data-can-create="{{ $canCreateMembership ? 'true' : 'false' }}"
+        data-can-delete="{{ $canDeleteMembership ? 'true' : 'false' }}"
+        data-can-view-participants="{{ $canViewParticipants ? 'true' : 'false' }}"
+        data-can-view-timeline="{{ $canViewTimeline ? 'true' : 'false' }}"
+    >
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:items-start">
+            <div class="min-w-0">
+                <div class="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800 ring-1 ring-emerald-600/10">
+                    <i data-lucide="list-checks" class="h-3.5 w-3.5"></i>
+                    Bulk Membership
+                </div>
+                <h2 class="mt-3 text-xl font-black text-slate-950">Kelola Keanggotaan Satu Layar</h2>
+                <p class="mt-2 max-w-3xl text-sm font-medium leading-6 text-slate-600">
+                    Pilih satu halaqoh, centang peserta yang menjadi anggota, atau hapus centang untuk menonaktifkan keanggotaan aktif. Riwayat tetap tersimpan melalui proses CRUD yang sudah ada.
+                </p>
+            </div>
+
+            @unless ($canManageMembership)
+                <div class="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-6 text-amber-900">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-amber-700 shadow-sm">
+                            <i data-lucide="lock-keyhole" class="h-5 w-5"></i>
+                        </span>
+                        <p>Anda dapat melihat daftar peserta, tetapi tidak memiliki izin untuk mengubah keanggotaan.</p>
+                    </div>
+                </div>
+            @endunless
+        </div>
+
+        <div class="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_190px_190px] lg:items-end">
+            <div>
+                <x-label for="membership-manager-group" value="Halaqoh" required />
+                <select id="membership-manager-group" data-membership-group-select class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                    <option value="">Pilih halaqoh untuk dikelola</option>
+                    @foreach ($groups as $group)
+                        <option value="{{ $group->id }}">{{ $group->name }} - {{ $group->teacherLabel() }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <x-label for="membership-manager-joined-at" value="Tanggal Bergabung" required />
+                <x-input id="membership-manager-joined-at" class="mt-2" type="date" value="{{ $today }}" data-membership-joined-at />
+            </div>
+
+            <div class="rounded-2xl border border-emerald-100 bg-white/80 px-4 py-3 shadow-sm">
+                <p class="text-xs font-black uppercase text-emerald-700">Status</p>
+                <p class="mt-1 text-sm font-black text-slate-900" data-membership-load-state>Pilih halaqoh</p>
+            </div>
+        </div>
+
+        <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_220px] xl:items-end">
+            <div>
+                <x-label for="membership-manager-search" value="Live Search" />
+                <x-input id="membership-manager-search" class="mt-2" type="search" placeholder="Cari nama peserta atau NIS jika tersedia" data-membership-search />
+            </div>
+
+            <div>
+                <x-label for="membership-manager-filter" value="Filter" />
+                <select id="membership-manager-filter" data-membership-filter class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                    <option value="all">All Students</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="assigned">Already Assigned</option>
+                    <option value="unassigned">Not Assigned</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="mt-5 grid gap-3 sm:grid-cols-3">
+            <div class="rounded-3xl border border-emerald-100 bg-white/90 p-4 shadow-sm">
+                <p class="text-xs font-black uppercase text-emerald-700">Total Students</p>
+                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-total>{{ $participants->count() }}</p>
+            </div>
+            <div class="rounded-3xl border border-teal-100 bg-white/90 p-4 shadow-sm">
+                <p class="text-xs font-black uppercase text-teal-700">Selected</p>
+                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-selected>0</p>
+            </div>
+            <div class="rounded-3xl border border-amber-100 bg-white/90 p-4 shadow-sm">
+                <p class="text-xs font-black uppercase text-amber-700">Remaining</p>
+                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-remaining>{{ $participants->count() }}</p>
+            </div>
+        </div>
+
+        <div class="mt-5 rounded-3xl border border-white/80 bg-white/65 p-3 shadow-inner shadow-emerald-900/5 sm:p-4">
+            <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="min-w-0">
+                    <h3 class="text-base font-black text-slate-950">Daftar Peserta</h3>
+                    <p class="mt-1 text-sm font-semibold leading-6 text-slate-500" data-membership-helper>
+                        Semua peserta aktif ditampilkan sebagai card. Centang peserta setelah memilih halaqoh.
+                    </p>
+                </div>
+                <div class="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800 ring-1 ring-emerald-100">
+                    <i data-lucide="users" class="h-4 w-4"></i>
+                    <span data-membership-visible-count>{{ $participants->count() }}</span>
+                    tampil
+                </div>
+            </div>
+
+            <div data-membership-student-grid class="grid min-w-0 gap-3 md:grid-cols-2">
+                @forelse ($participants as $participant)
+                    @php
+                        $initial = mb_strtoupper(mb_substr($participant->full_name, 0, 1));
+                    @endphp
+
+                    <article
+                        data-membership-student-card
+                        data-participant-id="{{ $participant->id }}"
+                        data-participant-name="{{ mb_strtolower($participant->full_name) }}"
+                        data-participant-nis=""
+                        data-participant-gender=""
+                        class="group min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm shadow-slate-950/5 transition duration-200"
+                    >
+                        <label class="flex min-h-full cursor-pointer flex-col gap-4 p-4 sm:p-5">
+                            <div class="flex min-w-0 items-start gap-3">
+                                <span class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-600 text-lg font-black text-white shadow-lg shadow-emerald-900/18">
+                                    {{ $initial }}
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block break-words text-base font-black leading-6 text-slate-950">{{ $participant->full_name }}</span>
+                                    <span class="mt-2 flex flex-wrap gap-2">
+                                        <span data-membership-gender-badge class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600 ring-1 ring-slate-200">Memuat</span>
+                                        <span data-membership-selection-badge class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600 ring-1 ring-slate-200">Belum dipilih</span>
+                                    </span>
+                                </span>
+                                <input
+                                    type="checkbox"
+                                    class="mt-1 h-6 w-6 shrink-0 rounded-lg border-slate-300 text-emerald-600 focus:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                    data-membership-checkbox
+                                    @disabled(! $canManageMembership)
+                                >
+                            </div>
+
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div class="min-w-0 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
+                                    <p class="flex items-center gap-2 text-xs font-black uppercase text-slate-500">
+                                        <i data-lucide="book-marked" class="h-3.5 w-3.5 text-emerald-600"></i>
+                                        Current Progress
+                                    </p>
+                                    <p data-membership-progress class="mt-2 min-h-10 break-words text-sm font-bold leading-5 text-slate-900">Memuat catatan...</p>
+                                </div>
+                                <div class="min-w-0 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-100">
+                                    <p class="flex items-center gap-2 text-xs font-black uppercase text-amber-700">
+                                        <i data-lucide="target" class="h-3.5 w-3.5"></i>
+                                        Current Target
+                                    </p>
+                                    <p data-membership-target class="mt-2 min-h-10 break-words text-sm font-bold leading-5 text-amber-950">Memuat target...</p>
+                                </div>
+                            </div>
+
+                            <div class="min-w-0 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3">
+                                <p class="flex items-center gap-2 text-xs font-black uppercase text-emerald-700">
+                                    <i data-lucide="book-open-check" class="h-3.5 w-3.5"></i>
+                                    Current Halaqoh
+                                </p>
+                                <p data-membership-current-groups class="mt-2 break-words text-sm font-bold leading-5 text-emerald-950">Memuat halaqoh...</p>
+                            </div>
+                        </label>
+                    </article>
+                @empty
+                    <x-empty-state
+                        class="md:col-span-2"
+                        title="Belum ada peserta aktif"
+                        description="Tambahkan master peserta aktif terlebih dahulu sebelum mengelola keanggotaan halaqoh."
+                        icon="users"
+                    />
+                @endforelse
+            </div>
+
+            <div data-membership-empty class="hidden rounded-3xl border border-dashed border-emerald-200 bg-white p-6 text-center">
+                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+                    <i data-lucide="search" class="h-7 w-7"></i>
+                </div>
+                <p class="mt-4 text-base font-black text-slate-950">Peserta tidak ditemukan</p>
+                <p class="mx-auto mt-2 max-w-sm text-sm font-semibold leading-6 text-slate-500">Coba ubah pencarian atau filter untuk menampilkan peserta kembali.</p>
+            </div>
+        </div>
+
+        <div class="sticky bottom-[5.75rem] z-30 mt-5 rounded-3xl border border-emerald-200 bg-white/95 p-3 shadow-2xl shadow-emerald-950/12 backdrop-blur-xl lg:bottom-4">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="min-w-0">
+                    <p class="text-sm font-black text-slate-950" data-membership-dirty-label>Belum ada perubahan</p>
+                    <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Save Membership akan menjalankan perubahan yang Anda pilih pada layar ini.</p>
+                </div>
+                @if ($canManageMembership)
+                    <x-button type="button" class="w-full sm:w-auto" data-membership-save>
+                        <i data-lucide="save" class="h-4 w-4"></i>
+                        Save Membership
+                    </x-button>
+                @else
+                    <x-button type="button" class="w-full sm:w-auto" data-membership-save disabled>
+                        <i data-lucide="save" class="h-4 w-4"></i>
+                        Save Membership
+                    </x-button>
+                @endif
+            </div>
+        </div>
+    </x-card>
+
     <x-card>
+        <div class="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div class="min-w-0">
+                <p class="text-xs font-black uppercase text-slate-500">Audit Keanggotaan</p>
+                <h2 class="text-lg font-black text-slate-950">Riwayat Keanggotaan Tersimpan</h2>
+            </div>
+            <p class="max-w-xl text-sm font-medium leading-6 text-slate-500">Tabel ini tetap tersedia untuk audit, detail, dan kompatibilitas CRUD existing.</p>
+        </div>
+
         <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_240px_240px_180px_auto] xl:items-end">
             <div>
                 <x-label for="keanggotaan-halaqoh-search" value="Pencarian" />

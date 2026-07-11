@@ -29,6 +29,9 @@ class KeanggotaanHalaqohManagementTest extends TestCase
             ->get(route('keanggotaan-halaqoh.index'))
             ->assertOk()
             ->assertSee('Keanggotaan Halaqoh')
+            ->assertSee('Kelola Keanggotaan Satu Layar')
+            ->assertSee('Bulk Membership')
+            ->assertSee('Save Membership')
             ->assertSee('Ahmad Peserta')
             ->assertSee('Halaqoh Ikhwan A');
     }
