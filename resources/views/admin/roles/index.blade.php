@@ -6,7 +6,7 @@
 @section('content')
     <x-page-header
         title="Role Management"
-        subtitle="Kelola role dan permission SIMAQ."
+        subtitle="Kelola role dan permission HAQU."
     >
         <x-slot:actions>
             @can('create', \App\Models\Role::class)

@@ -40,6 +40,6 @@ class AuthenticatedSessionController extends Controller
 
         return redirect()
             ->route('login')
-            ->with('status', 'Anda telah keluar dari SIMAQ.');
+            ->with('status', 'Anda telah keluar dari HAQU.');
     }
 }
