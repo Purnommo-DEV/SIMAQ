@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\ParticipantGender;
+use App\Enums\MemberGender;
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\Role;
@@ -31,7 +31,7 @@ class StoreUserRequest extends FormRequest
             'teacher_id' => ['nullable', 'integer', Rule::exists('teachers', 'id')],
             'participant_id' => ['nullable', 'integer', Rule::exists('participants', 'id')->whereNull('deleted_at')],
             'phone' => ['nullable', 'string', 'max:20'],
-            'gender' => [$this->participantRoleSelected() ? 'required' : 'nullable', Rule::enum(ParticipantGender::class)],
+            'gender' => [$this->memberRoleSelected() ? 'required' : 'nullable', Rule::enum(MemberGender::class)],
             'address' => ['nullable', 'string', 'max:1000'],
             'status' => ['required', Rule::enum(UserStatus::class)],
         ];
@@ -55,9 +55,9 @@ class StoreUserRequest extends FormRequest
             'password.confirmed' => 'Konfirmasi password tidak sesuai.',
             'role_id.required' => 'Role wajib dipilih.',
             'teacher_id.exists' => 'Guru tidak valid.',
-            'participant_id.exists' => 'Profil peserta tidak valid.',
+            'participant_id.exists' => 'Profil kompatibilitas tidak valid.',
             'phone.max' => 'Nomor HP maksimal 20 karakter.',
-            'gender.required' => 'Jenis kelamin wajib dipilih untuk akun Peserta.',
+            'gender.required' => 'Jenis kelamin wajib dipilih untuk akun User.',
             'address.max' => 'Alamat maksimal 1000 karakter.',
             'status.required' => 'Status wajib dipilih.',
         ];
@@ -75,7 +75,7 @@ class StoreUserRequest extends FormRequest
             'password' => 'Password',
             'role_id' => 'Role',
             'teacher_id' => 'Guru',
-            'participant_id' => 'Profil Peserta',
+            'participant_id' => 'Profil Kompatibilitas',
             'phone' => 'Nomor HP',
             'gender' => 'Jenis Kelamin',
             'address' => 'Alamat',
@@ -83,11 +83,11 @@ class StoreUserRequest extends FormRequest
         ];
     }
 
-    private function participantRoleSelected(): bool
+    private function memberRoleSelected(): bool
     {
         return Role::query()
             ->whereKey($this->integer('role_id'))
-            ->where('code', RoleCode::Participant->value)
+            ->where('code', RoleCode::Member->value)
             ->exists();
     }
 }

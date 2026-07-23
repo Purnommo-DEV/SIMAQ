@@ -10,7 +10,7 @@ class UpdateJurnalPembinaanRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('update', $this->route('participantJournal')) ?? false;
+        return $this->user()?->can('update', $this->route('learningJournal')) ?? false;
     }
 
     /**
@@ -25,8 +25,16 @@ class UpdateJurnalPembinaanRequest extends FormRequest
                     ->whereNull('deleted_at')
                     ->where('status', UserStatus::Active->value),
             ],
+            'user_id' => [
+                'required_without:participant_id',
+                'nullable',
+                Rule::exists('users', 'id')
+                    ->whereNull('deleted_at')
+                    ->where('status', UserStatus::Active->value),
+            ],
             'participant_id' => [
-                'required',
+                'required_without:user_id',
+                'nullable',
                 Rule::exists('participants', 'id')
                     ->whereNull('deleted_at')
                     ->where('status', UserStatus::Active->value),
@@ -46,14 +54,16 @@ class UpdateJurnalPembinaanRequest extends FormRequest
         return [
             'group_id.required' => 'Halaqoh wajib dipilih.',
             'group_id.exists' => 'Halaqoh tidak valid atau tidak aktif.',
-            'participant_id.required' => 'Peserta wajib dipilih.',
-            'participant_id.exists' => 'Peserta tidak valid atau tidak aktif.',
+            'user_id.required_without' => 'Anggota wajib dipilih.',
+            'user_id.exists' => 'User tidak valid atau tidak aktif.',
+            'participant_id.required_without' => 'Anggota wajib dipilih.',
+            'participant_id.exists' => 'Profil operasional anggota tidak valid.',
             'journal_date.required' => 'Tanggal jurnal wajib diisi.',
             'journal_date.date' => 'Tanggal jurnal tidak valid.',
-            'topic.required' => 'Materi pembinaan wajib diisi.',
-            'topic.max' => 'Materi pembinaan maksimal 150 karakter.',
-            'note.required' => 'Catatan pembinaan wajib diisi.',
-            'note.max' => 'Catatan pembinaan maksimal 2000 karakter.',
+            'topic.required' => 'Materi belajar wajib diisi.',
+            'topic.max' => 'Materi belajar maksimal 150 karakter.',
+            'note.required' => 'Catatan belajar wajib diisi.',
+            'note.max' => 'Catatan belajar maksimal 2000 karakter.',
             'next_target.max' => 'Target berikutnya maksimal 1000 karakter.',
         ];
     }

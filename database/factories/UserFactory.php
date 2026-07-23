@@ -4,6 +4,8 @@ namespace Database\Factories;
 
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
+use App\Models\MemberAccountLink;
+use App\Models\MemberProfile;
 use App\Models\Role;
 use App\Models\Teacher;
 use App\Models\User;
@@ -99,6 +101,27 @@ class UserFactory extends Factory
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $profileAttributes
+     */
+    public function asMember(array $profileAttributes = []): static
+    {
+        return $this->withRole(RoleCode::Member)
+            ->afterCreating(function (User $user) use ($profileAttributes) {
+                $memberProfile = MemberProfile::factory()->create([
+                    ...$profileAttributes,
+                    'full_name' => $user->name,
+                ]);
+
+                MemberAccountLink::query()->create([
+                    'participant_id' => $memberProfile->id,
+                    'user_id' => $user->id,
+                    'assigned_at' => today()->toDateString(),
+                    'status' => UserStatus::Active->value,
+                ]);
+            });
+    }
+
     private function syncDefaultPermissions(Role $role, RoleCode $roleCode): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -130,7 +153,7 @@ class UserFactory extends Factory
                 'profile.view',
                 'profile.update',
             ],
-            RoleCode::Participant => [
+            RoleCode::Member => [
                 'dashboard.view',
                 'profile.view',
                 'profile.update',

@@ -18,14 +18,14 @@ class PermissionCatalog
             'Keanggotaan Halaqoh' => self::crud('keanggotaan', 'keanggotaan halaqoh'),
             'Jadwal Halaqoh' => self::crud('jadwal', 'jadwal halaqoh'),
             'Absensi' => self::crud('absensi', 'absensi'),
-            'Jurnal Pembinaan' => [
-                'jurnal.view' => 'Lihat jurnal pembinaan',
-                'jurnal.create' => 'Tambah jurnal pembinaan',
-                'jurnal.update' => 'Ubah jurnal pembinaan',
-                'jurnal.delete' => 'Hapus jurnal pembinaan',
+            'Catatan Belajar' => [
+                'jurnal.view' => 'Lihat catatan belajar',
+                'jurnal.create' => 'Tambah catatan belajar',
+                'jurnal.update' => 'Ubah catatan belajar',
+                'jurnal.delete' => 'Hapus catatan belajar',
             ],
-            'Timeline Peserta' => [
-                'timeline.view' => 'Lihat timeline peserta',
+            'Riwayat Belajar' => [
+                'timeline.view' => 'Lihat riwayat belajar anggota',
             ],
             'Laporan' => [
                 'laporan.view' => 'Lihat laporan',

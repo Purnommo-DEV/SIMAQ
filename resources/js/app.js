@@ -17,7 +17,7 @@ import './modules/profile';
 import './modules/public-portal';
 import './modules/pwa';
 import './modules/roles';
-import './modules/timeline-peserta';
+import './modules/learning-history';
 import './modules/users';
 
 window.Simaq = {

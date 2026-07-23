@@ -24,14 +24,12 @@ class KeanggotaanHalaqohController extends Controller
     public function index(): View
     {
         Gate::authorize('viewAny', GroupMember::class);
-        $membershipCandidates = $this->keanggotaanHalaqohService->membershipCandidates();
+        $memberCandidates = $this->keanggotaanHalaqohService->memberCandidates();
 
         return view('keanggotaan-halaqoh.index', [
             'statuses' => UserStatus::cases(),
-            'membershipCandidates' => $membershipCandidates,
-            'participantAccounts' => $membershipCandidates
-                ->where('assignable', true)
-                ->values(),
+            'memberCandidates' => $memberCandidates,
+            'memberUsers' => $memberCandidates,
             'groups' => Group::query()->with(['teacher:id,full_name', 'teacherUser:id,name'])->active()->orderBy('name')->get(['id', 'teacher_id', 'teacher_user_id', 'name']),
         ]);
     }
@@ -64,7 +62,7 @@ class KeanggotaanHalaqohController extends Controller
         Gate::authorize('view', $groupMember);
 
         return AjaxResponse::success('Detail keanggotaan halaqoh berhasil dimuat.', [
-            'membership' => $this->membershipPayload($groupMember->loadMissing('participant', 'group.teacher', 'group.teacherUser')),
+            'membership' => $this->membershipPayload($groupMember->loadMissing('memberProfile.accountUsers', 'group.teacher', 'group.teacherUser')),
         ]);
     }
 
@@ -91,9 +89,13 @@ class KeanggotaanHalaqohController extends Controller
      */
     private function datatableRow(GroupMember $groupMember, Request $request, int $index): array
     {
+        $member = $groupMember->memberProfile?->accountUsers->first();
+        $memberLabel = $member?->name ?? $groupMember->memberProfile?->full_name ?? '-';
+
         return [
             'row_number' => (int) $request->input('start', 0) + $index + 1,
-            'participant' => e($groupMember->participant?->full_name ?? '-'),
+            'member' => e($memberLabel),
+            'participant' => e($memberLabel),
             'group' => e($groupMember->group?->name ?? '-'),
             'teacher' => e($groupMember->group?->teacherLabel() ?? '-'),
             'joined_at' => $groupMember->joined_at?->format('d/m/Y') ?? '-',
@@ -113,10 +115,16 @@ class KeanggotaanHalaqohController extends Controller
      */
     private function membershipPayload(GroupMember $groupMember): array
     {
+        $member = $groupMember->memberProfile?->accountUsers->first();
+        $memberLabel = $member?->name ?? $groupMember->memberProfile?->full_name;
+
         return [
             'id' => $groupMember->id,
+            'user_id' => $member?->id,
+            'member_profile_id' => $groupMember->participant_id,
+            'member_label' => $memberLabel,
             'participant_id' => $groupMember->participant_id,
-            'participant_label' => $groupMember->participant?->full_name,
+            'participant_label' => $memberLabel,
             'group_id' => $groupMember->group_id,
             'group_label' => $groupMember->group?->name,
             'teacher_label' => $groupMember->group?->teacherLabel(),

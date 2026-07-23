@@ -7,7 +7,7 @@ enum RoleCode: string
     case SuperAdmin = 'super_admin';
     case Admin = 'admin';
     case Teacher = 'teacher';
-    case Participant = 'participant';
+    case Member = 'participant';
 
     public function label(): string
     {
@@ -15,7 +15,7 @@ enum RoleCode: string
             self::SuperAdmin => 'Super Admin',
             self::Admin => 'Admin',
             self::Teacher => 'Guru',
-            self::Participant => 'Peserta',
+            self::Member => 'User',
         };
     }
 
@@ -25,7 +25,7 @@ enum RoleCode: string
             self::SuperAdmin => 'Super Administrator',
             self::Admin => 'Administrator',
             self::Teacher => 'Guru',
-            self::Participant => 'Peserta',
+            self::Member => 'User',
         };
     }
 }

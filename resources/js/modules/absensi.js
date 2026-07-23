@@ -195,7 +195,7 @@ function bindDelete() {
 
         window.Simaq.alert.confirmDelete({
             title: 'Hapus absensi?',
-            text: 'Data absensi pertemuan beserta detail peserta akan dihapus oleh admin.',
+            text: 'Data absensi pertemuan beserta detail anggota akan dihapus oleh admin.',
         }).then((result) => {
             if (! result.isConfirmed) {
                 return;
@@ -229,8 +229,9 @@ function loadMembersForForm($form) {
         notify: false,
         onSuccess(response) {
             const members = (response.data.members || []).map((member) => ({
-                participant_id: member.id,
-                participant_label: member.full_name,
+                user_id: member.id,
+                member_profile_id: member.member_profile_id,
+                member_label: member.name,
                 status: 'present',
                 remark: '',
             }));
@@ -268,19 +269,23 @@ function detailRow(detail, index) {
     const selectedStatus = detail.status || 'present';
     const options = statuses().map((status) => `<option value="${status.value}" ${status.value === selectedStatus ? 'selected' : ''}>${status.label}</option>`).join('');
     const statusButtons = statuses().map((status) => statusButton(status, selectedStatus)).join('');
-    const initial = escapeHtml((detail.participant_label || '?').trim().charAt(0).toUpperCase() || '?');
+    const memberLabel = detail.member_label || detail.participant_label || '-';
+    const memberInput = detail.user_id
+        ? `<input type="hidden" name="details[${index}][user_id]" value="${detail.user_id}">`
+        : `<input type="hidden" name="details[${index}][participant_id]" value="${detail.participant_id || detail.member_profile_id || ''}">`;
+    const initial = escapeHtml(memberLabel.trim().charAt(0).toUpperCase() || '?');
 
     return `
         <div data-absensi-detail-card class="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-3.5 shadow-sm sm:p-4">
-            <input type="hidden" name="details[${index}][participant_id]" value="${detail.participant_id}">
+            ${memberInput}
             <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] lg:items-start">
                 <div class="flex min-w-0 gap-3">
                     <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-sm font-black text-emerald-800">
                         ${initial}
                     </span>
                     <div class="min-w-0">
-                        <p class="break-words text-sm font-black text-slate-950">${escapeHtml(detail.participant_label || '-')}</p>
-                        <p class="mt-1 text-xs font-semibold text-slate-500">Peserta halaqoh</p>
+                        <p class="break-words text-sm font-black text-slate-950">${escapeHtml(memberLabel)}</p>
+                        <p class="mt-1 text-xs font-semibold text-slate-500">Anggota halaqoh</p>
                         <span data-absensi-status-label class="mt-2 inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-black"></span>
                     </div>
                 </div>
@@ -409,7 +414,7 @@ function showDetailRow(detail) {
         <div class="rounded-3xl border border-slate-200 bg-gradient-to-br from-white to-emerald-50/50 p-4 shadow-sm">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div class="min-w-0">
-                    <p class="break-words text-sm font-black text-slate-950">${escapeHtml(detail.participant_label || '-')}</p>
+                    <p class="break-words text-sm font-black text-slate-950">${escapeHtml(detail.member_label || detail.participant_label || '-')}</p>
                     <p class="mt-1 break-words text-xs font-semibold text-slate-500">${escapeHtml(detail.remark || 'Tidak ada keterangan')}</p>
                 </div>
                 <span class="inline-flex min-h-8 w-fit items-center rounded-full bg-emerald-50 px-3 text-xs font-black text-emerald-700 ring-1 ring-inset ring-emerald-600/20">${escapeHtml(detail.status_label || '-')}</span>

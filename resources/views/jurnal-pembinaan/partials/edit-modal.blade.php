@@ -1,4 +1,4 @@
-<x-modal id="jurnal-pembinaan-edit-modal" title="Ubah Catatan Belajar Peserta" size="max-w-3xl">
+<x-modal id="jurnal-pembinaan-edit-modal" title="Ubah Catatan Belajar Anggota" size="max-w-3xl">
     <form id="jurnal-pembinaan-edit-form" method="POST" class="space-y-5" data-jurnal-pembinaan-edit-form>
         @csrf
         @method('PUT')

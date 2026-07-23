@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\ParticipantGender;
+use App\Enums\MemberGender;
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Helpers\AjaxResponse;
@@ -31,8 +31,7 @@ class UserController extends Controller
             'statuses' => UserStatus::cases(),
             'roles' => $this->userManagementService->roleOptions(),
             'teachers' => $this->userManagementService->teacherOptions(),
-            'participants' => $this->userManagementService->participantOptions(),
-            'genders' => ParticipantGender::cases(),
+            'genders' => MemberGender::cases(),
         ]);
     }
 
@@ -64,7 +63,7 @@ class UserController extends Controller
         Gate::authorize('view', $user);
 
         return AjaxResponse::success('Detail user berhasil dimuat.', [
-            'user' => $this->userPayload($user->load(['role', 'teacher', 'participantProfiles'])),
+            'user' => $this->userPayload($user->load(['role', 'teacher', 'memberProfiles'])),
         ]);
     }
 
@@ -131,7 +130,7 @@ class UserController extends Controller
      */
     private function userPayload(User $user): array
     {
-        $participant = $this->userManagementService->participantProfile($user);
+        $memberProfile = $this->userManagementService->memberProfile($user);
 
         return [
             'id' => $user->id,
@@ -143,12 +142,12 @@ class UserController extends Controller
             'role_name' => RoleCode::tryFrom($user->role?->code ?? '')?->managementLabel() ?? $user->role?->name,
             'teacher_id' => $user->teacher_id,
             'teacher_name' => $user->teacher?->full_name,
-            'participant_id' => $participant?->id,
-            'participant_name' => $participant?->full_name,
-            'phone' => $participant?->phone ?? $user->teacher?->phone,
-            'gender' => $participant?->gender?->value,
-            'gender_label' => $participant?->gender?->label(),
-            'address' => $participant?->address,
+            'member_profile_id' => $memberProfile?->id,
+            'member_name' => $user->isMember() ? $user->name : null,
+            'phone' => $memberProfile?->phone ?? $user->teacher?->phone,
+            'gender' => $memberProfile?->gender?->value,
+            'gender_label' => $memberProfile?->gender?->label(),
+            'address' => $memberProfile?->address,
             'status' => $user->status?->value,
             'status_label' => $user->status?->label(),
             'last_login_at' => $user->last_login_at?->format('d/m/Y H:i'),
@@ -159,8 +158,8 @@ class UserController extends Controller
 
     private function phoneFor(User $user): string
     {
-        if ($user->isParticipant()) {
-            return $user->participantProfiles->first()?->phone ?: '-';
+        if ($user->isMember()) {
+            return $user->memberProfiles->first()?->phone ?: '-';
         }
 
         if ($user->isTeacher()) {

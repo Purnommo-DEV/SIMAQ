@@ -46,9 +46,9 @@ class Teacher extends Model
         return $this->hasMany(AttendanceSession::class);
     }
 
-    public function participantJournals(): HasMany
+    public function learningJournals(): HasMany
     {
-        return $this->hasMany(ParticipantJournal::class);
+        return $this->hasMany(LearningJournal::class);
     }
 
     public function scopeActive(Builder $query): Builder

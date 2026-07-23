@@ -37,7 +37,7 @@ app/ └── Http/ └── Controllers/ ├── Master/ ├── Activity
 Contoh:
 
 -   GuruController
--   PesertaController
+-   UserController
 -   HalaqohController
 -   AbsensiController
 

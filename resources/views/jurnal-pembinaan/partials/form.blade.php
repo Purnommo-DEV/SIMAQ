@@ -10,34 +10,34 @@
                 <i data-lucide="notebook-pen" class="h-4 w-4"></i>
             </span>
             <div class="min-w-0">
-                <p class="text-sm font-black text-amber-950">Langkah 2 - Catatan Belajar Peserta</p>
-                <p class="mt-1 text-sm font-medium leading-6 text-amber-900/80">Catatan ini menjadi bagian dari timeline permanen peserta. Tulis singkat, jelas, dan mudah dilanjutkan pada pertemuan berikutnya.</p>
+                <p class="text-sm font-black text-amber-950">Langkah 2 - Catatan Belajar Anggota</p>
+                <p class="mt-1 text-sm font-medium leading-6 text-amber-900/80">Catatan ini menjadi bagian dari riwayat permanen User. Tulis singkat, jelas, dan mudah dilanjutkan pada pertemuan berikutnya.</p>
             </div>
         </div>
     </div>
 
-    <section data-jurnal-student-context class="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-sky-50 shadow-sm">
+    <section data-jurnal-member-context class="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-sky-50 shadow-sm">
         <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:p-5">
-            <div data-jurnal-student-avatar class="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-600 text-2xl font-black text-white shadow-lg shadow-emerald-900/20">
+            <div data-jurnal-member-avatar class="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-600 text-2xl font-black text-white shadow-lg shadow-emerald-900/20">
                 ?
             </div>
             <div class="min-w-0 flex-1">
-                <p class="text-xs font-black uppercase text-emerald-700">Informasi Peserta</p>
-                <h3 data-jurnal-student-name class="mt-1 break-words text-xl font-black text-slate-950">Pilih peserta untuk memulai catatan.</h3>
-                <p data-jurnal-student-group class="mt-1 break-words text-sm font-semibold leading-5 text-slate-500">Halaqoh akan tampil setelah peserta dipilih.</p>
+                <p class="text-xs font-black uppercase text-emerald-700">Informasi Anggota</p>
+                <h3 data-jurnal-member-name class="mt-1 break-words text-xl font-black text-slate-950">Pilih anggota untuk memulai catatan.</h3>
+                <p data-jurnal-member-group class="mt-1 break-words text-sm font-semibold leading-5 text-slate-500">Halaqoh akan tampil setelah anggota dipilih.</p>
 
                 <dl class="mt-4 grid gap-2 sm:grid-cols-3">
                     <div class="rounded-2xl bg-white/80 p-3 ring-1 ring-emerald-100">
                         <dt class="text-xs font-black uppercase text-slate-400">Progress Saat Ini</dt>
-                        <dd data-jurnal-student-progress class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
+                        <dd data-jurnal-member-progress class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
                     </div>
                     <div class="rounded-2xl bg-white/80 p-3 ring-1 ring-slate-100">
                         <dt class="text-xs font-black uppercase text-slate-400">Terakhir Dicatat</dt>
-                        <dd data-jurnal-student-last class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
+                        <dd data-jurnal-member-last-note class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
                     </div>
                     <div class="rounded-2xl bg-white/80 p-3 ring-1 ring-slate-100">
                         <dt class="text-xs font-black uppercase text-slate-400">Status</dt>
-                        <dd data-jurnal-student-status class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
+                        <dd data-jurnal-member-status class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
                     </div>
                 </dl>
             </div>
@@ -46,8 +46,8 @@
 
     <section class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div class="mb-4">
-            <p class="text-sm font-black text-slate-950">Pilih Peserta dan Pertemuan</p>
-            <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Field ini tetap memakai alur CRUD lama agar data catatan belajar tersimpan konsisten.</p>
+            <p class="text-sm font-black text-slate-950">Pilih Anggota dan Pertemuan</p>
+            <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Pilih User yang telah menjadi anggota halaqoh pada tanggal catatan.</p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -67,10 +67,12 @@
             </div>
 
             <div class="sm:col-span-2">
-                <x-label for="{{ $idPrefix }}-participant-id" value="Peserta" required />
-                <select id="{{ $idPrefix }}-participant-id" name="participant_id" required data-jurnal-pembinaan-participant-input class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
-                    <option value="">Pilih peserta</option>
+                <x-label for="{{ $idPrefix }}-user-id" value="Anggota" required />
+                <select id="{{ $idPrefix }}-user-id" name="user_id" required data-jurnal-pembinaan-member-input class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                    <option value="">Pilih anggota</option>
                 </select>
+                <input type="hidden" name="participant_id" value="">
+                <x-input-error field="user_id" />
             </div>
         </div>
     </section>
@@ -87,7 +89,7 @@
         </div>
         <div data-jurnal-learning-history class="grid gap-3 px-4 py-4">
             <div data-jurnal-learning-empty class="rounded-2xl border border-dashed border-sky-200 bg-white/80 p-4 text-center text-sm font-semibold text-sky-700">
-                Pilih peserta untuk memuat riwayat belajar.
+                Pilih anggota untuk memuat riwayat belajar.
             </div>
         </div>
     </section>
@@ -95,7 +97,7 @@
     <section class="rounded-3xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5">
         <div class="mb-4">
             <p class="text-sm font-black text-slate-950">Catatan Belajar Hari Ini</p>
-            <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Simpan satu catatan baru untuk menambah riwayat belajar peserta.</p>
+            <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Simpan satu catatan baru untuk menambah riwayat belajar anggota.</p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">

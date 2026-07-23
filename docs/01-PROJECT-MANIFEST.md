@@ -22,9 +22,10 @@
 
 # Product Philosophy
 
-**Satu Peserta, Satu Riwayat Pembinaan**
+**Satu User, Satu Riwayat Belajar**
 
-SIMAQ berfokus pada perjalanan pembinaan peserta, bukan sekadar absensi.
+SIMAQ berfokus pada perjalanan belajar setiap User, bukan sekadar
+kehadiran.
 
 ------------------------------------------------------------------------
 
@@ -63,7 +64,7 @@ SIMAQ berfokus pada perjalanan pembinaan peserta, bukan sekadar absensi.
 # Core Modules (V1)
 
 -   Dashboard
--   User Management (Super Administrator, Administrator, Guru, Peserta)
+-   User Management (Super Administrator, Administrator, Guru, User)
 -   Halaqoh
 -   Keanggotaan Halaqoh
 -   Absensi
@@ -76,7 +77,7 @@ SIMAQ berfokus pada perjalanan pembinaan peserta, bukan sekadar absensi.
 
 V2 - TPA - Progress Iqra - Tahfidz
 
-V3 - Portal Orang Tua - Portal Peserta - Notifikasi
+V3 - Portal Orang Tua - Portal User - Notifikasi
 
 V4 - Multi Cabang - REST API - Mobile Application
 

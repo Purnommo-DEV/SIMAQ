@@ -442,10 +442,10 @@ function applyGlobalSearch(value) {
         '[data-jurnal-pembinaan-search]',
         '[data-keanggotaan-halaqoh-search]',
         '[data-role-search]',
-        '[data-timeline-peserta-search]',
+        '[data-learning-history-search]',
         '[data-user-search]',
         '[data-laporan-absensi-search]',
-        '[data-laporan-peserta-search]',
+        '[data-laporan-anggota-search]',
         '[data-laporan-jurnal-search]',
     ];
 
@@ -558,11 +558,11 @@ function renderFocusState(state) {
 
     $('[data-focus-group]').text(state.group || 'Halaqoh');
     $('[data-focus-time]').text(state.time || 'Hari ini');
-    $('[data-focus-topic]').text(state.topic || 'Pandu absensi, catatan belajar peserta, lalu selesaikan pertemuan.');
+    $('[data-focus-topic]').text(state.topic || 'Pandu absensi, catatan belajar anggota, lalu selesaikan pertemuan.');
 
     const links = {
         absensi: state.absensiUrl,
-        pembinaan: state.pembinaanUrl,
+        'learning-notes': state.learningNotesUrl || state.pembinaanUrl,
     };
 
     Object.entries(links).forEach(([key, url]) => {
@@ -581,7 +581,7 @@ function startFocusFromButton(button) {
         time: $button.data('focus-time') || 'Hari ini',
         topic: $button.data('focus-topic') || 'Pertemuan halaqoh',
         absensiUrl: $button.data('focus-absensi-url') || $('[data-focus-link="absensi"]').attr('href'),
-        pembinaanUrl: $button.data('focus-pembinaan-url') || $('[data-focus-link="pembinaan"]').attr('href'),
+        learningNotesUrl: $button.data('focus-learning-notes-url') || $('[data-focus-link="learning-notes"]').attr('href'),
         startedAt: Date.now(),
     };
     const nextUrl = $button.data('focus-next-url') || state.absensiUrl;

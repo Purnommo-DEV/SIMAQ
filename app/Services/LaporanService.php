@@ -3,11 +3,12 @@
 namespace App\Services;
 
 use App\Enums\AttendanceStatus;
-use App\Enums\ParticipantGender;
+use App\Enums\MemberGender;
+use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\AttendanceSession;
-use App\Models\Participant;
-use App\Models\ParticipantJournal;
+use App\Models\LearningJournal;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -41,34 +42,43 @@ class LaporanService
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return array{draw:int,recordsTotal:int,recordsFiltered:int,data:Collection<int,Participant>}
+     * @return array{draw:int,recordsTotal:int,recordsFiltered:int,data:Collection<int,User>}
      */
-    public function participantData(array $payload): array
+    public function memberData(array $payload): array
     {
-        $query = Participant::query()
-            ->select(['id', 'full_name', 'gender', 'phone', 'joined_at', 'status', 'created_at'])
-            ->withCount([
-                'memberships as active_memberships_count' => fn (Builder $query) => $query->where('group_members.status', UserStatus::Active->value),
-                'journals',
-            ]);
+        $query = User::query()
+            ->whereHas('role', fn (Builder $roleQuery) => $roleQuery
+                ->where('code', RoleCode::Member->value))
+            ->whereHas('memberProfiles', fn (Builder $profileQuery) => $profileQuery
+                ->where('participant_teacher_user.status', UserStatus::Active->value))
+            ->with([
+                'memberProfiles' => fn ($profileQuery) => $profileQuery
+                    ->wherePivot('status', UserStatus::Active->value)
+                    ->withCount([
+                        'memberships as active_memberships_count' => fn (Builder $membershipQuery) => $membershipQuery
+                            ->where('group_members.status', UserStatus::Active->value),
+                        'journals',
+                    ]),
+            ])
+            ->select(['id', 'role_id', 'name', 'username', 'email', 'status', 'created_at']);
 
         $recordsTotal = (clone $query)->count();
 
-        $this->applyParticipantFilter($query, $payload);
+        $this->applyMemberFilter($query, $payload);
         $recordsFiltered = (clone $query)->count();
-        $this->applyParticipantOrder($query, $payload);
+        $this->applyMemberOrder($query, $payload);
 
         return $this->paginate($query, $payload, $recordsTotal, $recordsFiltered);
     }
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return array{draw:int,recordsTotal:int,recordsFiltered:int,data:Collection<int,ParticipantJournal>}
+     * @return array{draw:int,recordsTotal:int,recordsFiltered:int,data:Collection<int,LearningJournal>}
      */
     public function journalHistory(array $payload): array
     {
-        $query = ParticipantJournal::query()
-            ->with(['participant:id,full_name', 'group:id,name', 'teacher:id,full_name', 'teacherUser:id,name'])
+        $query = LearningJournal::query()
+            ->with(['memberProfile:id,full_name', 'memberProfile.accountUsers:id,name', 'group:id,name', 'teacher:id,full_name', 'teacherUser:id,name'])
             ->select(['id', 'participant_id', 'group_id', 'teacher_id', 'teacher_user_id', 'journal_date', 'topic', 'next_target', 'created_at']);
 
         $recordsTotal = (clone $query)->count();
@@ -110,21 +120,25 @@ class LaporanService
      * @param  Builder<*>  $query
      * @param  array<string, mixed>  $payload
      */
-    private function applyParticipantFilter(Builder $query, array $payload): void
+    private function applyMemberFilter(Builder $query, array $payload): void
     {
         $search = $payload['search']['value'] ?? null;
 
         if (is_string($search) && $search !== '') {
             $query->where(function (Builder $query) use ($search) {
-                $query->where('full_name', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%");
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhereHas('memberProfiles', fn (Builder $profileQuery) => $profileQuery
+                        ->where('phone', 'like', "%{$search}%"));
             });
         }
 
         $gender = $payload['gender'] ?? null;
 
-        if (is_string($gender) && in_array($gender, array_column(ParticipantGender::cases(), 'value'), true)) {
-            $query->where('gender', $gender);
+        if (is_string($gender) && in_array($gender, array_column(MemberGender::cases(), 'value'), true)) {
+            $query->whereHas('memberProfiles', fn (Builder $profileQuery) => $profileQuery
+                ->where('gender', $gender));
         }
 
         $status = $payload['status'] ?? null;
@@ -146,7 +160,11 @@ class LaporanService
             $query->where(function (Builder $query) use ($search) {
                 $query->where('topic', 'like', "%{$search}%")
                     ->orWhere('next_target', 'like', "%{$search}%")
-                    ->orWhereHas('participant', fn (Builder $query) => $query->where('full_name', 'like', "%{$search}%"))
+                    ->orWhereHas('memberProfile.accountUsers', fn (Builder $memberQuery) => $memberQuery
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('username', 'like', "%{$search}%"))
+                    ->orWhereHas('memberProfile', fn (Builder $profileQuery) => $profileQuery
+                        ->where('full_name', 'like', "%{$search}%"))
                     ->orWhereHas('group', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
                     ->orWhereHas('teacher', fn (Builder $query) => $query->where('full_name', 'like', "%{$search}%"))
                     ->orWhereHas('teacherUser', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"));
@@ -159,10 +177,13 @@ class LaporanService
             $query->where('group_id', (int) $groupId);
         }
 
-        $participantId = $payload['participant_id'] ?? null;
+        $userId = $payload['user_id'] ?? null;
 
-        if (is_numeric($participantId)) {
-            $query->where('participant_id', (int) $participantId);
+        if (is_numeric($userId)) {
+            $query->whereHas('memberProfile.accountUsers', fn (Builder $memberQuery) => $memberQuery
+                ->whereKey((int) $userId));
+        } elseif (is_numeric($payload['participant_id'] ?? null)) {
+            $query->where('participant_id', (int) $payload['participant_id']);
         }
 
         $this->applyDateRange($query, $payload, 'journal_date');
@@ -206,17 +227,14 @@ class LaporanService
      * @param  Builder<*>  $query
      * @param  array<string, mixed>  $payload
      */
-    private function applyParticipantOrder(Builder $query, array $payload): void
+    private function applyMemberOrder(Builder $query, array $payload): void
     {
         $columns = [
-            1 => 'full_name',
-            4 => 'joined_at',
+            1 => 'name',
             5 => 'status',
-            6 => 'active_memberships_count',
-            7 => 'journals_count',
         ];
 
-        $this->applyOrder($query, $payload, $columns, 'full_name');
+        $this->applyOrder($query, $payload, $columns, 'name');
     }
 
     /**

@@ -8,9 +8,9 @@
         $greeting = "Assalamu'alaikum, {$user->name}";
         $isTeacherDashboard = $user->isTeacher();
         $canAbsensiDashboard = $user->can('viewAny', \App\Models\AttendanceSession::class);
-        $canPembinaanDashboard = $user->can('viewAny', \App\Models\ParticipantJournal::class);
+        $canLearningNotesDashboard = $user->can('viewAny', \App\Models\LearningJournal::class);
         $focusAbsensiUrl = $canAbsensiDashboard ? route('absensi.index') : '#';
-        $focusPembinaanUrl = $canPembinaanDashboard ? route('jurnal-pembinaan.index') : '#';
+        $focusLearningNotesUrl = $canLearningNotesDashboard ? route('jurnal-pembinaan.index') : '#';
         $visibleStats = collect($stats)
             ->reject(fn ($stat) => in_array($stat['label'], ['Jadwal Hari Ini', 'Jurnal Saya'], true))
             ->values();
@@ -31,17 +31,17 @@
                 'tone' => 'from-emerald-500 to-teal-600',
             ],
             [
-                'label' => 'Catatan Belajar Peserta',
-                'description' => 'Tulis perkembangan belajar peserta',
+                'label' => 'Catatan Belajar Anggota',
+                'description' => 'Tulis perkembangan belajar anggota',
                 'icon' => 'notebook-pen',
                 'href' => Route::has('jurnal-pembinaan.index') && $user->can('jurnal.view') ? route('jurnal-pembinaan.index') : null,
                 'tone' => 'from-amber-400 to-orange-500',
             ],
             [
-                'label' => 'Timeline Peserta',
+                'label' => 'Riwayat Belajar',
                 'description' => 'Lihat riwayat catatan belajar',
                 'icon' => 'clock-3',
-                'href' => Route::has('timeline-peserta.index') && $user->can('timeline.view') ? route('timeline-peserta.index') : null,
+                'href' => Route::has('learning-history.index') && $user->can('timeline.view') ? route('learning-history.index') : null,
                 'tone' => 'from-sky-500 to-blue-600',
             ],
         ];
@@ -62,7 +62,7 @@
                     {{ $greeting }}
                 </h1>
                 <p class="mt-3 max-w-2xl text-sm font-medium leading-6 text-emerald-50/82">
-                    Semoga setiap catatan pembelajaran yang tersimpan menjadi dokumentasi yang tertata, mudah ditelusuri, serta bermanfaat dalam mendukung perjalanan belajar Al-Qur'an setiap peserta.
+                    Semoga setiap catatan pembelajaran yang tersimpan menjadi dokumentasi yang tertata, mudah ditelusuri, serta bermanfaat dalam mendukung perjalanan belajar Al-Qur'an setiap anggota.
                 </p>
 
                 <div class="mt-5 grid min-w-0 gap-3 md:grid-cols-3">
@@ -95,7 +95,7 @@
                     <div class="rounded-3xl bg-white/10 p-4">
                         <p class="text-xs font-bold uppercase text-emerald-50/70">Fokus Kerja</p>
                         <p class="mt-2 text-sm font-semibold leading-6 text-emerald-50/82">
-                            Jalankan pertemuan, catat kehadiran, lalu lengkapi catatan belajar peserta dengan ringkas.
+                            Jalankan pertemuan, catat kehadiran, lalu lengkapi catatan belajar anggota dengan ringkas.
                         </p>
                     </div>
                     <div class="grid gap-2 min-[380px]:grid-cols-2">
@@ -123,7 +123,7 @@
                             Smart Halaqoh Workflow
                         </div>
                         <h2 class="mt-3 break-words text-xl font-black text-slate-950 sm:text-2xl">Pertemuan Hari Ini</h2>
-                        <p class="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Mulai dari absensi, lanjut catatan belajar peserta satu per satu dengan membaca riwayat belajar, lalu selesaikan pertemuan.</p>
+                        <p class="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Mulai dari absensi, lanjut catatan belajar anggota satu per satu dengan membaca riwayat belajar, lalu selesaikan pertemuan.</p>
                     </div>
                     <x-badge variant="{{ $todaySchedules->isEmpty() ? 'neutral' : 'success' }}">
                         {{ $todaySchedules->count() }} Jadwal
@@ -167,7 +167,7 @@
                                         <div class="mt-4 grid gap-2 sm:grid-cols-3">
                                             <div class="rounded-2xl bg-slate-50 p-3">
                                                 <p class="text-xs font-black text-emerald-700">1. Absensi</p>
-                                                <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Semua peserta default hadir, ubah hanya yang izin/sakit/alpa.</p>
+                                                <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Semua anggota default hadir, ubah hanya yang izin/sakit/alpa.</p>
                                             </div>
                                             <div class="rounded-2xl bg-slate-50 p-3">
                                                 <p class="text-xs font-black text-emerald-700">2. Catatan Belajar</p>
@@ -175,7 +175,7 @@
                                             </div>
                                             <div class="rounded-2xl bg-slate-50 p-3">
                                                 <p class="text-xs font-black text-emerald-700">3. Selesai</p>
-                                                <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Tutup Focus Mode setelah seluruh peserta selesai dicatat.</p>
+                                                <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Tutup Focus Mode setelah seluruh anggota selesai dicatat.</p>
                                             </div>
                                         </div>
                                     </div>
@@ -188,7 +188,7 @@
                                             data-focus-time="{{ $schedule['time'] }}"
                                             data-focus-topic="{{ $schedule['topic'] }}"
                                             data-focus-absensi-url="{{ $focusAbsensiUrl }}"
-                                            data-focus-pembinaan-url="{{ $focusPembinaanUrl }}"
+                                            data-focus-learning-notes-url="{{ $focusLearningNotesUrl }}"
                                             data-focus-next-url="{{ $focusAbsensiUrl }}"
                                         >
                                             <i data-lucide="clipboard-check" class="h-4 w-4"></i>
@@ -219,7 +219,7 @@
                     </div>
                     <div class="rounded-2xl border border-amber-100 bg-amber-50/70 p-3">
                         <p class="text-xs font-black uppercase text-amber-700">Riwayat Aman</p>
-                        <p class="mt-1 text-sm font-semibold leading-6 text-amber-950">Timeline peserta tetap menjadi riwayat permanen dan dapat dilihat selama peserta diassign kepada guru.</p>
+                        <p class="mt-1 text-sm font-semibold leading-6 text-amber-950">Riwayat belajar anggota tetap permanen dan dapat dilihat selama User diassign kepada guru.</p>
                     </div>
                 </div>
             </x-card>

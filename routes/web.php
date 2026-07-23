@@ -3,14 +3,14 @@
 use App\Http\Controllers\Activity\AbsensiController;
 use App\Http\Controllers\Activity\JadwalHalaqohController;
 use App\Http\Controllers\Activity\JurnalPembinaanController;
-use App\Http\Controllers\Activity\TimelinePesertaController;
+use App\Http\Controllers\Activity\LearningHistoryController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Master\GuruController;
 use App\Http\Controllers\Master\HalaqohController;
 use App\Http\Controllers\Master\KeanggotaanHalaqohController;
-use App\Http\Controllers\ParticipantPortalController;
+use App\Http\Controllers\MemberPortalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicPortalController;
 use App\Http\Controllers\Report\LaporanController;
@@ -31,9 +31,9 @@ Route::middleware('auth')->group(function () {
     Route::put('profile', [ProfileController::class, 'update'])->middleware('permission:profile.update')->name('profile.update');
     Route::put('profile/password', [ProfileController::class, 'updatePassword'])->middleware('permission:profile.update')->name('profile.password');
 
-    Route::prefix('peserta')->name('participant.')->controller(ParticipantPortalController::class)->group(function () {
-        Route::get('halaqah-saya', 'halaqoh')->name('halaqoh');
-        Route::get('jadwal-saya', 'schedules')->name('schedules');
+    Route::prefix('akun-saya')->name('member.')->controller(MemberPortalController::class)->group(function () {
+        Route::get('halaqoh', 'halaqoh')->name('halaqoh');
+        Route::get('jadwal', 'schedules')->name('schedules');
         Route::get('riwayat-belajar', 'history')->name('history');
     });
 
@@ -44,10 +44,6 @@ Route::middleware('auth')->group(function () {
         Route::get('guru/{teacher}', [GuruController::class, 'show'])->middleware('permission:guru.view')->name('guru.show');
         Route::put('guru/{teacher}', [GuruController::class, 'update'])->middleware('permission:guru.update')->name('guru.update');
         Route::delete('guru/{teacher}', [GuruController::class, 'destroy'])->middleware('permission:guru.delete')->name('guru.destroy');
-
-        Route::redirect('peserta', '/admin/users?role=participant')
-            ->middleware('permission:user.view')
-            ->name('peserta.index');
 
         Route::get('halaqoh/datatable', [HalaqohController::class, 'datatable'])->middleware('permission:halaqoh.view')->name('halaqoh.datatable');
         Route::get('halaqoh', [HalaqohController::class, 'index'])->middleware('permission:halaqoh.view')->name('halaqoh.index');
@@ -81,22 +77,23 @@ Route::middleware('auth')->group(function () {
         Route::delete('absensi/{attendanceSession}', [AbsensiController::class, 'destroy'])->middleware('permission:absensi.delete')->name('absensi.destroy');
 
         Route::get('jurnal-pembinaan/datatable', [JurnalPembinaanController::class, 'datatable'])->middleware('permission:jurnal.view')->name('jurnal-pembinaan.datatable');
-        Route::get('jurnal-pembinaan/groups/{group}/participants', [JurnalPembinaanController::class, 'participants'])->middleware('permission:jurnal.view')->name('jurnal-pembinaan.participants');
+        Route::get('jurnal-pembinaan/groups/{group}/members', [JurnalPembinaanController::class, 'members'])->middleware('permission:jurnal.view')->name('jurnal-pembinaan.members');
         Route::get('jurnal-pembinaan', [JurnalPembinaanController::class, 'index'])->middleware('permission:jurnal.view')->name('jurnal-pembinaan.index');
         Route::post('jurnal-pembinaan', [JurnalPembinaanController::class, 'store'])->middleware('permission:jurnal.create')->name('jurnal-pembinaan.store');
-        Route::get('jurnal-pembinaan/{participantJournal}', [JurnalPembinaanController::class, 'show'])->middleware('permission:jurnal.view')->name('jurnal-pembinaan.show');
-        Route::put('jurnal-pembinaan/{participantJournal}', [JurnalPembinaanController::class, 'update'])->middleware('permission:jurnal.update')->name('jurnal-pembinaan.update');
-        Route::delete('jurnal-pembinaan/{participantJournal}', [JurnalPembinaanController::class, 'destroy'])->middleware('permission:jurnal.delete')->name('jurnal-pembinaan.destroy');
+        Route::get('jurnal-pembinaan/{learningJournal}', [JurnalPembinaanController::class, 'show'])->middleware('permission:jurnal.view')->name('jurnal-pembinaan.show');
+        Route::put('jurnal-pembinaan/{learningJournal}', [JurnalPembinaanController::class, 'update'])->middleware('permission:jurnal.update')->name('jurnal-pembinaan.update');
+        Route::delete('jurnal-pembinaan/{learningJournal}', [JurnalPembinaanController::class, 'destroy'])->middleware('permission:jurnal.delete')->name('jurnal-pembinaan.destroy');
 
-        Route::get('timeline-peserta/datatable', [TimelinePesertaController::class, 'datatable'])->middleware('permission:timeline.view')->name('timeline-peserta.datatable');
-        Route::get('timeline-peserta', [TimelinePesertaController::class, 'index'])->middleware('permission:timeline.view')->name('timeline-peserta.index');
-        Route::get('timeline-peserta/{participant}', [TimelinePesertaController::class, 'show'])->middleware('permission:timeline.view')->name('timeline-peserta.show');
+        Route::get('riwayat-belajar/datatable', [LearningHistoryController::class, 'datatable'])->middleware('permission:timeline.view')->name('learning-history.datatable');
+        Route::get('riwayat-belajar', [LearningHistoryController::class, 'index'])->middleware('permission:timeline.view')->name('learning-history.index');
+        Route::get('riwayat-belajar/{member}', [LearningHistoryController::class, 'show'])->middleware('permission:timeline.view')->name('learning-history.show');
+
     });
 
     Route::prefix('laporan')->middleware('permission:laporan.view')->group(function () {
         Route::get('/', [LaporanController::class, 'index'])->name('laporan.index');
         Route::get('absensi/datatable', [LaporanController::class, 'attendance'])->name('laporan.absensi.datatable');
-        Route::get('peserta/datatable', [LaporanController::class, 'participants'])->name('laporan.peserta.datatable');
+        Route::get('anggota/datatable', [LaporanController::class, 'members'])->name('laporan.anggota.datatable');
         Route::get('jurnal/datatable', [LaporanController::class, 'journals'])->name('laporan.jurnal.datatable');
     });
 

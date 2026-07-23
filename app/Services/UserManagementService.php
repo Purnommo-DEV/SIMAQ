@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
-use App\Models\Participant;
 use App\Models\Role;
 use App\Models\Teacher;
 use App\Models\User;
@@ -18,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 class UserManagementService
 {
     public function __construct(
-        private readonly ParticipantAccountService $participantAccountService,
+        private readonly MemberAccountService $memberAccountService,
     ) {}
 
     /**
@@ -31,7 +30,9 @@ class UserManagementService
             ->with([
                 'role:id,name,code',
                 'teacher:id,full_name,phone',
-                'participantProfiles:id,full_name,gender,phone,address,status',
+                'memberProfiles' => fn ($query) => $query
+                    ->wherePivot('status', UserStatus::Active->value)
+                    ->select(['participants.id', 'full_name', 'gender', 'phone', 'address', 'participants.status']),
             ])
             ->select(['id', 'role_id', 'teacher_id', 'name', 'username', 'email', 'status', 'last_login_at', 'created_at']);
 
@@ -62,14 +63,14 @@ class UserManagementService
             $user = User::query()->create($this->userData($data, $role));
 
             $user->syncRoles([$role]);
-            $this->participantAccountService->syncForRole($user, $role, $data);
+            $this->memberAccountService->syncForRole($user, $role, $data);
 
             Log::info('Tambah User.', [
                 'user_id' => $user->id,
                 'role_id' => $role->id,
             ]);
 
-            return $user->refresh()->load(['role', 'teacher', 'participantProfiles']);
+            return $user->refresh()->load(['role', 'teacher', 'memberProfiles']);
         });
     }
 
@@ -85,20 +86,20 @@ class UserManagementService
         }
 
         return DB::transaction(function () use ($user, $data) {
-            $wasParticipant = $user->loadMissing('role')->isParticipant();
+            $wasMember = $user->loadMissing('role')->isMember();
             $role = Role::query()->lockForUpdate()->findOrFail($data['role_id']);
 
             $user->update($this->userData($data, $role));
             $user->syncRoles([$role]);
             $user->setRelation('role', $role);
-            $this->participantAccountService->syncForRole($user, $role, $data, $wasParticipant);
+            $this->memberAccountService->syncForRole($user, $role, $data, $wasMember);
 
             Log::info('Ubah User.', [
                 'user_id' => $user->id,
                 'role_id' => $role->id,
             ]);
 
-            return $user->refresh()->load(['role', 'teacher', 'participantProfiles']);
+            return $user->refresh()->load(['role', 'teacher', 'memberProfiles']);
         });
     }
 
@@ -166,24 +167,9 @@ class UserManagementService
             ->get(['id', 'full_name']);
     }
 
-    /**
-     * @return Collection<int, Participant>
-     */
-    public function participantOptions(): Collection
+    public function memberProfile(User $user): ?\App\Models\MemberProfile
     {
-        return Participant::query()
-            ->active()
-            ->withCount([
-                'accountUsers as participant_account_count' => fn (Builder $query) => $query
-                    ->where('users.status', UserStatus::Active->value),
-            ])
-            ->orderBy('full_name')
-            ->get(['id', 'full_name', 'gender', 'phone', 'address']);
-    }
-
-    public function participantProfile(User $user): ?Participant
-    {
-        return $this->participantAccountService->profileFor($user);
+        return $this->memberAccountService->profileFor($user);
     }
 
     /**
@@ -202,11 +188,11 @@ class UserManagementService
                     ->orWhereHas('teacher', fn (Builder $teacherQuery) => $teacherQuery
                         ->where('full_name', 'like', "%{$search}%")
                         ->orWhere('phone', 'like', "%{$search}%"))
-                    ->orWhere(function (Builder $participantAccountQuery) use ($search) {
-                        $participantAccountQuery
+                    ->orWhere(function (Builder $memberAccountQuery) use ($search) {
+                        $memberAccountQuery
                             ->whereHas('role', fn (Builder $roleQuery) => $roleQuery
-                                ->where('code', RoleCode::Participant->value))
-                            ->whereHas('participantProfiles', fn (Builder $participantQuery) => $participantQuery
+                                ->where('code', RoleCode::Member->value))
+                            ->whereHas('memberProfiles', fn (Builder $memberProfileQuery) => $memberProfileQuery
                                 ->where('participant_teacher_user.status', UserStatus::Active->value)
                                 ->where(function (Builder $profileQuery) use ($search) {
                                     $profileQuery

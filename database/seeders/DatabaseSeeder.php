@@ -22,7 +22,7 @@ class DatabaseSeeder extends Seeder
             ProgramSeeder::class,
             TeacherSeeder::class,
             GroupSeeder::class,
-            ParticipantSeeder::class,
+            MemberSeeder::class,
         ]);
 
         $superAdminRole = Role::query()

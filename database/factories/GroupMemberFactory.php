@@ -5,7 +5,7 @@ namespace Database\Factories;
 use App\Enums\UserStatus;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\Participant;
+use App\Models\MemberProfile;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,7 +18,7 @@ class GroupMemberFactory extends Factory
     public function definition(): array
     {
         return [
-            'participant_id' => Participant::factory(),
+            'participant_id' => MemberProfile::factory(),
             'group_id' => Group::factory(),
             'joined_at' => fake()->dateTimeBetween('-1 year')->format('Y-m-d'),
             'left_at' => null,

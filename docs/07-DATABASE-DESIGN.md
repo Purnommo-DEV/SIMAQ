@@ -1,163 +1,135 @@
-# 07-DATABASE-DESIGN.md
-
 # Database Design
 
 ## Purpose
 
-Dokumen ini menjadi acuan desain database SIMAQ agar modular, konsisten,
-dan siap dikembangkan tanpa refactor besar.
+Dokumen ini menjadi acuan desain database HAQU agar modular, konsisten,
+dan dapat berkembang tanpa menghilangkan data historis.
 
-------------------------------------------------------------------------
+## Design Principles
 
-# Design Principles
+- `users` adalah master identitas.
+- Keanggotaan Halaqoh tidak disimpan langsung pada `users`.
+- Tabel legacy dipertahankan untuk kompatibilitas foreign key dan
+  histori, bukan sebagai arsitektur master kedua.
+- Relasi menggunakan foreign key.
+- Hindari duplikasi data.
+- Gunakan soft delete sesuai lifecycle data.
+- Siap mendukung program berikutnya.
 
--   Database tidak boleh dikunci hanya untuk Halaqoh.
--   User adalah master identitas.
--   Participant adalah profil operasional kompatibilitas.
--   Relasi menggunakan foreign key.
--   Hindari duplikasi data.
--   Soft Delete untuk master data.
--   Siap mendukung TPA, Tahfidz, dan program lainnya.
+## Core Entities
 
-------------------------------------------------------------------------
+### users
 
-# Core Entities
+Akun login sekaligus satu-satunya master identitas seluruh role.
 
-## users
+### roles
 
-Akun login sekaligus master identitas seluruh role.
+Role dan hak akses User. Kode legacy `participant` dipresentasikan
+sebagai Role User.
 
-## roles
+### teachers
 
-Hak akses pengguna.
+Tabel kompatibilitas Guru untuk foreign key lama. Identitas Guru aktif
+bersumber dari User dengan Role Guru.
 
-## teachers
+### participants
 
-Data guru/pengajar.
+Tabel kompatibilitas profil anggota. Aplikasi memetakannya melalui
+`MemberProfile` untuk kebutuhan `participant_id` pada membership,
+kehadiran, catatan belajar, dan laporan. Tabel ini tidak memiliki CRUD
+master.
 
-## participants
+### participant_teacher_user
 
-Profil operasional peserta untuk kompatibilitas membership, absensi,
-jurnal, timeline, dan laporan. Data ini disinkronkan melalui User
-Management dan tidak memiliki CRUD master terpisah.
+Tabel relasi kompatibilitas yang dipetakan melalui `MemberAccountLink`
+dan `MemberTeacherAssignment`.
 
-## programs
+### programs
 
-Jenis program (Halaqoh, TPA, Tahfidz, dst).
+Jenis program seperti Halaqoh, TPA, atau Tahfidz.
 
-## groups
+### groups
 
-Kelompok belajar di dalam suatu program.
+Kelompok belajar di dalam program.
 
-## group_members
+### group_members
 
-Relasi many-to-many antara peserta dan kelompok.
+Assignment User sebagai anggota Group. Kolom `participant_id` menunjuk
+profil kompatibilitas milik User.
 
-## schedules
+### schedules
 
-Jadwal kelompok.
+Jadwal Group.
 
-## attendance_sessions
+### attendance_sessions
 
-Header absensi setiap pertemuan.
+Header kehadiran per pertemuan.
 
-## attendance_details
+### attendance_details
 
-Detail status kehadiran setiap peserta.
+Status kehadiran tiap assigned User, disimpan melalui compatibility FK
+`participant_id`.
 
-## participant_journals
+### participant_journals
 
-Jurnal pembinaan peserta.
+Catatan belajar permanen. Aplikasi memetakannya melalui
+`LearningJournal`.
 
-------------------------------------------------------------------------
+## Conceptual Relationship
 
-# Conceptual Relationship
+```text
+User (Role User)
+  -> MemberProfile compatibility adapter
+  -> GroupMember
+  -> Group
+      -> Schedule
+      -> AttendanceSession
+          -> AttendanceDetail
+      -> LearningJournal
 
-Program └── Groups ├── Schedule ├── Teacher └── Group Members │ ▼
-Participants │ ├── Attendance └── Journals
+User (Role Guru)
+  -> assigned Group
+  -> owned LearningJournal
+```
 
-------------------------------------------------------------------------
+## Database Rules
 
-# Database Rules
+- DR-001: `users` tidak memiliki `group_id`.
+- DR-002: Keanggotaan menggunakan `group_members`.
+- DR-003: Satu User dapat aktif pada lebih dari satu Group.
+- DR-004: Learning journal selalu terkait dengan `participant_id`,
+  `group_id`, `teacher_id`, dan tanggal.
+- DR-005: Attendance detail selalu terkait dengan
+  `attendance_session_id` dan `participant_id`.
+- DR-006: Nama tabel dan FK legacy tidak boleh diubah tanpa migration
+  plan yang membuktikan seluruh histori tetap utuh.
 
-DR-001 Peserta tidak memiliki kolom group_id.
+## Naming And Index Convention
 
-DR-002 Keanggotaan menggunakan tabel group_members.
+Tabel dan kolom menggunakan plural `snake_case`.
 
-DR-003 Peserta dapat aktif di lebih dari satu group.
+Compatibility foreign keys:
 
-DR-004 Jurnal selalu terkait: - Peserta - Group - Guru - Tanggal
+- `participant_id`
+- `group_id`
+- `teacher_id`
+- `program_id`
+- `attendance_session_id`
 
-DR-005 Absensi selalu terkait: - Session - Peserta - Group
+Index wajib tersedia pada foreign key dan kolom tanggal/filter yang
+sering digunakan.
 
-------------------------------------------------------------------------
+## Soft Delete Strategy
 
-# Naming Convention
+Soft delete dapat digunakan pada `users`, `teachers`, `participants`,
+dan `groups`. Data kehadiran dan catatan belajar tidak boleh dihapus
+sebagai efek deaktivasi akun atau membership.
 
-Tabel: - snake_case - plural
+## Migration Rules
 
-Kolom: - snake_case
-
-Foreign Key: - participant_id - group_id - teacher_id - program_id
-
-Timestamp: - created_at - updated_at - deleted_at
-
-------------------------------------------------------------------------
-
-# Index Strategy
-
-Berikan index pada:
-
--   participant_id
--   group_id
--   teacher_id
--   program_id
--   schedule_date
--   attendance_date
-
-------------------------------------------------------------------------
-
-# Soft Delete Strategy
-
-Gunakan SoftDeletes pada:
-
--   users
--   teachers
--   participants
--   groups
-
-Tidak digunakan pada:
-
--   attendance_details
--   participant_journals (kecuali ada kebutuhan bisnis di masa depan)
-
-------------------------------------------------------------------------
-
-# Future Compatibility
-
-Desain ini harus dapat mendukung:
-
--   TPA
--   Tahfidz
--   Madrasah Diniyah
--   Majelis Taklim
--   Multi Cabang
-
-tanpa mengubah struktur inti.
-
-------------------------------------------------------------------------
-
-# Migration Rules
-
--   Satu migration untuk satu tabel.
--   Selalu gunakan foreign key.
--   Gunakan cascading sesuai kebutuhan.
--   Jangan hardcode ID.
-
-------------------------------------------------------------------------
-
-# AI Instruction
-
-AI wajib mengikuti desain database ini. Jika membutuhkan tabel baru,
-pastikan: 1. Tidak merusak relasi inti. 2. Tetap mengikuti naming
-convention. 3. Tetap kompatibel dengan roadmap SIMAQ.
+- Satu migration untuk satu perubahan terarah.
+- Selalu gunakan foreign key.
+- Gunakan cascade/restrict sesuai lifecycle data.
+- Jangan hardcode ID.
+- Jangan mengubah tabel kompatibilitas hanya untuk mengganti istilah
+  presentasi.

@@ -71,14 +71,14 @@ class Group extends Model
         return $this->hasMany(AttendanceSession::class);
     }
 
-    public function participantJournals(): HasMany
+    public function learningJournals(): HasMany
     {
-        return $this->hasMany(ParticipantJournal::class);
+        return $this->hasMany(LearningJournal::class);
     }
 
-    public function participants(): BelongsToMany
+    public function memberProfiles(): BelongsToMany
     {
-        return $this->belongsToMany(Participant::class, 'group_members')
+        return $this->belongsToMany(MemberProfile::class, 'group_members', 'group_id', 'participant_id')
             ->withPivot(['joined_at', 'left_at', 'status'])
             ->withTimestamps();
     }

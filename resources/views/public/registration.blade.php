@@ -25,7 +25,7 @@
                     <ul class="mt-4 space-y-3 text-sm font-semibold text-slate-600">
                         <li class="flex gap-3"><i data-lucide="circle" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"></i>Nomor WhatsApp aktif.</li>
                         <li class="flex gap-3"><i data-lucide="circle" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"></i>Pilihan jadwal halaqah.</li>
-                        <li class="flex gap-3"><i data-lucide="circle" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"></i>Akun peserta akan disiapkan oleh administrator.</li>
+                        <li class="flex gap-3"><i data-lucide="circle" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"></i>Akun User akan disiapkan oleh administrator.</li>
                     </ul>
                 </div>
             </aside>
@@ -42,7 +42,7 @@
                         </div>
                     </div>
 
-                    <p class="mt-4 border-t border-emerald-200 pt-4 text-sm font-semibold leading-6 text-emerald-900">Administrator akan menghubungi Anda untuk aktivasi akun Peserta.</p>
+                    <p class="mt-4 border-t border-emerald-200 pt-4 text-sm font-semibold leading-6 text-emerald-900">Administrator akan menghubungi Anda untuk detail akses akun User.</p>
                 </div>
 
                 <form action="{{ route('public.registration.store') }}" method="POST" data-public-registration-form class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
@@ -54,7 +54,7 @@
 
                     <div class="mb-6">
                         <h2 class="text-xl font-extrabold text-slate-950">Form Pendaftaran</h2>
-                        <p class="mt-2 text-sm leading-6 text-slate-600">Data pendaftaran akan terhubung ke halaqah pilihan dan dapat ditautkan ke akun Peserta oleh Administrator.</p>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Data pendaftaran akan dibuat sebagai akun User dan langsung terhubung ke halaqoh pilihan.</p>
                     </div>
 
                     <div class="grid gap-5 sm:grid-cols-2">

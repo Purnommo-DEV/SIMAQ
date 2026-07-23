@@ -42,7 +42,7 @@ class PermissionSeeder extends Seeder
             'profile.view',
             'profile.update',
         ];
-        $participantPermissions = [
+        $memberPermissions = [
             'dashboard.view',
             'profile.view',
             'profile.update',
@@ -51,7 +51,7 @@ class PermissionSeeder extends Seeder
         $this->syncRolePermissions(RoleCode::SuperAdmin, $allPermissions);
         $this->syncRolePermissions(RoleCode::Admin, $adminPermissions);
         $this->syncRolePermissions(RoleCode::Teacher, $teacherPermissions);
-        $this->syncRolePermissions(RoleCode::Participant, $participantPermissions);
+        $this->syncRolePermissions(RoleCode::Member, $memberPermissions);
         $this->syncExistingUsers();
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

@@ -51,7 +51,7 @@
                             <th>Halaqoh</th>
                             <th>Guru</th>
                             <th>Materi</th>
-                            <th>Peserta</th>
+                            <th>Anggota</th>
                             <th>Hadir</th>
                             <th>Izin</th>
                             <th>Sakit</th>
@@ -66,15 +66,15 @@
 
         <x-card>
             <div class="mb-5">
-                <h2 class="text-base font-semibold text-slate-900">Data Peserta</h2>
+                <h2 class="text-base font-semibold text-slate-900">Data User Halaqoh</h2>
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_180px_auto] xl:items-end">
                     <div>
-                        <x-label for="laporan-peserta-search" value="Pencarian" />
-                        <x-input id="laporan-peserta-search" class="mt-2" type="search" placeholder="Cari nama atau nomor HP" data-laporan-peserta-search />
+                        <x-label for="laporan-anggota-search" value="Pencarian" />
+                        <x-input id="laporan-anggota-search" class="mt-2" type="search" placeholder="Cari nama, username, atau nomor HP" data-laporan-anggota-search />
                     </div>
                     <div>
-                        <x-label for="laporan-peserta-gender" value="Gender" />
-                        <select id="laporan-peserta-gender" data-laporan-peserta-gender class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                        <x-label for="laporan-anggota-gender" value="Gender" />
+                        <select id="laporan-anggota-gender" data-laporan-anggota-gender class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
                             <option value="">Semua gender</option>
                             @foreach ($genders as $gender)
                                 <option value="{{ $gender->value }}">{{ $gender->label() }}</option>
@@ -82,15 +82,15 @@
                         </select>
                     </div>
                     <div>
-                        <x-label for="laporan-peserta-status" value="Status" />
-                        <select id="laporan-peserta-status" data-laporan-peserta-status class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                        <x-label for="laporan-anggota-status" value="Status" />
+                        <select id="laporan-anggota-status" data-laporan-anggota-status class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
                             <option value="">Semua status</option>
                             @foreach ($statuses as $status)
                                 <option value="{{ $status->value }}">{{ $status->label() }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <x-button type="button" variant="secondary" data-laporan-peserta-reset>
+                    <x-button type="button" variant="secondary" data-laporan-anggota-reset>
                         <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
                         Reset
                     </x-button>
@@ -98,7 +98,7 @@
             </div>
 
             <div class="overflow-hidden">
-                <table id="laporan-peserta-table" class="w-full" data-datatable-url="{{ route('laporan.peserta.datatable') }}">
+                <table id="laporan-anggota-table" class="w-full" data-datatable-url="{{ route('laporan.anggota.datatable') }}">
                     <thead>
                         <tr>
                             <th>No</th>
@@ -108,7 +108,7 @@
                             <th>Bergabung</th>
                             <th>Status</th>
                             <th>Halaqoh Aktif</th>
-                            <th>Pembinaan</th>
+                            <th>Catatan Belajar</th>
                         </tr>
                     </thead>
                     <tbody></tbody>
@@ -118,11 +118,11 @@
 
         <x-card>
             <div class="mb-5">
-                <h2 class="text-base font-semibold text-slate-900">Riwayat Pembinaan</h2>
+                <h2 class="text-base font-semibold text-slate-900">Riwayat Catatan Belajar</h2>
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_220px_220px_160px_160px_auto] xl:items-end">
                     <div>
                         <x-label for="laporan-jurnal-search" value="Pencarian" />
-                        <x-input id="laporan-jurnal-search" class="mt-2" type="search" placeholder="Cari peserta, halaqoh, guru, atau materi" data-laporan-jurnal-search />
+                        <x-input id="laporan-jurnal-search" class="mt-2" type="search" placeholder="Cari anggota, halaqoh, guru, atau materi" data-laporan-jurnal-search />
                     </div>
                     <div>
                         <x-label for="laporan-jurnal-group" value="Halaqoh" />
@@ -134,11 +134,11 @@
                         </select>
                     </div>
                     <div>
-                        <x-label for="laporan-jurnal-participant" value="Peserta" />
-                        <select id="laporan-jurnal-participant" data-laporan-jurnal-participant class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
-                            <option value="">Semua peserta</option>
-                            @foreach ($participants as $participant)
-                                <option value="{{ $participant->id }}">{{ $participant->full_name }}</option>
+                        <x-label for="laporan-jurnal-member" value="Anggota" />
+                        <select id="laporan-jurnal-member" data-laporan-jurnal-member class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                            <option value="">Semua anggota</option>
+                            @foreach ($members as $member)
+                                <option value="{{ $member->id }}">{{ $member->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -163,7 +163,7 @@
                         <tr>
                             <th>No</th>
                             <th>Tanggal</th>
-                            <th>Peserta</th>
+                            <th>Anggota</th>
                             <th>Halaqoh</th>
                             <th>Guru</th>
                             <th>Materi</th>

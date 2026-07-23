@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Enums\AttendanceStatus;
+use App\Enums\RoleCode;
+use App\Enums\UserStatus;
 use App\Models\AttendanceSession;
 use App\Models\Group;
-use App\Models\GroupMember;
-use App\Models\Participant;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -81,7 +81,7 @@ class AbsensiService
     }
 
     /**
-     * @return Collection<int, Participant>
+     * @return Collection<int, User>
      */
     public function membersForGroup(Group $group, User $user, ?string $meetingDate = null): Collection
     {
@@ -89,7 +89,7 @@ class AbsensiService
 
         $date = $meetingDate ?: now()->toDateString();
 
-        return $this->eligibleParticipants($group, $date);
+        return $this->eligibleMembers($group, $date);
     }
 
     /**
@@ -122,7 +122,7 @@ class AbsensiService
             'meeting_date' => $session->meeting_date?->toDateString(),
         ]);
 
-        return $session->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.participant');
+        return $session->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.memberProfile.accountUsers');
     }
 
     /**
@@ -136,14 +136,14 @@ class AbsensiService
 
         $this->ensureSessionIsUnique($data, $attendanceSession);
         $details = $this->validatedDetails($group, $data['meeting_date'], $data['details']);
-        $participantIds = collect($details)->pluck('participant_id')->all();
+        $memberProfileIds = collect($details)->pluck('participant_id')->all();
         unset($data['details']);
         $data['teacher_id'] = $teacherId;
         $data['teacher_user_id'] = $teacherUserId;
 
-        DB::transaction(function () use ($attendanceSession, $data, $details, $participantIds) {
+        DB::transaction(function () use ($attendanceSession, $data, $details, $memberProfileIds) {
             $attendanceSession->update($data);
-            $attendanceSession->details()->whereNotIn('participant_id', $participantIds)->delete();
+            $attendanceSession->details()->whereNotIn('participant_id', $memberProfileIds)->delete();
 
             foreach ($details as $detail) {
                 $attendanceSession->details()->updateOrCreate(
@@ -164,7 +164,7 @@ class AbsensiService
             'meeting_date' => $attendanceSession->meeting_date?->toDateString(),
         ]);
 
-        return $attendanceSession->refresh()->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.participant');
+        return $attendanceSession->refresh()->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.memberProfile.accountUsers');
     }
 
     public function destroy(AttendanceSession $attendanceSession): bool
@@ -306,49 +306,84 @@ class AbsensiService
      */
     private function validatedDetails(Group $group, string $meetingDate, array $details): array
     {
-        $eligibleParticipantIds = $this->eligibleParticipants($group, $meetingDate)
-            ->pluck('id')
-            ->map(fn (int $id) => (int) $id)
-            ->all();
+        $eligibleMembers = $this->eligibleMembers($group, $meetingDate);
+        $profileIdByUserId = $eligibleMembers
+            ->mapWithKeys(fn (User $member) => [
+                $member->id => $member->memberProfiles->first()?->id,
+            ])
+            ->filter();
+        $eligibleMemberProfileIds = $this->eligibleMemberProfileIds($group, $meetingDate);
 
-        $normalized = collect($details)->map(fn (array $detail) => [
-            'participant_id' => (int) $detail['participant_id'],
-            'status' => $detail['status'],
-            'remark' => $detail['remark'] ?? null,
-        ])->values();
+        $normalized = collect($details)->map(function (array $detail) use ($profileIdByUserId) {
+            $memberProfileId = ! empty($detail['user_id'])
+                ? $profileIdByUserId->get((int) $detail['user_id'])
+                : ($detail['participant_id'] ?? null);
+
+            return [
+                'participant_id' => (int) $memberProfileId,
+                'status' => $detail['status'],
+                'remark' => $detail['remark'] ?? null,
+            ];
+        })->values();
 
         $invalidIds = $normalized
             ->pluck('participant_id')
-            ->diff($eligibleParticipantIds)
+            ->filter(fn (int $id) => $id > 0)
+            ->diff($eligibleMemberProfileIds)
             ->values();
+        $hasMissingReference = $normalized->contains(fn (array $detail) => $detail['participant_id'] <= 0);
 
-        if ($invalidIds->isEmpty()) {
+        if ($invalidIds->isEmpty() && ! $hasMissingReference) {
             return $normalized->all();
         }
 
         throw ValidationException::withMessages([
-            'details' => 'Detail absensi hanya boleh berisi peserta yang menjadi anggota halaqoh pada tanggal pertemuan.',
+            'details' => 'Detail absensi hanya boleh berisi User yang menjadi anggota halaqoh pada tanggal pertemuan.',
         ]);
     }
 
     /**
-     * @return Collection<int, Participant>
+     * @return Collection<int, User>
      */
-    private function eligibleParticipants(Group $group, string $meetingDate): Collection
+    private function eligibleMembers(Group $group, string $meetingDate): Collection
     {
-        return GroupMember::query()
-            ->with('participant:id,full_name')
-            ->where('group_id', $group->id)
+        $memberProfileIds = $this->eligibleMemberProfileIds($group, $meetingDate);
+
+        if ($memberProfileIds->isEmpty()) {
+            return collect();
+        }
+
+        return User::query()
+            ->active()
+            ->whereHas('role', fn (Builder $roleQuery) => $roleQuery
+                ->where('code', RoleCode::Member->value))
+            ->whereHas('memberProfiles', fn (Builder $profileQuery) => $profileQuery
+                ->whereIn('participants.id', $memberProfileIds)
+                ->where('participant_teacher_user.status', UserStatus::Active->value))
+            ->with([
+                'memberProfiles' => fn ($profileQuery) => $profileQuery
+                    ->whereIn('participants.id', $memberProfileIds)
+                    ->wherePivot('status', UserStatus::Active->value),
+            ])
+            ->orderBy('name')
+            ->get(['id', 'role_id', 'name', 'username', 'email', 'status']);
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    private function eligibleMemberProfileIds(Group $group, string $meetingDate): Collection
+    {
+        return $group->memberships()
             ->whereDate('joined_at', '<=', $meetingDate)
             ->where(function (Builder $query) use ($meetingDate) {
                 $query->whereNull('left_at')
                     ->orWhereDate('left_at', '>=', $meetingDate);
             })
-            ->whereHas('participant', fn (Builder $query) => $query->active())
-            ->get()
-            ->pluck('participant')
-            ->filter()
-            ->sortBy('full_name')
+            ->whereHas('memberProfile', fn (Builder $query) => $query->active())
+            ->pluck('participant_id')
+            ->map(fn (int $id) => (int) $id)
+            ->unique()
             ->values();
     }
 }

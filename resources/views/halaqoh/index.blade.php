@@ -6,7 +6,7 @@
 @section('content')
     <x-page-header
         title="Master Halaqoh"
-        subtitle="Kelola kelompok belajar sebagai parent module untuk informasi, guru pengampu, jadwal, peserta, dan statistik."
+        subtitle="Kelola kelompok belajar sebagai parent module untuk informasi, guru pengampu, jadwal, anggota, dan statistik."
     >
         <x-slot:actions>
             @can('create', \App\Models\Group::class)
@@ -28,7 +28,7 @@
                     </div>
                     <h2 class="mt-3 break-words text-xl font-black text-slate-950">Satu tempat untuk mengelola Halaqoh</h2>
                     <p class="mt-2 max-w-3xl text-sm font-medium leading-6 text-slate-600">
-                        Detail Halaqoh menjadi pusat kerja Admin: Informasi, Guru Pengampu, Jadwal, Peserta, dan Statistik berada dalam satu konteks.
+                        Detail Halaqoh menjadi pusat kerja Admin: Informasi, Guru Pengampu, Jadwal, Anggota, dan Statistik berada dalam satu konteks.
                     </p>
                 </div>
                 <span class="inline-flex w-fit items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-xs font-black text-amber-800 ring-1 ring-amber-600/10">
@@ -38,7 +38,7 @@
             </div>
 
             <div class="mt-5 grid gap-2 sm:grid-cols-5">
-                @foreach (['Informasi', 'Guru Pengampu', 'Jadwal', 'Peserta', 'Statistik'] as $tabLabel)
+                @foreach (['Informasi', 'Guru Pengampu', 'Jadwal', 'Anggota', 'Statistik'] as $tabLabel)
                     <div class="rounded-2xl border border-emerald-100 bg-white/80 px-3 py-3 text-center text-xs font-black text-emerald-800 shadow-sm">
                         {{ $tabLabel }}
                     </div>
@@ -59,7 +59,7 @@
                 </div>
                 <div class="flex min-h-11 items-center gap-2 rounded-2xl bg-sky-50 px-3">
                     <i data-lucide="users" class="h-4 w-4 text-sky-600"></i>
-                    Kelola peserta sebagai keanggotaan
+                    Kelola User sebagai anggota
                 </div>
             </div>
         </x-card>

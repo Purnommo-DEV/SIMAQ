@@ -29,7 +29,7 @@ release/\*: Persiapan rilis
 
 # Branch Naming
 
-feature/master-peserta feature/absensi-halaqoh feature/jurnal-pembinaan
+feature/user-management feature/absensi-halaqoh feature/catatan-belajar
 
 bugfix/datatable-search
 
@@ -61,7 +61,7 @@ chore: Konfigurasi / dependency
 
 Contoh:
 
-feat: add participant journal module
+feat: add member learning history
 
 fix: resolve attendance validation issue
 

@@ -1,175 +1,145 @@
-# 04-BUSINESS-REQUIREMENT.md
-
 # Business Requirement
 
 ## 1. Tujuan
 
 Mendefinisikan proses bisnis HAQU agar implementasi sesuai kebutuhan
-operasional halaqoh.
+operasional Halaqoh.
 
-------------------------------------------------------------------------
+## 2. Aktor
 
-# 2. Aktor
+### Super Administrator
 
-## Super Admin
+- Mengelola seluruh sistem.
 
--   Mengelola seluruh sistem.
+### Administrator
 
-## Admin
+- Mengelola User, role akun, Halaqoh, assignment anggota, dan laporan.
 
--   Mengelola User, role akun, halaqoh, assignment peserta, dan laporan.
+### Guru
 
-## Guru
+- Melihat User yang menjadi anggota Halaqoh yang diampu.
+- Mengisi kehadiran per pertemuan.
+- Mengisi catatan belajar.
+- Melihat riwayat belajar anggota yang berada dalam assignment-nya.
+- Mengubah hanya catatan belajar miliknya sendiri.
 
--   Melihat peserta pada halaqoh yang diampu.
--   Mengisi absensi.
--   Mengisi jurnal pembinaan.
--   Melihat histori pembinaan peserta yang menjadi anggota halaqohnya.
+### User
 
-------------------------------------------------------------------------
+- Masuk menggunakan akun User.
+- Melihat Halaqoh, jadwal, dan riwayat belajar miliknya sendiri.
 
-# 3. Konsep Inti
+## 3. Konsep Inti
 
-## User adalah Master Identitas
+### User adalah Master Identitas
 
-Semua Super Administrator, Administrator, Guru, dan Peserta dikelola
-melalui User Management.
+Semua Super Administrator, Administrator, Guru, dan User dikelola
+melalui User Management. Tidak ada master Participant/Peserta terpisah.
 
-User Role Peserta hanya dibuat satu kali. Tabel `participants` tetap
-dipertahankan sebagai profil operasional internal untuk relasi lama,
-absensi, jurnal, timeline, dan laporan; profil tersebut tidak memiliki
-CRUD master terpisah.
+Role User tidak otomatis menjadikan akun sebagai anggota Halaqoh.
+Keanggotaan dimulai setelah User mendapat assignment aktif pada sebuah
+Halaqoh.
 
-Peserta dapat menjadi anggota satu atau lebih halaqoh secara bersamaan
-dan riwayatnya tidak boleh hilang.
+Tabel legacy `participants` tetap dipertahankan sebagai penyimpanan
+profil kompatibilitas untuk foreign key lama. Aplikasi mengaksesnya
+melalui `MemberProfile`; tabel ini bukan entitas bisnis atau master data.
 
-------------------------------------------------------------------------
+### Riwayat Milik User
 
-# 4. Konsep Keanggotaan Halaqoh
+Kehadiran dan catatan belajar mengikuti User sepanjang seluruh
+keanggotaan Halaqoh. Riwayat tidak boleh hilang saat User berpindah,
+menambah, atau mengakhiri keanggotaan.
 
-Peserta tidak dimiliki oleh halaqoh.
+## 4. Konsep Keanggotaan Halaqoh
 
-Hubungan peserta dan halaqoh disimpan sebagai keanggotaan.
+User tidak dimiliki oleh Halaqoh. Hubungan User dan Halaqoh disimpan
+sebagai keanggotaan.
 
-Setiap keanggotaan memiliki: - tanggal bergabung - status
-(Aktif/Nonaktif) - guru pengampu (melalui halaqoh) - histori aktivitas
+Setiap keanggotaan memiliki:
 
-------------------------------------------------------------------------
+- Tanggal bergabung.
+- Status aktif/nonaktif.
+- Guru pengampu melalui Halaqoh.
+- Histori aktivitas.
 
-# 5. Dashboard
+Satu User dapat memiliki lebih dari satu keanggotaan aktif.
 
-Guru melihat: - Jadwal hari ini - Halaqoh yang diampu - Jumlah peserta -
-Shortcut absensi
+## 5. Dashboard
 
-Admin melihat: - Ringkasan guru - Ringkasan peserta - Ringkasan
-halaqoh - Jadwal hari ini
+Guru melihat Halaqoh yang diampu, pertemuan hari ini, jumlah anggota,
+dan akses cepat ke alur pertemuan.
 
-------------------------------------------------------------------------
+Administrator melihat ringkasan User, Guru, Halaqoh, dan data
+operasional.
 
-# 6. Proses Bisnis
+User melihat Halaqoh, jadwal, dan riwayat belajar miliknya.
 
-## A. Menambah Peserta
+## 6. Proses Bisnis
 
-1.  Admin membuat User dengan Role Peserta.
-2.  Sistem membuat atau menautkan profil operasional peserta secara
-    transaksional.
-3.  Admin menambahkan User Peserta ke satu atau lebih halaqoh.
+### A. Menambah User Halaqoh
 
-------------------------------------------------------------------------
+1. Administrator membuat User dengan Role User.
+2. Sistem menyinkronkan profil kompatibilitas secara transaksional.
+3. Administrator memilih User pada Kelola Anggota Halaqoh.
+4. Setelah assignment aktif tersimpan, User menjadi anggota Halaqoh.
 
-## B. Mengikuti Lebih dari Satu Halaqoh
+### B. Mengikuti Lebih dari Satu Halaqoh
 
-Contoh:
+User dapat aktif pada beberapa Halaqoh. Setiap keanggotaan dicatat
+terpisah dan seluruh riwayat tetap terhubung ke User yang sama.
 
-Ahmad
+### C. Kehadiran
 
--   Halaqoh Tahsin
--   Halaqoh Tahfidz
+1. Guru membuka pertemuan Halaqoh.
+2. Sistem memuat User yang memiliki assignment aktif.
+3. Guru memberikan status Hadir, Izin, Sakit, atau Alpha.
+4. Guru menyimpan kehadiran.
 
-Kedua halaqoh tetap aktif.
+### D. Catatan Belajar
 
-------------------------------------------------------------------------
+Setelah pertemuan, Guru mencatat tanggal, User, Halaqoh, Guru, materi,
+dan catatan belajar. Field kompatibilitas lama boleh tetap disimpan,
+tetapi tidak wajib ditampilkan di UI.
 
-## C. Absensi
+### E. Riwayat Belajar
 
-Guru membuka halaqoh.
+Detail User menampilkan seluruh catatan belajar secara kronologis dari
+semua Halaqoh yang pernah diikuti. Riwayat bersifat permanen.
 
-↓
-
-Memilih tanggal pertemuan.
-
-↓
-
-Memberikan status: - Hadir - Izin - Sakit - Alpha
-
-↓
-
-Simpan.
-
-------------------------------------------------------------------------
-
-## D. Jurnal Pembinaan
-
-Setelah pertemuan guru membuat jurnal.
-
-Jurnal berisi: - tanggal - peserta - halaqoh - guru - materi - catatan -
-target berikutnya
-
-------------------------------------------------------------------------
-
-## E. Timeline Pembinaan
-
-Saat detail peserta dibuka, sistem menampilkan seluruh histori jurnal
-pembinaan secara kronologis.
-
-Timeline mencakup seluruh halaqoh yang diikuti peserta.
-
-------------------------------------------------------------------------
-
-# 7. Hak Akses Catatan
+## 7. Hak Akses Catatan
 
 Guru dapat:
 
-✓ Melihat jurnal pembinaan dari guru lain untuk peserta yang sama
-apabila peserta tersebut menjadi anggota halaqoh yang diampunya.
+- Melihat catatan milik Guru lain untuk User yang berada dalam
+  assignment-nya.
+- Menambah catatan baru.
+- Mengubah catatan miliknya sendiri.
 
-✓ Menambah jurnal baru.
+Guru tidak dapat mengubah atau menghapus catatan milik Guru lain.
 
-✗ Tidak dapat mengubah jurnal milik guru lain.
+## 8. Edge Cases
 
-✗ Tidak dapat menghapus jurnal milik guru lain.
+- User mengikuti dua Halaqoh aktif.
+- Guru pengampu Halaqoh berubah.
+- User keluar dari satu Halaqoh tetapi masih aktif di Halaqoh lain.
+- User memiliki Role User tetapi belum mendapat assignment.
+- Jadwal Halaqoh berubah.
+- Guru menginput catatan melalui perangkat mobile.
 
-------------------------------------------------------------------------
+## 9. Business Constraints
 
-# 8. Edge Cases
+- CRUD menggunakan AJAX.
+- UI mobile first.
+- Riwayat tidak boleh dihapus.
+- Soft delete hanya digunakan sesuai aturan master dan kompatibilitas.
+- Perubahan penting harus audit-ready.
 
--   Peserta mengikuti dua halaqoh aktif.
--   Guru berganti pada halaqoh.
--   Peserta keluar dari salah satu halaqoh namun tetap aktif di halaqoh
-    lain.
--   Jadwal halaqoh berubah.
--   Guru menginput jurnal melalui perangkat mobile.
+## 10. Acceptance Criteria
 
-------------------------------------------------------------------------
-
-# 9. Business Constraints
-
--   Semua aktivitas menggunakan AJAX.
--   Mobile First.
--   Riwayat tidak boleh dihapus.
--   Soft Delete hanya untuk master data.
--   Audit log disiapkan untuk pengembangan berikutnya.
-
-------------------------------------------------------------------------
-
-# 10. Acceptance Criteria
-
-✓ Peserta dapat bergabung ke beberapa halaqoh.
-
-✓ Guru dapat melihat histori pembinaan lintas halaqoh.
-
-✓ Guru hanya dapat mengedit jurnal miliknya sendiri.
-
-✓ Seluruh proses nyaman digunakan melalui perangkat mobile.
-
-✓ Struktur bisnis tetap kompatibel dengan modul TPA di masa mendatang.
+- Users menjadi satu-satunya master data orang.
+- Tidak ada CRUD atau navigasi Participant/Peserta.
+- Anggota Halaqoh dipilih langsung dari Users.
+- User dapat bergabung ke beberapa Halaqoh.
+- Guru dapat melihat riwayat anggota yang di-assign kepadanya.
+- Guru hanya dapat mengubah catatan miliknya sendiri.
+- User dapat masuk dan melihat data miliknya.
+- Seluruh proses nyaman digunakan melalui perangkat mobile.

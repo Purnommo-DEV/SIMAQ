@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Enums\ParticipantGender;
+use App\Enums\MemberGender;
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
-use App\Models\Participant;
+use App\Models\MemberProfile;
 use App\Models\User;
 use App\Support\PermissionCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,33 +16,40 @@ class UserArchitectureRefactorTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_legacy_master_peserta_entry_redirects_to_filtered_user_management(): void
+    public function test_participant_routes_are_removed_after_dependencies_move_to_users(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
 
         $this->actingAs($admin)
-            ->get(route('peserta.index'))
-            ->assertRedirect('/admin/users?role=participant');
+            ->get('/master/peserta')
+            ->assertNotFound();
 
+        $this->assertFalse(Route::has('peserta.index'));
         $this->assertFalse(Route::has('peserta.datatable'));
         $this->assertFalse(Route::has('peserta.store'));
         $this->assertFalse(Route::has('peserta.show'));
         $this->assertFalse(Route::has('peserta.update'));
         $this->assertFalse(Route::has('peserta.destroy'));
+        $this->assertFalse(Route::has('participant.halaqoh'));
+        $this->assertFalse(Route::has('participant.schedules'));
+        $this->assertFalse(Route::has('participant.history'));
+        $this->assertFalse(Route::has('timeline-peserta.index'));
+        $this->assertFalse(Route::has('laporan.peserta.datatable'));
     }
 
-    public function test_administrator_manages_participant_identity_from_user_management(): void
+    public function test_administrator_manages_member_identity_from_user_management(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
-        $participantRoleOwner = User::factory()->withRole(RoleCode::Participant)->create();
+        $memberRoleOwner = User::factory()->withRole(RoleCode::Member)->create();
 
         $this->actingAs($admin)
-            ->get(route('users.index', ['role' => RoleCode::Participant->value]))
+            ->get(route('users.index', ['role' => RoleCode::Member->value]))
             ->assertOk()
             ->assertSee('Satu pusat data')
             ->assertSee('data-user-filter-toolbar', false)
             ->assertSee('data-role-code="participant"', false)
-            ->assertDontSee('Master Peserta');
+            ->assertDontSee('Master Peserta')
+            ->assertDontSee('Tautkan Riwayat Peserta');
 
         $this->actingAs($admin)
             ->postJson(route('users.store'), [
@@ -51,49 +58,47 @@ class UserArchitectureRefactorTest extends TestCase
                 'email' => 'aisyah-terpadu@haqu.test',
                 'password' => 'password-peserta',
                 'password_confirmation' => 'password-peserta',
-                'role_id' => $participantRoleOwner->role_id,
-                'participant_id' => null,
+                'role_id' => $memberRoleOwner->role_id,
                 'phone' => '081234560777',
-                'gender' => ParticipantGender::Female->value,
+                'gender' => MemberGender::Female->value,
                 'address' => 'Jl. Halaqah Terpadu',
                 'status' => UserStatus::Active->value,
             ])
             ->assertOk()
-            ->assertJsonPath('data.user.role_code', RoleCode::Participant->value);
+            ->assertJsonPath('data.user.role_code', RoleCode::Member->value);
 
-        $participantUser = User::query()
+        $memberUser = User::query()
             ->where('username', 'aisyah_terpadu')
             ->firstOrFail();
-        $participant = Participant::query()
+        $memberProfile = MemberProfile::query()
             ->where('phone', '081234560777')
             ->firstOrFail();
 
         $this->assertDatabaseHas('participant_teacher_user', [
-            'participant_id' => $participant->id,
-            'user_id' => $participantUser->id,
+            'participant_id' => $memberProfile->id,
+            'user_id' => $memberUser->id,
             'status' => UserStatus::Active->value,
         ]);
 
         $this->actingAs($admin)
-            ->putJson(route('users.update', $participantUser), [
+            ->putJson(route('users.update', $memberUser), [
                 'name' => 'Aisyah Terpadu Baru',
-                'username' => $participantUser->username,
-                'email' => $participantUser->email,
-                'role_id' => $participantUser->role_id,
-                'participant_id' => $participant->id,
+                'username' => $memberUser->username,
+                'email' => $memberUser->email,
+                'role_id' => $memberUser->role_id,
                 'phone' => '081234560778',
-                'gender' => ParticipantGender::Female->value,
+                'gender' => MemberGender::Female->value,
                 'address' => 'Jl. Halaqah Baru',
                 'status' => UserStatus::Active->value,
             ])
             ->assertOk();
 
         $this->assertDatabaseHas('users', [
-            'id' => $participantUser->id,
+            'id' => $memberUser->id,
             'name' => 'Aisyah Terpadu Baru',
         ]);
         $this->assertDatabaseHas('participants', [
-            'id' => $participant->id,
+            'id' => $memberProfile->id,
             'full_name' => 'Aisyah Terpadu Baru',
             'phone' => '081234560778',
         ]);

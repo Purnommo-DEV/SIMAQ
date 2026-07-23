@@ -7,9 +7,8 @@ use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\Participant;
-use App\Models\ParticipantAccountLink;
-use App\Models\ParticipantJournal;
+use App\Models\MemberProfile;
+use App\Models\LearningJournal;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,24 +23,17 @@ class KeanggotaanHalaqohManagementTest extends TestCase
     public function test_admin_can_view_keanggotaan_halaqoh_index(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
-        $participantUser = User::factory()->withRole(RoleCode::Participant)->create([
+        [$memberUser, $memberProfile] = $this->createMember([], [
             'name' => 'Ahmad Peserta',
             'username' => 'ahmad_peserta',
         ]);
-        $participant = Participant::factory()->create(['full_name' => 'Ahmad Peserta']);
-        ParticipantAccountLink::query()->create([
-            'participant_id' => $participant->id,
-            'user_id' => $participantUser->id,
-            'assigned_at' => today()->toDateString(),
-            'status' => UserStatus::Active->value,
-        ]);
-        ParticipantJournal::factory()->create([
-            'participant_id' => $participant->id,
+        LearningJournal::factory()->create([
+            'participant_id' => $memberProfile->id,
             'journal_date' => '2026-07-20',
             'topic' => 'Materi Lama',
         ]);
-        ParticipantJournal::factory()->create([
-            'participant_id' => $participant->id,
+        LearningJournal::factory()->create([
+            'participant_id' => $memberProfile->id,
             'journal_date' => '2026-07-21',
             'topic' => 'Materi Terbaru',
         ]);
@@ -50,14 +42,13 @@ class KeanggotaanHalaqohManagementTest extends TestCase
         $this->actingAs($admin)
             ->get(route('keanggotaan-halaqoh.index'))
             ->assertOk()
-            ->assertSee('Keanggotaan Halaqoh')
+            ->assertSee('Kelola Anggota Halaqoh')
             ->assertSee('Kelola Keanggotaan Satu Layar')
             ->assertSee('Bulk Membership')
             ->assertSee('Save Membership')
             ->assertSee('Ahmad Peserta')
             ->assertSee('@ahmad_peserta')
-            ->assertSee('data-user-id="'.$participantUser->id.'"', false)
-            ->assertSee('data-membership-assignable="true"', false)
+            ->assertSee('data-user-id="'.$memberUser->id.'"', false)
             ->assertSee('Materi Terbaru')
             ->assertDontSee('Materi Lama')
             ->assertSee('Halaqoh Ikhwan A');
@@ -72,29 +63,21 @@ class KeanggotaanHalaqohManagementTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_new_membership_picker_uses_participant_accounts_but_keeps_existing_legacy_members_visible(): void
+    public function test_membership_picker_only_displays_users_with_an_active_member_profile(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
-        $linkedUser = User::factory()->withRole(RoleCode::Participant)->create(['name' => 'Peserta Punya Akun']);
-        $linkedParticipant = Participant::factory()->create(['full_name' => 'Peserta Punya Akun']);
-        $legacyMember = Participant::factory()->create(['full_name' => 'Peserta Legacy Aktif']);
-        $unlinkedParticipant = Participant::factory()->create(['full_name' => 'Peserta Belum Punya Akun']);
+        [$linkedUser, $linkedParticipant] = $this->createMember(['full_name' => 'User Punya Profil']);
+        $legacyMember = MemberProfile::factory()->create(['full_name' => 'Peserta Legacy Aktif']);
+        $unlinkedParticipant = MemberProfile::factory()->create(['full_name' => 'Peserta Belum Punya Akun']);
 
-        ParticipantAccountLink::query()->create([
-            'participant_id' => $linkedParticipant->id,
-            'user_id' => $linkedUser->id,
-            'assigned_at' => today()->toDateString(),
-            'status' => UserStatus::Active->value,
-        ]);
         GroupMember::factory()->create(['participant_id' => $legacyMember->id]);
 
         $this->actingAs($admin)
             ->get(route('keanggotaan-halaqoh.index'))
             ->assertOk()
-            ->assertSee('Peserta Punya Akun')
-            ->assertSee('Peserta Legacy Aktif')
-            ->assertSee('Riwayat lama')
-            ->assertSee('data-membership-assignable="false"', false)
+            ->assertSee('User Punya Profil')
+            ->assertSee('data-user-id="'.$linkedUser->id.'"', false)
+            ->assertDontSee('Peserta Legacy Aktif')
             ->assertDontSee('Peserta Belum Punya Akun');
 
         $this->assertNotSame($linkedParticipant->id, $unlinkedParticipant->id);
@@ -118,7 +101,7 @@ class KeanggotaanHalaqohManagementTest extends TestCase
             'name' => 'Halaqoh Ikhwan A',
             'day' => LearningDay::Monday->value,
         ]);
-        $participant = Participant::factory()->create(['full_name' => 'Ahmad Peserta']);
+        $participant = MemberProfile::factory()->create(['full_name' => 'Ahmad Peserta']);
 
         GroupMember::factory()->create([
             'participant_id' => $participant->id,
@@ -152,16 +135,16 @@ class KeanggotaanHalaqohManagementTest extends TestCase
             ]);
     }
 
-    public function test_admin_can_store_participant_in_multiple_halaqoh(): void
+    public function test_admin_can_assign_user_to_multiple_halaqoh(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
-        $participant = Participant::factory()->create(['full_name' => 'Ahmad Abdullah']);
+        [$memberUser, $memberProfile] = $this->createMember(['full_name' => 'Ahmad Abdullah']);
         $firstGroup = Group::factory()->create(['name' => 'Halaqoh Pagi']);
         $secondGroup = Group::factory()->create(['name' => 'Halaqoh Sore']);
 
         $this->actingAs($admin)
             ->postJson(route('keanggotaan-halaqoh.store'), [
-                'participant_id' => $participant->id,
+                'user_id' => $memberUser->id,
                 'group_id' => $firstGroup->id,
                 'joined_at' => '2026-07-04',
                 'status' => UserStatus::Active->value,
@@ -169,11 +152,12 @@ class KeanggotaanHalaqohManagementTest extends TestCase
             ->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('message', 'Keanggotaan halaqoh berhasil disimpan.')
-            ->assertJsonPath('data.membership.participant_label', 'Ahmad Abdullah');
+            ->assertJsonPath('data.membership.user_id', $memberUser->id)
+            ->assertJsonPath('data.membership.member_label', 'Ahmad Abdullah');
 
         $this->actingAs($admin)
             ->postJson(route('keanggotaan-halaqoh.store'), [
-                'participant_id' => $participant->id,
+                'user_id' => $memberUser->id,
                 'group_id' => $secondGroup->id,
                 'joined_at' => '2026-07-05',
                 'status' => UserStatus::Active->value,
@@ -182,12 +166,12 @@ class KeanggotaanHalaqohManagementTest extends TestCase
             ->assertJsonPath('success', true);
 
         $this->assertDatabaseHas('group_members', [
-            'participant_id' => $participant->id,
+            'participant_id' => $memberProfile->id,
             'group_id' => $firstGroup->id,
             'status' => UserStatus::Active->value,
         ]);
         $this->assertDatabaseHas('group_members', [
-            'participant_id' => $participant->id,
+            'participant_id' => $memberProfile->id,
             'group_id' => $secondGroup->id,
             'status' => UserStatus::Active->value,
         ]);
@@ -196,7 +180,7 @@ class KeanggotaanHalaqohManagementTest extends TestCase
     public function test_duplicate_active_membership_in_same_halaqoh_is_rejected(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
-        $participant = Participant::factory()->create();
+        $participant = MemberProfile::factory()->create();
         $group = Group::factory()->create();
 
         GroupMember::factory()->create([
@@ -219,7 +203,7 @@ class KeanggotaanHalaqohManagementTest extends TestCase
     public function test_store_keanggotaan_halaqoh_validation_returns_422(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
-        $inactiveParticipant = Participant::factory()->inactive()->create();
+        $inactiveParticipant = MemberProfile::factory()->inactive()->create();
         $inactiveGroup = Group::factory()->inactive()->create();
 
         $this->actingAs($admin)
@@ -240,7 +224,7 @@ class KeanggotaanHalaqohManagementTest extends TestCase
 
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $teacher = Teacher::factory()->create(['full_name' => 'Ustadz Lama']);
-        $participant = Participant::factory()->create(['full_name' => 'Nama Lama']);
+        $participant = MemberProfile::factory()->create(['full_name' => 'Nama Lama']);
         $group = Group::factory()->create([
             'teacher_id' => $teacher->id,
             'name' => 'Halaqoh Lama',
@@ -308,7 +292,7 @@ class KeanggotaanHalaqohManagementTest extends TestCase
     public function test_teacher_role_cannot_store_keanggotaan_halaqoh(): void
     {
         $teacherUser = User::factory()->withRole(RoleCode::Teacher)->create();
-        $participant = Participant::factory()->create();
+        $participant = MemberProfile::factory()->create();
         $group = Group::factory()->create();
 
         $this->actingAs($teacherUser)

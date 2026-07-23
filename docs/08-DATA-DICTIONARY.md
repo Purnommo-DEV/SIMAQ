@@ -1,165 +1,119 @@
-# 08-DATA-DICTIONARY.md
-
 # Data Dictionary
 
 ## Purpose
 
-Dokumen ini mendefinisikan setiap entitas, kolom, relasi, dan aturan
-penggunaan database SIMAQ.
+Dokumen ini mendefinisikan entitas, relasi, dan aturan penggunaan
+database HAQU. Istilah `participant` di bawah hanya nama penyimpanan
+legacy, bukan entitas bisnis aktif.
 
-------------------------------------------------------------------------
+## Table: users
 
-# Table: participants
+Satu-satunya master identitas dan autentikasi untuk Super
+Administrator, Administrator, Guru, dan User.
 
-## Purpose
+Kolom utama: `id`, `role_id`, `name`, `username`, `email`, `password`,
+`status`, timestamps, dan soft delete.
 
-Menyimpan profil operasional peserta yang ditautkan dari User Management
-untuk kebutuhan foreign key membership, absensi, jurnal, timeline, dan
-laporan. Tabel ini tidak memiliki CRUD master terpisah.
+## Table: participants
 
-  Column       Type          Required   Description
-  ------------ ------------- ---------- ----------------------
-  id           bigint        Yes        Primary Key
-  full_name    string(150)   Yes        Nama lengkap peserta
-  gender       enum          Yes        L / P
-  phone        string(20)    No         Nomor HP
-  address      text          No         Alamat
-  joined_at    date          Yes        Tanggal bergabung
-  status       enum          Yes        Active / Inactive
-  created_at   timestamp     Yes        Audit
-  updated_at   timestamp     Yes        Audit
-  deleted_at   timestamp     No         Soft Delete
+Profil kompatibilitas internal milik User Role User. Dipetakan melalui
+model `MemberProfile`.
 
-Business Rule: - Satu User Role Peserta hanya boleh memiliki satu profil
-operasional aktif. - Perubahan identitas dilakukan melalui User
-Management.
+| Column | Type | Required | Description |
+| --- | --- | --- | --- |
+| id | bigint | Yes | Primary key kompatibilitas |
+| full_name | string(150) | Yes | Salinan nama User untuk relasi lama |
+| gender | enum | Yes | L / P |
+| phone | string(20) | No | Nomor telepon |
+| address | text | No | Alamat |
+| joined_at | date | Yes | Tanggal profil dibuat |
+| status | enum | Yes | Active / Inactive |
+| created_at | timestamp | Yes | Audit |
+| updated_at | timestamp | Yes | Audit |
+| deleted_at | timestamp | No | Soft delete |
 
-------------------------------------------------------------------------
+Business rules:
 
-# Table: teachers
+- Profil bukan master data dan tidak memiliki CRUD sendiri.
+- Identitas diubah melalui User Management.
+- Satu profil aktif hanya dapat ditautkan ke satu akun User aktif.
 
-## Purpose
+## Table: participant_teacher_user
 
-Master data guru.
+Relasi kompatibilitas User ke `MemberProfile`.
 
-Kolom utama: - id - full_name - phone - email - status - timestamps -
-softDeletes
+Dipetakan oleh:
 
-------------------------------------------------------------------------
+- `MemberAccountLink` untuk kepemilikan akun User.
+- `MemberTeacherAssignment` untuk assignment Guru.
 
-# Table: programs
+Kolom legacy tidak boleh ditafsirkan sebagai alasan menghidupkan kembali
+Participant/Peserta sebagai domain entity.
 
-## Purpose
+## Table: teachers
 
-Master jenis program.
+Profil kompatibilitas Guru untuk foreign key lama. Identitas Guru aktif
+bersumber dari User Role Guru.
 
-Contoh: - Halaqoh - TPA - Tahfidz
+## Table: programs
 
-Kolom: - id - code - name - description - status
+Master jenis program. Contoh: Halaqoh, TPA, dan Tahfidz.
 
-------------------------------------------------------------------------
-
-# Table: groups
-
-## Purpose
+## Table: groups
 
 Kelompok belajar.
 
-Contoh: - Halaqoh Ikhwan A - Halaqoh Akhwat B - Iqra 1 - Tahfidz A
+Kolom utama: `program_id`, compatibility `teacher_id`,
+`teacher_user_id`, `name`, `location`, `day`, `start_time`, `end_time`,
+dan `status`.
 
-Kolom utama: - program_id - teacher_id - name - location - day -
-start_time - end_time - status
+## Table: group_members
 
-------------------------------------------------------------------------
+Assignment User sebagai anggota Group.
 
-# Table: group_members
+| Column | Description |
+| --- | --- |
+| participant_id | FK profil kompatibilitas User |
+| group_id | Group/Halaqoh |
+| joined_at | Tanggal bergabung |
+| left_at | Tanggal keluar, nullable |
+| status | Active / Inactive |
 
-## Purpose
+Satu User dapat memiliki lebih dari satu membership aktif.
 
-Relasi many-to-many antara peserta dan kelompok.
+## Table: attendance_sessions
 
-  Column           Description
-  ---------------- ---------------------------
-  participant_id   Peserta
-  group_id         Kelompok
-  joined_at        Tanggal bergabung
-  left_at          Tanggal keluar (nullable)
-  status           Active / Inactive
+Header kehadiran dengan `group_id`, compatibility `teacher_id`,
+`teacher_user_id`, `meeting_date`, `topic`, dan `notes`.
 
-Business Rule: - Peserta dapat memiliki lebih dari satu membership
-aktif.
+## Table: attendance_details
 
-------------------------------------------------------------------------
+Detail kehadiran assigned User.
 
-# Table: attendance_sessions
+Kolom: `attendance_session_id`, compatibility `participant_id`,
+`status`, dan `remark`.
 
-Header absensi.
+## Table: participant_journals
 
-Kolom: - group_id - teacher_id - meeting_date - topic - notes
+Penyimpanan legacy catatan belajar permanen yang dipetakan oleh
+`LearningJournal`.
 
-------------------------------------------------------------------------
+Kolom: compatibility `participant_id`, `group_id`, compatibility
+`teacher_id`, `teacher_user_id`, `journal_date`, `topic`, `note`, dan
+field lama lain yang tetap disimpan untuk kompatibilitas.
 
-# Table: attendance_details
+Business rules:
 
-Detail kehadiran.
+- Guru lain tidak boleh mengubah catatan.
+- Catatan tetap tampil pada riwayat belajar User.
+- Deaktivasi akun atau membership tidak menghapus catatan.
 
-Kolom: - attendance_session_id - participant_id - status - remark
+## Common Enum
 
-Status: - Present - Permission - Sick - Absent
+- User status: Active / Inactive.
+- Attendance status: Present / Permission / Sick / Absent.
 
-------------------------------------------------------------------------
+## Index Recommendation
 
-# Table: participant_journals
-
-Jurnal pembinaan peserta.
-
-Kolom: - participant_id - group_id - teacher_id - journal_date - topic -
-note - next_target
-
-Business Rule: - Tidak boleh diubah oleh guru lain. - Tetap tampil pada
-timeline peserta.
-
-------------------------------------------------------------------------
-
-# Common Enum
-
-## Status
-
-Active Inactive
-
-## Attendance Status
-
-Present Permission Sick Absent
-
-------------------------------------------------------------------------
-
-# Foreign Key Convention
-
--   participant_id
--   teacher_id
--   program_id
--   group_id
--   attendance_session_id
-
-------------------------------------------------------------------------
-
-# Index Recommendation
-
-Berikan index pada:
-
--   participant_id
--   group_id
--   teacher_id
--   journal_date
--   meeting_date
-
-------------------------------------------------------------------------
-
-# AI Notes
-
-Saat membuat migration:
-
--   Ikuti dokumen Database Design.
--   Ikuti Data Dictionary.
--   Jangan menambah kolom tanpa alasan bisnis yang jelas.
--   Seluruh perubahan harus kompatibel dengan roadmap SIMAQ.
+Berikan index pada foreign key, `journal_date`, `meeting_date`,
+`schedule_date`, serta kolom pencarian/filter yang digunakan service.

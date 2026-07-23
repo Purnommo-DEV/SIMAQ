@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\GroupMember;
-use App\Models\Participant;
+use App\Models\MemberProfile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -17,15 +17,16 @@ class KeanggotaanHalaqohService
 {
     public function __construct(
         private readonly GuruAssignmentService $guruAssignmentService,
+        private readonly MemberAccountService $memberAccountService,
     ) {}
 
     /**
-     * User is the management source while Participant remains the operational
-     * profile required by memberships, attendance, journals, and reports.
+     * MemberProfile is only a compatibility adapter for immutable legacy
+     * foreign keys. User remains the source for every selectable person.
      *
      * @return Collection<int, array{
-     *     user_id:int|null,
-     *     participant_id:int,
+     *     user_id:int,
+     *     member_profile_id:int,
      *     name:string,
      *     username:string|null,
      *     email:string|null,
@@ -34,54 +35,27 @@ class KeanggotaanHalaqohService
      *     gender_label:string,
      *     latest_topic:string|null,
      *     group_labels:list<string>,
-     *     assignable:bool
      * }>
      */
-    public function membershipCandidates(): Collection
+    public function memberCandidates(): Collection
     {
-        $participantUsers = User::query()
+        return User::query()
             ->active()
             ->whereHas('role', fn (Builder $query) => $query
-                ->where('code', RoleCode::Participant->value))
-            ->whereHas('participantProfiles', fn (Builder $query) => $query
+                ->where('code', RoleCode::Member->value))
+            ->whereHas('memberProfiles', fn (Builder $query) => $query
                 ->where('participant_teacher_user.status', UserStatus::Active->value)
                 ->where('participants.status', UserStatus::Active->value))
             ->with([
-                'participantProfiles' => fn ($query) => $query
+                'memberProfiles' => fn ($query) => $query
                     ->wherePivot('status', UserStatus::Active->value)
                     ->where('participants.status', UserStatus::Active->value)
                     ->with($this->candidateProfileRelations()),
             ])
             ->orderBy('name')
-            ->get(['id', 'name', 'username', 'email', 'status']);
-
-        $accountCandidates = $participantUsers
-            ->map(fn (User $user) => $this->candidateFromProfile(
-                $user->participantProfiles->first(),
-                $user,
-            ))
+            ->get(['id', 'name', 'username', 'email', 'status'])
+            ->map(fn (User $user) => $this->candidateFromUser($user))
             ->filter()
-            ->values();
-
-        $accountProfileIds = $accountCandidates->pluck('participant_id');
-
-        $legacyCandidates = Participant::query()
-            ->active()
-            ->whereHas('memberships', fn (Builder $query) => $query->active())
-            ->when(
-                $accountProfileIds->isNotEmpty(),
-                fn (Builder $query) => $query->whereNotIn('id', $accountProfileIds),
-            )
-            ->with($this->candidateProfileRelations())
-            ->orderBy('full_name')
-            ->get(['id', 'full_name', 'gender', 'phone', 'status'])
-            ->map(fn (Participant $participant) => $this->candidateFromProfile($participant))
-            ->filter()
-            ->values();
-
-        return $accountCandidates
-            ->concat($legacyCandidates)
-            ->sortBy(fn (array $candidate) => mb_strtolower($candidate['name']))
             ->values();
     }
 
@@ -93,7 +67,8 @@ class KeanggotaanHalaqohService
     {
         $query = GroupMember::query()
             ->with([
-                'participant:id,full_name',
+                'memberProfile:id,full_name',
+                'memberProfile.accountUsers:id,name,username,email,status',
                 'group:id,teacher_id,teacher_user_id,name',
                 'group.teacher:id,full_name',
                 'group.teacherUser:id,name',
@@ -122,9 +97,11 @@ class KeanggotaanHalaqohService
      */
     public function store(array $data): GroupMember
     {
+        $memberReferenceField = $this->memberReferenceField($data);
+        $data = $this->normalizeMemberReference($data);
         $data = $this->normalizeLifecycleDates($data);
 
-        $this->ensureActiveMembershipIsUnique($data);
+        $this->ensureActiveMembershipIsUnique($data, memberReferenceField: $memberReferenceField);
 
         $groupMember = GroupMember::query()->create($data);
         $this->guruAssignmentService->syncMembershipAssignment($groupMember);
@@ -135,7 +112,7 @@ class KeanggotaanHalaqohService
             'group_id' => $groupMember->group_id,
         ]);
 
-        return $groupMember->loadMissing('participant', 'group.teacher', 'group.teacherUser');
+        return $groupMember->loadMissing('memberProfile.accountUsers', 'group.teacher', 'group.teacherUser');
     }
 
     /**
@@ -143,9 +120,11 @@ class KeanggotaanHalaqohService
      */
     public function update(GroupMember $groupMember, array $data): GroupMember
     {
+        $memberReferenceField = $this->memberReferenceField($data);
+        $data = $this->normalizeMemberReference($data);
         $data = $this->normalizeLifecycleDates($data);
 
-        $this->ensureActiveMembershipIsUnique($data, $groupMember);
+        $this->ensureActiveMembershipIsUnique($data, $groupMember, $memberReferenceField);
 
         $groupMember->update($data);
         $this->guruAssignmentService->syncMembershipAssignment($groupMember);
@@ -160,7 +139,7 @@ class KeanggotaanHalaqohService
             'group_id' => $groupMember->group_id,
         ]);
 
-        return $groupMember->refresh()->loadMissing('participant', 'group.teacher', 'group.teacherUser');
+        return $groupMember->refresh()->loadMissing('memberProfile.accountUsers', 'group.teacher', 'group.teacherUser');
     }
 
     public function destroy(GroupMember $groupMember): GroupMember
@@ -177,7 +156,7 @@ class KeanggotaanHalaqohService
             'group_id' => $groupMember->group_id,
         ]);
 
-        return $groupMember->refresh()->loadMissing('participant', 'group.teacher', 'group.teacherUser');
+        return $groupMember->refresh()->loadMissing('memberProfile.accountUsers', 'group.teacher', 'group.teacherUser');
     }
 
     /**
@@ -189,17 +168,25 @@ class KeanggotaanHalaqohService
 
         if (is_string($search) && $search !== '') {
             $query->where(function (Builder $query) use ($search) {
-                $query->whereHas('participant', fn (Builder $query) => $query->where('full_name', 'like', "%{$search}%"))
+                $query->whereHas('memberProfile.accountUsers', fn (Builder $userQuery) => $userQuery
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%"))
+                    ->orWhereHas('memberProfile', fn (Builder $profileQuery) => $profileQuery
+                        ->where('full_name', 'like', "%{$search}%"))
                     ->orWhereHas('group', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
                     ->orWhereHas('group.teacherUser', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
                     ->orWhereHas('group.teacher', fn (Builder $query) => $query->where('full_name', 'like', "%{$search}%"));
             });
         }
 
-        $participantId = $payload['participant_id'] ?? null;
+        $userId = $payload['user_id'] ?? null;
 
-        if (is_numeric($participantId)) {
-            $query->where('participant_id', (int) $participantId);
+        if (is_numeric($userId)) {
+            $query->whereHas('memberProfile.accountUsers', fn (Builder $userQuery) => $userQuery
+                ->whereKey((int) $userId));
+        } elseif (is_numeric($payload['participant_id'] ?? null)) {
+            $query->where('participant_id', (int) $payload['participant_id']);
         }
 
         $groupId = $payload['group_id'] ?? null;
@@ -253,8 +240,40 @@ class KeanggotaanHalaqohService
 
     /**
      * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
      */
-    private function ensureActiveMembershipIsUnique(array $data, ?GroupMember $currentMembership = null): void
+    private function normalizeMemberReference(array $data): array
+    {
+        if (! empty($data['user_id'])) {
+            $member = User::query()
+                ->active()
+                ->whereHas('role', fn (Builder $query) => $query
+                    ->where('code', RoleCode::Member->value))
+                ->find((int) $data['user_id']);
+            $memberProfile = $member ? $this->memberAccountService->profileFor($member) : null;
+
+            if (! $memberProfile) {
+                throw ValidationException::withMessages([
+                    'user_id' => 'User tidak valid atau belum memiliki profil operasional.',
+                ]);
+            }
+
+            $data['participant_id'] = $memberProfile->id;
+        }
+
+        unset($data['user_id']);
+
+        return $data;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function ensureActiveMembershipIsUnique(
+        array $data,
+        ?GroupMember $currentMembership = null,
+        string $memberReferenceField = 'user_id',
+    ): void
     {
         if (($data['status'] ?? null) !== UserStatus::Active->value) {
             return;
@@ -274,8 +293,16 @@ class KeanggotaanHalaqohService
         }
 
         throw ValidationException::withMessages([
-            'participant_id' => 'Peserta sudah aktif pada halaqoh tersebut.',
+            $memberReferenceField => 'User sudah aktif pada halaqoh tersebut.',
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function memberReferenceField(array $data): string
+    {
+        return ! empty($data['user_id']) ? 'user_id' : 'participant_id';
     }
 
     /**
@@ -299,8 +326,8 @@ class KeanggotaanHalaqohService
 
     /**
      * @return array{
-     *     user_id:int|null,
-     *     participant_id:int,
+     *     user_id:int,
+     *     member_profile_id:int,
      *     name:string,
      *     username:string|null,
      *     email:string|null,
@@ -309,32 +336,32 @@ class KeanggotaanHalaqohService
      *     gender_label:string,
      *     latest_topic:string|null,
      *     group_labels:list<string>,
-     *     assignable:bool
      * }|null
      */
-    private function candidateFromProfile(?Participant $participant, ?User $user = null): ?array
+    private function candidateFromUser(User $user): ?array
     {
-        if (! $participant) {
+        $memberProfile = $user->memberProfiles->first();
+
+        if (! $memberProfile) {
             return null;
         }
 
         return [
-            'user_id' => $user?->id,
-            'participant_id' => $participant->id,
-            'name' => $user?->name ?? $participant->full_name,
-            'username' => $user?->username,
-            'email' => $user?->email,
-            'phone' => $participant->phone,
-            'gender' => $participant->gender?->value,
-            'gender_label' => $participant->gender?->label() ?? 'Tidak tersedia',
-            'latest_topic' => $participant->latestJournal?->topic,
-            'group_labels' => $participant->memberships
+            'user_id' => $user->id,
+            'member_profile_id' => $memberProfile->id,
+            'name' => $user->name,
+            'username' => $user->username,
+            'email' => $user->email,
+            'phone' => $memberProfile->phone,
+            'gender' => $memberProfile->gender?->value,
+            'gender_label' => $memberProfile->gender?->label() ?? 'Tidak tersedia',
+            'latest_topic' => $memberProfile->latestJournal?->topic,
+            'group_labels' => $memberProfile->memberships
                 ->pluck('group.name')
                 ->filter()
                 ->unique()
                 ->values()
                 ->all(),
-            'assignable' => $user !== null,
         ];
     }
 }

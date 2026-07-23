@@ -33,7 +33,7 @@
         </dl>
 
         <div>
-            <h3 class="mb-3 text-sm font-semibold text-slate-900">Detail Peserta</h3>
+            <h3 class="mb-3 text-sm font-semibold text-slate-900">Detail Anggota</h3>
             <div data-absensi-show-details class="space-y-3"></div>
         </div>
 

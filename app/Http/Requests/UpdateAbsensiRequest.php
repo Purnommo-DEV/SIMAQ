@@ -30,8 +30,17 @@ class UpdateAbsensiRequest extends FormRequest
             'topic' => ['required', 'string', 'max:150'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'details' => ['required', 'array', 'min:1'],
+            'details.*.user_id' => [
+                'required_without:details.*.participant_id',
+                'nullable',
+                'distinct',
+                Rule::exists('users', 'id')
+                    ->whereNull('deleted_at')
+                    ->where('status', UserStatus::Active->value),
+            ],
             'details.*.participant_id' => [
-                'required',
+                'required_without:details.*.user_id',
+                'nullable',
                 'distinct',
                 Rule::exists('participants', 'id')
                     ->whereNull('deleted_at')
@@ -55,11 +64,14 @@ class UpdateAbsensiRequest extends FormRequest
             'topic.required' => 'Materi pertemuan wajib diisi.',
             'topic.max' => 'Materi pertemuan maksimal 150 karakter.',
             'notes.max' => 'Catatan maksimal 1000 karakter.',
-            'details.required' => 'Detail absensi peserta wajib diisi.',
-            'details.min' => 'Detail absensi peserta wajib diisi.',
-            'details.*.participant_id.required' => 'Peserta wajib dipilih.',
-            'details.*.participant_id.distinct' => 'Peserta tidak boleh duplikat.',
-            'details.*.participant_id.exists' => 'Peserta tidak valid atau tidak aktif.',
+            'details.required' => 'Detail absensi anggota wajib diisi.',
+            'details.min' => 'Detail absensi anggota wajib diisi.',
+            'details.*.user_id.required_without' => 'Anggota wajib dipilih.',
+            'details.*.user_id.distinct' => 'Anggota tidak boleh duplikat.',
+            'details.*.user_id.exists' => 'User tidak valid atau tidak aktif.',
+            'details.*.participant_id.required_without' => 'Anggota wajib dipilih.',
+            'details.*.participant_id.distinct' => 'Anggota tidak boleh duplikat.',
+            'details.*.participant_id.exists' => 'Profil operasional anggota tidak valid.',
             'details.*.status.required' => 'Status kehadiran wajib dipilih.',
             'details.*.remark.max' => 'Keterangan maksimal 255 karakter.',
         ];

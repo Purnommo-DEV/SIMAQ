@@ -6,7 +6,6 @@
             'idPrefix' => 'create-user',
             'roles' => $roles,
             'teachers' => $teachers,
-            'participants' => $participants,
             'genders' => $genders,
             'statuses' => $statuses,
             'withPassword' => true,

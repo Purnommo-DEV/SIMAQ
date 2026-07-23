@@ -649,6 +649,35 @@ HAQU V2 User Architecture Refactor verification:
 - Regression fixes found during verification: qualified an ambiguous latest-journal column and removed invalid Builder type assumptions from Eloquent relation eager-load closures.
 - In-app visual QA was not executed because the browser security policy rejected the temporary localhost origin; no alternate browser or policy workaround was used.
 
+HAQU V2 User Architecture Cleanup & Halaqoh Member Refactor implemented:
+- `users` is now the only active person master for Super Administrator, Administrator, Guru, and User.
+- The old Participant/Peserta models, enum, account/assignment/journal models, controllers, services, policies, Form Requests, CRUD views, JavaScript modules, public lookup, portal routes, timeline routes, factories, seeders, and obsolete feature tests were removed after active dependencies moved.
+- Compatibility storage remains intact: `MemberProfile` maps `participants`, `MemberAccountLink` and `MemberTeacherAssignment` map `participant_teacher_user`, and `LearningJournal` maps `participant_journals`.
+- No migration, table, foreign key, attendance record, learning note, membership row, report history, or permanent timeline data was deleted.
+- User Management is the only place to manage people and presents the four UI labels Super Administrator, Administrator, Guru, and User; the stored `participant` role code remains a compatibility value.
+- Kelola Anggota Halaqoh selects active Users directly, sends `user_id`, resolves compatibility `participant_id` inside the Service layer, supports multi-select assignment, and preserves membership lifecycle/history.
+- Attendance, guided meetings, learning notes, learning history, dashboard, and reports now present assigned User identity while retaining their existing database contracts and business flow.
+- Authenticated Role User routes are `/dashboard`, `/akun-saya/halaqoh`, `/akun-saya/jadwal`, `/akun-saya/riwayat-belajar`, and `/profile`.
+- Public registration now creates a User Role User, compatibility profile, and Halaqoh assignment in one transaction; learning history remains private.
+- App shell role presentation now resolves `RoleCode::label()`, preventing the compatibility database name "Peserta" from leaking into User UI.
+- Documentation 00-10, 12-16, 18, 23-25, 27, 30, 32, and 34-36 was aligned with the User-only architecture while preserving explicit compatibility-table documentation.
+
+HAQU V2 User Architecture Cleanup verification:
+- Full Laravel regression suite: 126 tests, 701 assertions, 0 errors, 0 failures, 0 skipped.
+- Targeted User portal regression: 4 tests, 30 assertions, including the User role-label guard.
+- Static PHP parse: 172 PHP files, 0 syntax errors.
+- Production Vite build: passed, 1843 modules transformed.
+- `public/sw.js` Node syntax check: passed.
+- `php artisan view:cache`: passed.
+- `php artisan route:list --except-vendor`: passed, 83 routes; Master Peserta, old participant portal, public history lookup, and Timeline Peserta routes are absent.
+- `php artisan migrate:status`: all 18 migrations are applied.
+- Isolated SQLite `migrate:fresh --seed`: passed with Role, Permission, Program, Teacher, Group, Member, and FAQ seeders.
+- `git diff --check`: passed.
+- Browser QA for administrator workflows covered Dashboard, Users, Membership, Attendance, Learning Notes, Learning History, Reports, and FAQ at 320px, 390px, 768px, 1024px, and 1440px: no horizontal overflow, adaptive navigation correct, mobile DataTable cards active, desktop table headers full-width, and no console errors.
+- Browser QA for Role User covered login, Dashboard, My Halaqoh, My Schedule, My Learning History, Profile, mobile navigation, desktop navigation, and 403 authorization for `/admin/users`.
+- Regression defects found and fixed: payload-specific validation keys for new `user_id` versus legacy `participant_id`, stale route/test contracts, learning-note presentation terminology, membership-card selectors, and app-shell role-label leakage.
+- Remaining task for this milestone: none.
+
 ## Current
 - [x] HAQU Halaqoh complete
 - [x] Safe architecture refactor Guru-as-User complete
@@ -668,6 +697,7 @@ HAQU V2 User Architecture Refactor verification:
 - [x] HAQU V2 Public Portal & Landing Page complete
 - [x] HAQU V2 Participant Portal & User Management Enhancement complete
 - [x] HAQU V2 User Architecture Refactor complete
+- [x] HAQU V2 User Architecture Cleanup & Halaqoh Member Refactor complete
 
 ## Next
 - [ ] Maintenance hardening only: deployment preparation, production environment configuration, and final UAT.

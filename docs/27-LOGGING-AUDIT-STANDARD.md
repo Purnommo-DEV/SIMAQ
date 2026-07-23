@@ -53,8 +53,9 @@ kebutuhan operasional.
 
 -   Tambah Guru
 -   Ubah Guru
--   Tambah Peserta
--   Ubah Peserta
+-   Tambah User
+-   Ubah User
+-   Ubah Keanggotaan Halaqoh
 -   Soft Delete
 
 ## Activity

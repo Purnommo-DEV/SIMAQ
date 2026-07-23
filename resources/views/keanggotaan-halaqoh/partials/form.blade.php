@@ -1,6 +1,6 @@
 @props([
     'idPrefix',
-    'participants',
+    'memberUsers',
     'groups',
     'statuses',
     'withLeftAt' => false,
@@ -8,15 +8,17 @@
 
 <div class="grid gap-4 sm:grid-cols-2">
     <div>
-        <x-label for="{{ $idPrefix }}-participant-id" value="Peserta" required />
-        <select id="{{ $idPrefix }}-participant-id" name="participant_id" required class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
-            <option value="">Pilih peserta</option>
-            @foreach ($participants as $participant)
-                <option value="{{ $participant['participant_id'] }}">
-                    {{ $participant['name'] }}{{ $participant['username'] ? ' (@'.$participant['username'].')' : ' (riwayat lama)' }}
+        <x-label for="{{ $idPrefix }}-user-id" value="User" required />
+        <select id="{{ $idPrefix }}-user-id" name="user_id" required class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+            <option value="">Pilih User</option>
+            @foreach ($memberUsers as $member)
+                <option value="{{ $member['user_id'] }}">
+                    {{ $member['name'] }}{{ $member['username'] ? ' (@'.$member['username'].')' : '' }}
                 </option>
             @endforeach
         </select>
+        <input type="hidden" name="participant_id" value="">
+        <x-input-error field="user_id" />
     </div>
 
     <div>

@@ -60,9 +60,9 @@ Setiap modul minimal memiliki skenario:
 
 Wajib menguji:
 
--   Peserta dapat mengikuti lebih dari satu halaqoh.
+-   User dapat menjadi anggota lebih dari satu Halaqoh.
 -   Guru tidak dapat mengubah jurnal guru lain.
--   Timeline menampilkan seluruh histori peserta.
+-   Riwayat belajar menampilkan seluruh histori User.
 -   Soft Delete berjalan sesuai aturan.
 
 ------------------------------------------------------------------------

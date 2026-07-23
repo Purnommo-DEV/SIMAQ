@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 class ProfileService
 {
     public function __construct(
-        private readonly ParticipantAccountService $participantAccountService,
+        private readonly MemberAccountService $memberAccountService,
     ) {}
 
     /**
@@ -20,8 +20,8 @@ class ProfileService
         DB::transaction(function () use ($user, $data) {
             $user->update($data);
 
-            if ($user->isParticipant()) {
-                $this->participantAccountService->profileFor($user)?->update([
+            if ($user->isMember()) {
+                $this->memberAccountService->profileFor($user)?->update([
                     'full_name' => $user->name,
                 ]);
             }

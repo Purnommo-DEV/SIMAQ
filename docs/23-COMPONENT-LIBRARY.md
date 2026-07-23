@@ -73,7 +73,7 @@ Berisi:
 -   Nilai
 -   Keterangan singkat
 
-Contoh: - Total Guru - Total Peserta - Halaqoh Aktif
+Contoh: - Total Guru - Total User - Anggota Halaqoh Aktif
 
 ------------------------------------------------------------------------
 
@@ -166,7 +166,7 @@ Digunakan untuk:
 Digunakan pada:
 
 -   Riwayat Pembinaan
--   Aktivitas Peserta
+-   Aktivitas Belajar User
 
 Urutan kronologis terbaru di atas.
 

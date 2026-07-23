@@ -32,8 +32,8 @@ class AttendanceDetail extends Model
         return $this->belongsTo(AttendanceSession::class, 'attendance_session_id');
     }
 
-    public function participant(): BelongsTo
+    public function memberProfile(): BelongsTo
     {
-        return $this->belongsTo(Participant::class);
+        return $this->belongsTo(MemberProfile::class, 'participant_id');
     }
 }

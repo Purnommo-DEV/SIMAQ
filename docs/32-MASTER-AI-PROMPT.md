@@ -76,8 +76,10 @@ Policy: - Authorization.
 
 -   Foreign Key wajib.
 -   Soft Delete sesuai standar.
--   Tidak ada participant.group_id.
--   Gunakan group_members untuk relasi peserta.
+-   Tidak ada `users.group_id`.
+-   Gunakan `group_members` untuk assignment User sebagai anggota.
+-   Nama `participant_id` hanya dipertahankan sebagai compatibility
+    foreign key; jangan membuat Participant/Peserta sebagai master.
 
 ------------------------------------------------------------------------
 

@@ -6,7 +6,7 @@
 @section('content')
     <x-page-header
         title="User Management"
-        subtitle="Satu pusat data untuk Super Administrator, Administrator, Guru, dan Peserta."
+        subtitle="Satu pusat data untuk Super Administrator, Administrator, Guru, dan User."
     >
         <x-slot:actions>
             @can('create', \App\Models\User::class)

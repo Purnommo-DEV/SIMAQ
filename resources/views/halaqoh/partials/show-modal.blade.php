@@ -6,7 +6,7 @@
                 <div class="min-w-0">
                     <p class="text-xs font-black uppercase text-emerald-100/75">Halaqoh Parent Module</p>
                     <h3 class="mt-2 break-words text-2xl font-black" data-halaqoh-show="name">-</h3>
-                    <p class="mt-2 text-sm font-semibold text-emerald-50/80">Kelola informasi, guru, jadwal, peserta, dan statistik dalam satu konteks.</p>
+                    <p class="mt-2 text-sm font-semibold text-emerald-50/80">Kelola informasi, guru, jadwal, anggota, dan statistik dalam satu konteks.</p>
                 </div>
                 <span class="inline-flex w-fit items-center gap-2 rounded-2xl bg-white/12 px-3 py-2 text-xs font-black text-emerald-50 ring-1 ring-white/15">
                     <i data-lucide="book-open-check" class="h-4 w-4"></i>
@@ -20,7 +20,7 @@
                 ['label' => 'Informasi', 'icon' => 'info'],
                 ['label' => 'Guru Pengampu', 'icon' => 'user-check'],
                 ['label' => 'Jadwal', 'icon' => 'calendar-days'],
-                ['label' => 'Peserta', 'icon' => 'users'],
+                ['label' => 'Anggota', 'icon' => 'users'],
                 ['label' => 'Statistik', 'icon' => 'bar-chart-3'],
             ] as $tab)
                 <div class="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 px-3 text-center text-xs font-black text-emerald-800">
@@ -107,14 +107,14 @@
                         <i data-lucide="users" class="h-4 w-4"></i>
                     </span>
                     <div>
-                        <h4 class="text-sm font-black text-slate-950">Peserta & Statistik</h4>
-                        <p class="text-xs font-semibold text-slate-500">Keanggotaan menjadi riwayat peserta.</p>
+                        <h4 class="text-sm font-black text-slate-950">Anggota & Statistik</h4>
+                        <p class="text-xs font-semibold text-slate-500">Keanggotaan menjadi riwayat User.</p>
                     </div>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div class="rounded-2xl bg-emerald-50 p-3">
-                        <p class="text-xs font-black uppercase text-emerald-700">Peserta</p>
-                        <p class="mt-1 text-sm font-semibold leading-6 text-emerald-950">Kelola peserta dari konteks Halaqoh.</p>
+                        <p class="text-xs font-black uppercase text-emerald-700">Anggota</p>
+                        <p class="mt-1 text-sm font-semibold leading-6 text-emerald-950">Kelola User dari konteks Halaqoh.</p>
                     </div>
                     <div class="rounded-2xl bg-slate-50 p-3">
                         <p class="text-xs font-black uppercase text-slate-500">Statistik</p>
@@ -124,7 +124,7 @@
                 @can('viewAny', \App\Models\GroupMember::class)
                     <a href="{{ route('keanggotaan-halaqoh.index') }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-black text-emerald-800 transition hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         <i data-lucide="user-plus" class="h-4 w-4"></i>
-                        Kelola Peserta Halaqoh
+                        Kelola Anggota Halaqoh
                     </a>
                 @endcan
             </section>

@@ -78,16 +78,16 @@ class User extends Authenticatable
         return $this->hasMany(Group::class, 'teacher_user_id');
     }
 
-    public function assignedParticipants(): BelongsToMany
+    public function assignedMemberProfiles(): BelongsToMany
     {
-        return $this->belongsToMany(Participant::class, 'participant_teacher_user')
+        return $this->belongsToMany(MemberProfile::class, 'participant_teacher_user', 'user_id', 'participant_id')
             ->withPivot(['assigned_at', 'ended_at', 'status'])
             ->withTimestamps();
     }
 
-    public function participantProfiles(): BelongsToMany
+    public function memberProfiles(): BelongsToMany
     {
-        return $this->belongsToMany(Participant::class, 'participant_teacher_user')
+        return $this->belongsToMany(MemberProfile::class, 'participant_teacher_user', 'user_id', 'participant_id')
             ->withPivot(['id', 'assigned_at', 'ended_at', 'status'])
             ->orderByPivot('id', 'desc')
             ->withTimestamps();
@@ -98,9 +98,9 @@ class User extends Authenticatable
         return $this->hasMany(AttendanceSession::class, 'teacher_user_id');
     }
 
-    public function participantJournals(): HasMany
+    public function learningJournals(): HasMany
     {
-        return $this->hasMany(ParticipantJournal::class, 'teacher_user_id');
+        return $this->hasMany(LearningJournal::class, 'teacher_user_id');
     }
 
     public function scopeActive(Builder $query): Builder
@@ -134,9 +134,9 @@ class User extends Authenticatable
         return $this->hasRoleCode(RoleCode::Teacher);
     }
 
-    public function isParticipant(): bool
+    public function isMember(): bool
     {
-        return $this->hasRoleCode(RoleCode::Participant);
+        return $this->hasRoleCode(RoleCode::Member);
     }
 
     public function managesTeacher(Teacher|int|null $teacher): bool

@@ -41,7 +41,7 @@ Contoh:
 
 guru.index guru.store guru.update guru.destroy
 
-peserta.index halaqoh.index absensi.store
+users.index halaqoh.index absensi.store
 
 ------------------------------------------------------------------------
 

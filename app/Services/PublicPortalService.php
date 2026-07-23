@@ -3,21 +3,24 @@
 namespace App\Services;
 
 use App\Enums\ProgramCode;
+use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\Faq;
 use App\Models\Group;
-use App\Models\Participant;
-use App\Models\ParticipantJournal;
+use App\Models\MemberProfile;
+use App\Models\Role;
 use App\Models\Schedule;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class PublicPortalService
 {
     public function __construct(
-        private readonly PesertaService $pesertaService,
+        private readonly UserManagementService $userManagementService,
         private readonly KeanggotaanHalaqohService $keanggotaanHalaqohService,
     ) {}
 
@@ -35,7 +38,7 @@ class PublicPortalService
             'stats' => [
                 'teachers' => $directory->count(),
                 'groups' => $groups->count(),
-                'memberships' => $groups->sum('participant_count'),
+                'memberships' => $groups->sum('member_count'),
             ],
         ];
     }
@@ -81,7 +84,7 @@ class PublicPortalService
             ->whereHas('program', fn ($query) => $query->where('code', ProgramCode::Halaqoh->value))
             ->with(['program:id,code,name', 'teacher:id,full_name', 'teacherUser:id,name'])
             ->withCount([
-                'memberships as participant_count' => fn ($query) => $query->active(),
+                'memberships as member_count' => fn ($query) => $query->active(),
             ])
             ->orderBy('day')
             ->orderBy('start_time')
@@ -95,7 +98,7 @@ class PublicPortalService
                     'program_name' => $group->program?->name,
                     'schedule' => $this->groupScheduleLabel($group),
                     'location' => $group->location,
-                    'participant_count' => (int) $group->participant_count,
+                    'member_count' => (int) $group->member_count,
                     'status' => $group->status?->label(),
                 ])
                 ->values());
@@ -152,91 +155,47 @@ class PublicPortalService
         }
 
         return DB::transaction(function () use ($data, $group) {
-            $participant = $this->pesertaService->store([
-                'full_name' => $data['full_name'],
+            $this->ensureRegistrationIsUnique($data);
+
+            $role = Role::query()
+                ->active()
+                ->where('code', RoleCode::Member->value)
+                ->firstOrFail();
+            $identity = $this->registrationIdentity($data['full_name'], $data['phone']);
+
+            $user = $this->userManagementService->store([
+                'name' => $data['full_name'],
+                'username' => $identity['username'],
+                'email' => $identity['email'],
+                'password' => Str::password(32),
+                'role_id' => $role->id,
                 'gender' => $data['gender'],
                 'phone' => $data['phone'],
                 'address' => $data['address'] ?? null,
-                'joined_at' => today()->toDateString(),
                 'status' => UserStatus::Active->value,
             ]);
 
             $this->keanggotaanHalaqohService->store([
-                'participant_id' => $participant->id,
+                'user_id' => $user->id,
                 'group_id' => $group->id,
                 'joined_at' => today()->toDateString(),
                 'status' => UserStatus::Active->value,
             ]);
 
             Log::info('Pendaftaran publik HAQU.', [
-                'participant_id' => $participant->id,
+                'user_id' => $user->id,
                 'group_id' => $group->id,
             ]);
 
             return [
-                'participant_name' => $participant->full_name,
-                'participant_code' => $this->participantCode($participant),
+                'user_name' => $user->name,
+                'member_name' => $user->name,
+                // Compatibility key for clients deployed before the User architecture.
+                'participant_name' => $user->name,
                 'group_name' => $group->name,
                 'teacher_name' => $group->teacherLabel(),
             ];
         });
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    public function lookupLearningHistory(array $data): array
-    {
-        $participant = $this->participantFromCode($data['participant_code']);
-
-        if (! $participant || ! hash_equals($this->normalizedPhone($participant->phone), $this->normalizedPhone($data['phone']))) {
-            throw ValidationException::withMessages([
-                'participant_code' => 'Kode peserta atau nomor WhatsApp tidak cocok.',
-            ]);
-        }
-
-        $memberships = $participant->memberships()
-            ->active()
-            ->with([
-                'group:id,teacher_id,teacher_user_id,name,location,day,start_time,end_time',
-                'group.teacher:id,full_name',
-                'group.teacherUser:id,name',
-            ])
-            ->orderByDesc('joined_at')
-            ->get();
-
-        $journals = $participant->journals()
-            ->with([
-                'group:id,teacher_id,teacher_user_id,name',
-                'group.teacher:id,full_name',
-                'group.teacherUser:id,name',
-                'teacher:id,full_name',
-                'teacherUser:id,name',
-            ])
-            ->orderByDesc('journal_date')
-            ->orderByDesc('id')
-            ->get();
-
-        return [
-            'participant' => [
-                'full_name' => $participant->full_name,
-                'gender' => $participant->gender?->label(),
-                'joined_at' => $participant->joined_at?->locale('id')->translatedFormat('d F Y'),
-            ],
-            'memberships' => $memberships->map(fn ($membership) => [
-                'group_name' => $membership->group?->name,
-                'teacher_name' => $membership->group?->teacherLabel(),
-                'schedule' => $this->groupScheduleLabel($membership->group),
-                'location' => $membership->group?->location,
-            ])->values(),
-            'journals' => $journals->map(fn (ParticipantJournal $journal) => [
-                'date' => $journal->journal_date?->locale('id')->translatedFormat('l, d F Y'),
-                'teacher_name' => $journal->teacherLabel(),
-                'topic' => $journal->topic,
-                'note' => $journal->note,
-            ])->values(),
-        ];
     }
 
     /**
@@ -254,44 +213,51 @@ class PublicPortalService
         ];
     }
 
-    private function participantCode(Participant $participant): string
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function ensureRegistrationIsUnique(array $data): void
     {
-        $encodedId = strtoupper(base_convert((string) $participant->id, 10, 36));
-        $signature = $this->participantSignature($participant);
+        $duplicateExists = MemberProfile::withTrashed()
+            ->where('full_name', $data['full_name'])
+            ->where('phone', $data['phone'])
+            ->exists();
 
-        return "HAQ-{$encodedId}-{$signature}";
+        if ($duplicateExists) {
+            throw ValidationException::withMessages([
+                'full_name' => 'User dengan identitas yang sama sudah terdaftar.',
+            ]);
+        }
     }
 
-    private function participantFromCode(string $code): ?Participant
+    /**
+     * @return array{username:string,email:string}
+     */
+    private function registrationIdentity(string $name, string $phone): array
     {
-        if (! preg_match('/^HAQ-([0-9A-Z]+)-([A-F0-9]{12})$/', strtoupper($code), $matches)) {
-            return null;
+        $phoneDigits = preg_replace('/\D+/', '', $phone) ?: 'user';
+        $base = Str::limit(Str::slug($name, '_'), 60, '');
+        $base = trim($base, '_') ?: 'user';
+        $suffix = substr($phoneDigits, -8);
+        $usernameBase = Str::limit("{$base}_{$suffix}", 90, '');
+        $username = $usernameBase;
+        $counter = 2;
+
+        while (User::withTrashed()->where('username', $username)->exists()) {
+            $username = Str::limit($usernameBase, 95 - strlen((string) $counter), '')."_{$counter}";
+            $counter++;
         }
 
-        $participantId = (int) base_convert($matches[1], 36, 10);
-        $participant = Participant::query()->find($participantId);
+        $emailBase = "registration.{$phoneDigits}";
+        $email = "{$emailBase}@haqu.local";
+        $counter = 2;
 
-        if (! $participant || ! hash_equals($this->participantSignature($participant), $matches[2])) {
-            return null;
+        while (User::withTrashed()->where('email', $email)->exists()) {
+            $email = "{$emailBase}.{$counter}@haqu.local";
+            $counter++;
         }
 
-        return $participant;
-    }
-
-    private function participantSignature(Participant $participant): string
-    {
-        $payload = implode('|', [
-            $participant->id,
-            $participant->created_at?->getTimestamp() ?? 0,
-            $this->normalizedPhone($participant->phone),
-        ]);
-
-        return strtoupper(substr(hash_hmac('sha256', $payload, (string) config('app.key')), 0, 12));
-    }
-
-    private function normalizedPhone(?string $phone): string
-    {
-        return preg_replace('/\D+/', '', (string) $phone) ?? '';
+        return compact('username', 'email');
     }
 
     private function groupScheduleLabel(?Group $group): string

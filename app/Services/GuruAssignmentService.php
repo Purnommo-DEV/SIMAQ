@@ -6,7 +6,7 @@ use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\ParticipantTeacherAssignment;
+use App\Models\MemberTeacherAssignment;
 use App\Models\Role;
 use App\Models\Teacher;
 use App\Models\User;
@@ -235,13 +235,13 @@ class GuruAssignmentService
     /**
      * @return array<int, int>
      */
-    public function visibleParticipantIds(User $user): array
+    public function visibleMemberProfileIds(User $user): array
     {
         if (! $user->isTeacher()) {
             return [];
         }
 
-        $assignedIds = ParticipantTeacherAssignment::query()
+        $assignedIds = MemberTeacherAssignment::query()
             ->active()
             ->where('user_id', $user->id)
             ->pluck('participant_id');
@@ -259,13 +259,13 @@ class GuruAssignmentService
             ->all();
     }
 
-    public function participantIsAssignedToUser(int $participantId, User $user): bool
+    public function memberProfileIsAssignedToUser(int $memberProfileId, User $user): bool
     {
         if (! $user->isTeacher()) {
             return true;
         }
 
-        return in_array($participantId, $this->visibleParticipantIds($user), true);
+        return in_array($memberProfileId, $this->visibleMemberProfileIds($user), true);
     }
 
     public function syncMembershipAssignment(GroupMember $membership): void
@@ -277,7 +277,7 @@ class GuruAssignmentService
             return;
         }
 
-        ParticipantTeacherAssignment::query()->updateOrCreate([
+        MemberTeacherAssignment::query()->updateOrCreate([
             'participant_id' => $membership->participant_id,
             'user_id' => $teacherUserId,
             'assigned_at' => $membership->joined_at?->toDateString(),
@@ -320,7 +320,7 @@ class GuruAssignmentService
             return;
         }
 
-        ParticipantTeacherAssignment::query()
+        MemberTeacherAssignment::query()
             ->active()
             ->where('participant_id', $membership->participant_id)
             ->where('user_id', $teacherUserId)

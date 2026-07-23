@@ -1,177 +1,129 @@
-# 03-PRD.md
-
 # Product Requirements Document (PRD)
 
 ## 1. Background
 
-Banyak halaqoh masih mengelola data peserta, absensi, dan catatan
-pembinaan secara manual menggunakan buku atau spreadsheet. Hal ini
-menyebabkan histori pembinaan sulit ditelusuri ketika peserta mengikuti
-lebih dari satu halaqoh atau berganti pengajar.
+Banyak Halaqoh masih mengelola identitas, kehadiran, dan catatan belajar
+secara manual. Hal ini membuat riwayat sulit ditelusuri saat seseorang
+mengikuti lebih dari satu Halaqoh atau berganti Guru.
 
-SIMAQ hadir sebagai platform untuk mendokumentasikan proses pembinaan
-secara digital.
+HAQU mendokumentasikan proses belajar Al-Qur'an secara digital dengan
+User sebagai identitas tunggal.
 
-------------------------------------------------------------------------
+## 2. Product Goal
 
-# 2. Product Goal
+- Mudah digunakan Guru melalui perangkat mobile.
+- Menyimpan seluruh riwayat belajar User.
+- Mendukung banyak Halaqoh.
+- Menyediakan portal pribadi bagi User.
+- Menjadi fondasi TPA dan program berikutnya.
 
-## Goal
+Out of scope saat ini: Portal Orang Tua, native mobile app, Multi Cabang,
+penilaian TPA, dan keuangan.
 
-Menyediakan sistem yang:
+## 3. Target Users
 
--   Mudah digunakan oleh guru melalui perangkat mobile.
--   Menyimpan seluruh riwayat pembinaan peserta.
--   Mendukung banyak halaqoh.
--   Menjadi fondasi pengembangan TPA dan program lainnya.
-
-## Non Goal (V1)
-
--   Portal Orang Tua
--   Portal Peserta
--   Mobile App Native
--   Multi Cabang
--   Penilaian TPA
--   Keuangan
-
-------------------------------------------------------------------------
-
-# 3. Target Users
-
-## Super Admin
+### Super Administrator
 
 Mengelola seluruh sistem.
 
-## Admin
+### Administrator
 
-Mengelola data operasional.
+Mengelola User dan data operasional sesuai permission.
 
-## Guru
+### Guru
 
-Mengelola peserta, absensi, dan jurnal pembinaan.
+Mengelola pertemuan, kehadiran, dan catatan belajar untuk Users yang
+menjadi anggota Halaqoh yang diampu.
 
-## Peserta
+### User
 
-Mengakses halaqah, jadwal, profil, dan riwayat belajar miliknya sendiri.
+Mengakses Halaqoh, jadwal, profil, dan riwayat belajar miliknya.
 
-------------------------------------------------------------------------
+## 4. Scope
 
-# 4. Scope V1
+### Dashboard
 
-## Dashboard
+- Ringkasan sesuai role.
+- Pertemuan dan akses cepat sesuai assignment.
+- Dashboard pribadi User.
 
--   Ringkasan data
--   Jadwal halaqoh
--   Statistik sederhana
+### User Management
 
-## User Management
+- CRUD akun Super Administrator, Administrator, Guru, dan User.
+- Role, status akun, dan profil kompatibilitas internal.
+- Filter role/status dan server-side search.
+- Tidak ada master Participant/Peserta.
 
--   CRUD akun Super Administrator, Administrator, Guru, dan Peserta
--   Role, status akun, dan profil operasional terkait
+### Halaqoh
 
-## Halaqoh
+- CRUD Halaqoh.
+- Jadwal dan lokasi.
+- Assignment Guru.
 
--   CRUD Halaqoh
--   Jadwal
--   Lokasi
+### Kelola Anggota Halaqoh
 
-## Keanggotaan Halaqoh
+- Memilih Users dengan Role User.
+- Multi-select assignment.
+- Mendukung beberapa Halaqoh aktif.
+- Mempertahankan riwayat keanggotaan.
 
--   Menambahkan User Role Peserta ke halaqoh
--   Mendukung lebih dari satu halaqoh aktif
--   Riwayat keanggotaan
+### Pertemuan Dan Kehadiran
 
-## Absensi
+- Memuat Users yang di-assign ke Halaqoh.
+- Status Hadir, Izin, Sakit, dan Alpha.
+- Guided meeting workflow.
 
--   Input per pertemuan
--   Hadir / Izin / Sakit / Alpha
--   Catatan singkat
--   Tanda tangan pengajar
+### Catatan Dan Riwayat Belajar
 
-## Jurnal Pembinaan
+- Catatan perkembangan belajar per User.
+- Riwayat permanen lintas Halaqoh.
+- Guru hanya dapat mengubah catatan miliknya sendiri.
 
--   Catatan perkembangan peserta
--   Timeline pembinaan lintas halaqoh
+### Laporan
 
-## Laporan
+- Rekap kehadiran.
+- Data anggota Halaqoh.
+- Riwayat catatan belajar.
 
--   Rekap absensi
--   Data peserta
--   Riwayat pembinaan
+## 5. Functional Requirements
 
-------------------------------------------------------------------------
+- FR-001: Login.
+- FR-002: Dashboard sesuai role.
+- FR-003: CRUD User dan Role akun.
+- FR-004: CRUD Halaqoh.
+- FR-005: Kelola seluruh orang melalui User Management.
+- FR-006: Kelola assignment anggota Halaqoh.
+- FR-007: Input kehadiran per pertemuan.
+- FR-008: Input catatan belajar.
+- FR-009: Lihat riwayat belajar permanen.
+- FR-010: Laporan dasar.
+- FR-011: Portal pribadi User.
 
-# 5. Functional Requirements
+## 6. Non-Functional Requirements
 
-FR-001 Login.
+- Mobile first dan responsive.
+- AJAX CRUD.
+- Server-side DataTables dengan mobile card view.
+- Fast loading.
+- Policy authorization.
+- Service-layer business logic.
+- Soft delete sesuai lifecycle.
+- Audit-ready.
 
-FR-002 Dashboard sesuai role.
+## 7. Acceptance Criteria
 
-FR-003 CRUD User dan Role akun.
+- User menjadi satu-satunya master data orang.
+- Tidak ada Participant/Peserta CRUD atau navigasi.
+- Guru dapat mengisi kehadiran melalui perangkat mobile.
+- Guru dapat membuat dan membaca catatan sesuai assignment.
+- Guru tidak dapat mengubah catatan Guru lain.
+- User dapat melihat Halaqoh, jadwal, dan riwayat miliknya.
+- Riwayat tidak hilang saat membership berubah.
+- Sistem siap dikembangkan tanpa menghidupkan master orang kedua.
 
-FR-004 CRUD Halaqoh.
+## 8. Success Metrics
 
-FR-005 Kelola Peserta melalui User Management.
-
-FR-006 Kelola keanggotaan halaqoh.
-
-FR-007 Input absensi.
-
-FR-008 Input jurnal pembinaan.
-
-FR-009 Lihat timeline pembinaan peserta.
-
-FR-010 Laporan dasar.
-
-------------------------------------------------------------------------
-
-# 6. Non Functional Requirements
-
--   Mobile First.
--   Responsive.
--   AJAX CRUD.
--   Server-side DataTables.
--   Fast loading.
--   Clean UI.
--   Soft Delete untuk master data.
--   Audit log ready.
-
-------------------------------------------------------------------------
-
-# 7. Acceptance Criteria
-
--   Guru dapat mengisi absensi melalui HP.
--   Guru dapat membuat jurnal pembinaan.
--   Guru dapat melihat histori pembinaan peserta dari halaqoh lain.
--   Admin dapat mengelola data master.
--   Sistem siap dikembangkan ke modul TPA tanpa refactor besar.
-
-------------------------------------------------------------------------
-
-# 8. Out of Scope
-
--   TPA
--   Tahfidz
--   Portal Orang Tua
--   Multi Cabang
--   REST API
--   Mobile App
-
-------------------------------------------------------------------------
-
-# 9. Success Metrics
-
--   Waktu input absensi \< 2 menit per halaqoh.
--   Riwayat pembinaan tersimpan 100%.
--   Tidak ada data peserta yang hilang saat bergabung ke halaqoh lain.
--   Tampilan nyaman digunakan di perangkat mobile.
-
-------------------------------------------------------------------------
-
-# 10. Notes for AI
-
-Implementasi wajib mengikuti: - AI Constitution - Project Manifest -
-Product Vision - Product Roadmap - Business Rules (dokumen berikutnya)
-
-Jika terdapat konflik requirement, hentikan implementasi dan minta
-klarifikasi.
+- Waktu input kehadiran kurang dari dua menit per Halaqoh.
+- Riwayat belajar tersimpan 100%.
+- Tidak ada histori yang hilang saat User berganti membership.
+- Tampilan nyaman pada seluruh target viewport.

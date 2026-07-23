@@ -23,8 +23,8 @@ dipelihara.
 
 resources/ └── js/ ├── app.js ├── bootstrap.js ├── helpers/ │ ├──
 ajax.js │ ├── alert.js │ ├── datatable.js │ ├── form.js │ └── loading.js
-└── modules/ ├── guru.js ├── peserta.js ├── halaqoh.js ├── absensi.js
-└── jurnal-pembinaan.js
+└── modules/ ├── users.js ├── keanggotaan-halaqoh.js ├── halaqoh.js
+├── absensi.js └── jurnal-pembinaan.js
 
 ------------------------------------------------------------------------
 

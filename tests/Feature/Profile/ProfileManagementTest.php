@@ -4,8 +4,8 @@ namespace Tests\Feature\Profile;
 
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
-use App\Models\Participant;
-use App\Models\ParticipantAccountLink;
+use App\Models\MemberProfile;
+use App\Models\MemberAccountLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -66,15 +66,15 @@ class ProfileManagementTest extends TestCase
 
     public function test_participant_profile_name_stays_in_sync_with_its_user_account(): void
     {
-        $user = User::factory()->withRole(RoleCode::Participant)->create([
+        $user = User::factory()->withRole(RoleCode::Member)->create([
             'username' => 'peserta_profile',
             'email' => 'peserta-profile@haqu.test',
         ]);
-        $participant = Participant::factory()->create([
+        $participant = MemberProfile::factory()->create([
             'full_name' => $user->name,
         ]);
 
-        ParticipantAccountLink::query()->create([
+        MemberAccountLink::query()->create([
             'participant_id' => $participant->id,
             'user_id' => $user->id,
             'assigned_at' => today()->toDateString(),

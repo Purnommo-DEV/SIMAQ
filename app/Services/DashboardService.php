@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\RoleCode;
 use App\Models\AttendanceSession;
 use App\Models\Group;
-use App\Models\Participant;
-use App\Models\ParticipantJournal;
+use App\Models\LearningJournal;
 use App\Models\Schedule;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -51,9 +51,13 @@ class DashboardService
                 'icon' => 'graduation-cap',
             ],
             [
-                'label' => 'Peserta Aktif',
-                'value' => (string) Participant::query()->active()->count(),
-                'description' => 'Peserta aktif terdaftar',
+                'label' => 'User Aktif',
+                'value' => (string) User::query()
+                    ->active()
+                    ->whereHas('role', fn (Builder $query) => $query
+                        ->where('code', RoleCode::Member->value))
+                    ->count(),
+                'description' => 'Akun role User aktif',
                 'icon' => 'users',
             ],
             [
@@ -77,7 +81,14 @@ class DashboardService
     private function teacherStats(User $user): array
     {
         $groupIds = $this->guruAssignmentService->visibleGroupIds($user);
-        $participantIds = $this->guruAssignmentService->visibleParticipantIds($user);
+        $memberProfileIds = $this->guruAssignmentService->visibleMemberProfileIds($user);
+        $memberCount = User::query()
+            ->active()
+            ->whereHas('role', fn (Builder $query) => $query
+                ->where('code', RoleCode::Member->value))
+            ->whereHas('memberProfiles', fn (Builder $query) => $query
+                ->whereIn('participants.id', $memberProfileIds))
+            ->count();
 
         return [
             [
@@ -87,9 +98,9 @@ class DashboardService
                 'icon' => 'book-open-check',
             ],
             [
-                'label' => 'Peserta Aktif',
-                'value' => (string) count($participantIds),
-                'description' => 'Peserta yang diassign',
+                'label' => 'Anggota Aktif',
+                'value' => (string) $memberCount,
+                'description' => 'User yang diassign',
                 'icon' => 'users',
             ],
             [
@@ -99,9 +110,9 @@ class DashboardService
                 'icon' => 'calendar-days',
             ],
             [
-                'label' => 'Jurnal Saya',
+                'label' => 'Catatan Saya',
                 'value' => (string) $this->teacherJournalQuery($user)->count(),
-                'description' => 'Catatan pembinaan',
+                'description' => 'Catatan belajar',
                 'icon' => 'notebook-pen',
             ],
         ];
@@ -142,16 +153,16 @@ class DashboardService
             ->latest()
             ->limit(5);
 
-        $journalQuery = ParticipantJournal::query()
-            ->with(['participant:id,full_name', 'group:id,name', 'teacher:id,full_name', 'teacherUser:id,name'])
+        $journalQuery = LearningJournal::query()
+            ->with(['memberProfile:id,full_name', 'memberProfile.accountUsers:id,name', 'group:id,name', 'teacher:id,full_name', 'teacherUser:id,name'])
             ->latest()
             ->limit(5);
 
         if ($user->isTeacher()) {
             $visibleGroupIds = $this->guruAssignmentService->visibleGroupIds($user);
-            $visibleParticipantIds = $this->guruAssignmentService->visibleParticipantIds($user);
+            $visibleMemberProfileIds = $this->guruAssignmentService->visibleMemberProfileIds($user);
 
-            if ($visibleGroupIds === [] && $visibleParticipantIds === [] && ! $user->teacher_id) {
+            if ($visibleGroupIds === [] && $visibleMemberProfileIds === [] && ! $user->teacher_id) {
                 return collect();
             }
 
@@ -167,7 +178,7 @@ class DashboardService
                 }
             });
 
-            $journalQuery->whereIn('participant_id', $visibleParticipantIds === [] ? [0] : $visibleParticipantIds);
+            $journalQuery->whereIn('participant_id', $visibleMemberProfileIds === [] ? [0] : $visibleMemberProfileIds);
         }
 
         $attendances = $attendanceQuery->get()->toBase()->map(fn (AttendanceSession $attendance) => [
@@ -178,10 +189,11 @@ class DashboardService
             'created_at' => $attendance->created_at,
         ]);
 
-        $journals = $journalQuery->get()->toBase()->map(fn (ParticipantJournal $journal) => [
-            'type' => 'Jurnal',
+        $journals = $journalQuery->get()->toBase()->map(fn (LearningJournal $journal) => [
+            'type' => 'Catatan Belajar',
             'title' => $journal->topic,
-            'meta' => ($journal->participant?->full_name ?? '-').' - '.($journal->journal_date?->format('d/m/Y') ?? '-'),
+            'meta' => ($journal->memberProfile?->accountUsers->first()?->name ?? $journal->memberProfile?->full_name ?? '-')
+                .' - '.($journal->journal_date?->format('d/m/Y') ?? '-'),
             'icon' => 'notebook-pen',
             'created_at' => $journal->created_at,
         ]);
@@ -194,11 +206,11 @@ class DashboardService
     }
 
     /**
-     * @return Builder<ParticipantJournal>
+     * @return Builder<LearningJournal>
      */
     private function teacherJournalQuery(User $user): Builder
     {
-        return ParticipantJournal::query()
+        return LearningJournal::query()
             ->where(function (Builder $query) use ($user) {
                 $query->where('teacher_user_id', $user->id);
 

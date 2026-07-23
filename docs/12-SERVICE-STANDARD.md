@@ -26,8 +26,9 @@ Service **tidak** bertanggung jawab terhadap tampilan (Blade/UI).
 
 # Standard Folder
 
-app/ └── Services/ ├── GuruService.php ├── PesertaService.php ├──
-HalaqohService.php ├── AbsensiService.php └── JurnalPembinaanService.php
+app/ └── Services/ ├── UserManagementService.php ├──
+MemberProfileService.php ├── HalaqohService.php ├── AbsensiService.php
+└── JurnalPembinaanService.php
 
 ------------------------------------------------------------------------
 
@@ -35,7 +36,7 @@ HalaqohService.php ├── AbsensiService.php └── JurnalPembinaanService
 
 `<Module>`{=html}Service
 
-Contoh: - GuruService - GroupService - ParticipantService
+Contoh: - UserManagementService - GroupService - MemberPortalService
 
 ------------------------------------------------------------------------
 

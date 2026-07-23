@@ -138,7 +138,7 @@ Seluruh implementasi harus tetap kompatibel dengan:
 -   Modul TPA
 -   Modul Tahfidz
 -   Portal Orang Tua
--   Portal Peserta
+-   Portal User
 -   Multi Cabang
 -   API
 -   Mobile App

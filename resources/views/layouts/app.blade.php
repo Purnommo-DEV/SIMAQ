@@ -25,24 +25,26 @@
     <body class="simaq-page-shell min-h-screen text-slate-900 antialiased">
         @php
             $currentUser = auth()->user();
+            $currentRoleCode = \App\Enums\RoleCode::tryFrom((string) $currentUser?->role?->code);
+            $currentRoleLabel = $currentRoleCode?->label() ?? $currentUser?->role?->name ?? 'Akun SIMAQ';
             $canDashboard = $currentUser?->can('dashboard.view') ?? false;
             $canHalaqoh = $currentUser?->can('viewAny', \App\Models\Group::class) ?? false;
             $canKeanggotaan = $currentUser?->can('viewAny', \App\Models\GroupMember::class) ?? false;
             $canJadwal = $currentUser?->can('viewAny', \App\Models\Schedule::class) ?? false;
             $canAbsensi = $currentUser?->can('viewAny', \App\Models\AttendanceSession::class) ?? false;
-            $canJurnal = $currentUser?->can('viewAny', \App\Models\ParticipantJournal::class) ?? false;
-            $canTimeline = $currentUser?->can('viewTimelineAny', \App\Models\Participant::class) ?? false;
+            $canJurnal = $currentUser?->can('viewAny', \App\Models\LearningJournal::class) ?? false;
+            $canTimeline = $currentUser?->can('viewLearningHistoryAny', \App\Models\User::class) ?? false;
             $canReports = $currentUser?->can('viewReports') ?? false;
             $canUsers = $currentUser?->can('user.view') ?? false;
             $canRoles = $currentUser?->can('role.view') ?? false;
             $canFaq = $currentUser?->can('viewAny', \App\Models\Faq::class) ?? false;
             $canProfile = $currentUser?->can('profile.view') ?? false;
             $isTeacher = $currentUser?->isTeacher() ?? false;
-            $isParticipant = $currentUser?->isParticipant() ?? false;
+            $isMember = $currentUser?->isMember() ?? false;
             $brandHref = $canDashboard ? route('dashboard') : ($canProfile ? route('profile.show') : '#');
             $userInitial = strtoupper(mb_substr($currentUser?->name ?? 'S', 0, 1));
             $teacherPertemuanHref = $canAbsensi ? route('absensi.index') : ($canJadwal ? route('jadwal-halaqoh.index') : '#');
-            $meetingActive = request()->routeIs('absensi.*') || request()->routeIs('jurnal-pembinaan.*') || request()->routeIs('timeline-peserta.*');
+            $meetingActive = request()->routeIs('absensi.*') || request()->routeIs('jurnal-pembinaan.*') || request()->routeIs('learning-history.*');
 
             $navSections = [
                 [
@@ -100,15 +102,15 @@
                 ];
             }
 
-            if ($isParticipant) {
+            if ($isMember) {
                 $navSections = [
                     [
                         'label' => 'Belajar Saya',
                         'items' => [
                             ['label' => 'Beranda', 'href' => route('dashboard'), 'active' => request()->routeIs('dashboard'), 'icon' => 'layout-dashboard', 'visible' => true],
-                            ['label' => 'Halaqah Saya', 'href' => route('participant.halaqoh'), 'active' => request()->routeIs('participant.halaqoh'), 'icon' => 'book-open-check', 'visible' => true],
-                            ['label' => 'Jadwal Saya', 'href' => route('participant.schedules'), 'active' => request()->routeIs('participant.schedules'), 'icon' => 'calendar-days', 'visible' => true],
-                            ['label' => 'Riwayat Belajar', 'href' => route('participant.history'), 'active' => request()->routeIs('participant.history'), 'icon' => 'history', 'visible' => true],
+                            ['label' => 'Halaqoh Saya', 'href' => route('member.halaqoh'), 'active' => request()->routeIs('member.halaqoh'), 'icon' => 'book-open-check', 'visible' => true],
+                            ['label' => 'Jadwal Saya', 'href' => route('member.schedules'), 'active' => request()->routeIs('member.schedules'), 'icon' => 'calendar-days', 'visible' => true],
+                            ['label' => 'Riwayat Belajar', 'href' => route('member.history'), 'active' => request()->routeIs('member.history'), 'icon' => 'history', 'visible' => true],
                         ],
                     ],
                     [
@@ -144,16 +146,16 @@
                 ['label' => 'Menu', 'href' => null, 'active' => false, 'icon' => 'menu', 'visible' => true, 'sheet' => 'mobile-menu-sheet'],
             ], fn ($item) => $item['visible']));
 
-            $participantBottomNavItems = [
+            $memberBottomNavItems = [
                 ['label' => 'Beranda', 'href' => route('dashboard'), 'active' => request()->routeIs('dashboard'), 'icon' => 'layout-dashboard'],
-                ['label' => 'Halaqah', 'href' => route('participant.halaqoh'), 'active' => request()->routeIs('participant.halaqoh'), 'icon' => 'book-open-check'],
-                ['label' => 'Jadwal', 'href' => route('participant.schedules'), 'active' => request()->routeIs('participant.schedules'), 'icon' => 'calendar-days'],
-                ['label' => 'Riwayat', 'href' => route('participant.history'), 'active' => request()->routeIs('participant.history'), 'icon' => 'history'],
+                ['label' => 'Halaqoh', 'href' => route('member.halaqoh'), 'active' => request()->routeIs('member.halaqoh'), 'icon' => 'book-open-check'],
+                ['label' => 'Jadwal', 'href' => route('member.schedules'), 'active' => request()->routeIs('member.schedules'), 'icon' => 'calendar-days'],
+                ['label' => 'Riwayat', 'href' => route('member.history'), 'active' => request()->routeIs('member.history'), 'icon' => 'history'],
                 ['label' => 'Menu', 'href' => null, 'active' => false, 'icon' => 'menu', 'sheet' => 'mobile-menu-sheet'],
             ];
 
-            $bottomNavItems = $isParticipant
-                ? $participantBottomNavItems
+            $bottomNavItems = $isMember
+                ? $memberBottomNavItems
                 : ($isTeacher ? $teacherBottomNavItems : $defaultBottomNavItems);
 
             $defaultMenuSheetSections = [
@@ -197,7 +199,7 @@
                 ],
             ];
 
-            $participantMenuSheetSections = [
+            $memberMenuSheetSections = [
                 [
                     'label' => 'Akun & Bantuan',
                     'items' => [
@@ -207,8 +209,8 @@
                 ],
             ];
 
-            $menuSheetSections = $isParticipant
-                ? $participantMenuSheetSections
+            $menuSheetSections = $isMember
+                ? $memberMenuSheetSections
                 : ($isTeacher ? $teacherMenuSheetSections : $defaultMenuSheetSections);
 
             $menuSheetSections = collect($menuSheetSections)
@@ -224,8 +226,8 @@
             $quickActionItems = array_values(array_filter([
                 ['label' => 'Buka Pertemuan', 'description' => 'Mulai alur absensi dan catatan belajar', 'href' => route('absensi.index'), 'icon' => 'clipboard-check', 'visible' => $canAbsensi],
                 ['label' => 'Kelola Jadwal', 'description' => 'Atur pertemuan halaqah mendatang', 'href' => route('jadwal-halaqoh.index'), 'icon' => 'calendar-days', 'visible' => $canJadwal && ! $isTeacher],
-                ['label' => 'Kelola Halaqoh', 'description' => 'Atur informasi, guru, jadwal, peserta', 'href' => route('halaqoh.index'), 'icon' => 'book-open-check', 'visible' => $canHalaqoh && ! $isTeacher],
-                ['label' => 'Kelola User', 'description' => 'Kelola akun, role, dan data Peserta', 'href' => route('users.index'), 'icon' => 'users-round', 'visible' => $canUsers && ! $isTeacher],
+                ['label' => 'Kelola Halaqoh', 'description' => 'Atur informasi, guru, jadwal, dan anggota', 'href' => route('halaqoh.index'), 'icon' => 'book-open-check', 'visible' => $canHalaqoh && ! $isTeacher],
+                ['label' => 'Kelola User', 'description' => 'Kelola akun, role, dan data anggota', 'href' => route('users.index'), 'icon' => 'users-round', 'visible' => $canUsers && ! $isTeacher],
                 ['label' => 'Laporan', 'description' => 'Buka rekap operasional', 'href' => route('laporan.index'), 'icon' => 'bar-chart-3', 'visible' => $canReports && ! $isTeacher],
             ], fn ($item) => $item['visible']));
         @endphp
@@ -313,13 +315,13 @@
                             </span>
                             <span class="simaq-sidebar-profile-meta min-w-0">
                                 <span class="block truncate text-sm font-bold text-white" data-current-user-name>{{ $currentUser->name }}</span>
-                                <span class="mt-1 block truncate text-xs text-emerald-100/75">{{ $currentUser->role?->name ?? 'Akun SIMAQ' }}</span>
+                                <span class="mt-1 block truncate text-xs text-emerald-100/75">{{ $currentRoleLabel }}</span>
                             </span>
                         </a>
                     @else
                         <div class="simaq-sidebar-profile rounded-3xl border border-white/10 bg-white/10 p-3">
                             <p class="simaq-sidebar-profile-meta truncate text-sm font-bold text-white" data-current-user-name>{{ $currentUser->name }}</p>
-                            <p class="simaq-sidebar-profile-meta mt-1 truncate text-xs text-emerald-100/75">{{ $currentUser->role?->name ?? 'Akun SIMAQ' }}</p>
+                            <p class="simaq-sidebar-profile-meta mt-1 truncate text-xs text-emerald-100/75">{{ $currentRoleLabel }}</p>
                         </div>
                     @endif
                 </div>
@@ -375,7 +377,7 @@
                                 <div data-profile-menu-panel class="absolute right-0 top-full mt-3 hidden w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/12">
                                     <div class="bg-gradient-to-r from-emerald-700 to-teal-700 p-4 text-white">
                                         <p class="truncate text-sm font-black">{{ $currentUser->name }}</p>
-                                        <p class="mt-1 truncate text-xs font-semibold text-emerald-50/80">{{ $currentUser->role?->name ?? 'Akun SIMAQ' }}</p>
+                                        <p class="mt-1 truncate text-xs font-semibold text-emerald-50/80">{{ $currentRoleLabel }}</p>
                                     </div>
                                     <div class="grid gap-2 p-3">
                                         @if ($canProfile)
@@ -410,14 +412,14 @@
                                     <p class="truncate text-sm font-black"><span data-focus-group>Halaqoh</span> <span class="text-emerald-100/60">-</span> <span data-focus-time>Hari ini</span></p>
                                 </div>
                             </div>
-                            <p class="mt-1 hidden truncate text-xs font-semibold text-emerald-50/70 sm:block" data-focus-topic>Pandu absensi, catatan belajar peserta, lalu selesaikan pertemuan.</p>
+                            <p class="mt-1 hidden truncate text-xs font-semibold text-emerald-50/70 sm:block" data-focus-topic>Pandu absensi, catatan belajar anggota, lalu selesaikan pertemuan.</p>
                         </div>
                         <div class="grid grid-cols-3 gap-1.5 text-[0.68rem] font-black sm:flex sm:text-xs">
                             <a href="{{ route('absensi.index') }}" data-focus-link="absensi" class="inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl bg-white/10 px-2 text-emerald-50 ring-1 ring-white/10 transition hover:bg-white/15 sm:px-3">
                                 <i data-lucide="clipboard-check" class="h-3.5 w-3.5"></i>
                                 Absensi
                             </a>
-                            <a href="{{ route('jurnal-pembinaan.index') }}" data-focus-link="pembinaan" class="inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl bg-white/10 px-2 text-emerald-50 ring-1 ring-white/10 transition hover:bg-white/15 sm:px-3">
+                            <a href="{{ route('jurnal-pembinaan.index') }}" data-focus-link="learning-notes" class="inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl bg-white/10 px-2 text-emerald-50 ring-1 ring-white/10 transition hover:bg-white/15 sm:px-3">
                                 <i data-lucide="notebook-pen" class="h-3.5 w-3.5"></i>
                                 Catatan
                             </a>

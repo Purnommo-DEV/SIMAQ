@@ -14,7 +14,7 @@
 
     <x-page-header
         title="{{ $isTeacherWorkflow ? 'Pertemuan Halaqoh' : 'Absensi' }}"
-        subtitle="{{ $isTeacherWorkflow ? 'Step 1 - Absensi. Catat kehadiran peserta sebelum lanjut ke Catatan Belajar Peserta.' : 'Catat kehadiran peserta per pertemuan halaqoh.' }}"
+        subtitle="{{ $isTeacherWorkflow ? 'Step 1 - Absensi. Catat kehadiran anggota sebelum lanjut ke Catatan Belajar.' : 'Catat kehadiran anggota per pertemuan halaqoh.' }}"
     >
         <x-slot:actions>
             @can('create', \App\Models\AttendanceSession::class)
@@ -34,7 +34,7 @@
                 </span>
                 <div class="min-w-0">
                     <h2 class="text-lg font-black text-slate-950">Tentang Halaman Ini</h2>
-                    <p class="mt-2 text-sm font-medium leading-6 text-slate-600">Absensi adalah langkah pertama dalam pertemuan halaqoh. Pada mobile, peserta ditampilkan sebagai card agar guru bisa mengganti status kehadiran dengan satu tap.</p>
+                    <p class="mt-2 text-sm font-medium leading-6 text-slate-600">Absensi adalah langkah pertama dalam pertemuan halaqoh. Pada mobile, anggota ditampilkan sebagai card agar guru bisa mengganti status kehadiran dengan satu tap.</p>
                 </div>
             </div>
         </x-card>
@@ -51,13 +51,13 @@
                 </div>
                 <div class="flex items-center gap-2 rounded-2xl bg-sky-50 px-3 py-2">
                     <i data-lucide="circle" class="h-3.5 w-3.5 text-sky-600"></i>
-                    Lanjut Catatan Belajar Peserta
+                    Lanjut Catatan Belajar
                 </div>
             </div>
             @if ($isTeacherWorkflow)
                 <a href="{{ route('jurnal-pembinaan.index') }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-black text-white shadow-lg shadow-emerald-700/18 transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                     <i data-lucide="notebook-pen" class="h-4 w-4"></i>
-                    Lanjut ke Catatan Belajar Peserta
+                    Lanjut ke Catatan Belajar
                 </a>
             @endif
         </x-card>
@@ -114,7 +114,7 @@
                         <th>Halaqoh</th>
                         <th>Guru</th>
                         <th>Materi</th>
-                        <th>Peserta</th>
+                        <th>Anggota</th>
                         <th>Hadir</th>
                         <th>Izin</th>
                         <th>Sakit</th>

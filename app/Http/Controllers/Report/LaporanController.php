@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers\Report;
 
-use App\Enums\ParticipantGender;
+use App\Enums\MemberGender;
+use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceSession;
 use App\Models\Group;
-use App\Models\Participant;
-use App\Models\ParticipantJournal;
+use App\Models\LearningJournal;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use App\Services\LaporanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,8 +29,13 @@ class LaporanController extends Controller
 
         return view('laporan.index', [
             'groups' => Group::query()->active()->orderBy('name')->get(['id', 'name']),
-            'participants' => Participant::query()->active()->orderBy('full_name')->get(['id', 'full_name']),
-            'genders' => ParticipantGender::cases(),
+            'members' => User::query()
+                ->active()
+                ->whereHas('role', fn (Builder $query) => $query
+                    ->where('code', RoleCode::Member->value))
+                ->orderBy('name')
+                ->get(['id', 'name']),
+            'genders' => MemberGender::cases(),
             'statuses' => UserStatus::cases(),
         ]);
     }
@@ -47,17 +54,17 @@ class LaporanController extends Controller
         ]);
     }
 
-    public function participants(Request $request): JsonResponse
+    public function members(Request $request): JsonResponse
     {
         Gate::authorize('viewReports');
 
-        $result = $this->laporanService->participantData($request->all());
+        $result = $this->laporanService->memberData($request->all());
 
         return response()->json([
             'draw' => $result['draw'],
             'recordsTotal' => $result['recordsTotal'],
             'recordsFiltered' => $result['recordsFiltered'],
-            'data' => $result['data']->map(fn (Participant $participant, int $index) => $this->participantRow($participant, $request, $index))->values(),
+            'data' => $result['data']->map(fn (User $member, int $index) => $this->memberRow($member, $request, $index))->values(),
         ]);
     }
 
@@ -71,7 +78,7 @@ class LaporanController extends Controller
             'draw' => $result['draw'],
             'recordsTotal' => $result['recordsTotal'],
             'recordsFiltered' => $result['recordsFiltered'],
-            'data' => $result['data']->map(fn (ParticipantJournal $journal, int $index) => $this->journalRow($journal, $request, $index))->values(),
+            'data' => $result['data']->map(fn (LearningJournal $journal, int $index) => $this->journalRow($journal, $request, $index))->values(),
         ]);
     }
 
@@ -98,29 +105,37 @@ class LaporanController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function participantRow(Participant $participant, Request $request, int $index): array
+    private function memberRow(User $member, Request $request, int $index): array
     {
+        $memberProfile = $member->memberProfiles->first();
+
         return [
             'row_number' => (int) $request->input('start', 0) + $index + 1,
-            'full_name' => e($participant->full_name),
-            'gender' => e($participant->gender?->label() ?? '-'),
-            'phone' => e($participant->phone ?? '-'),
-            'joined_at' => $participant->joined_at?->format('d/m/Y') ?? '-',
-            'status' => view('peserta.partials.status-badge', ['status' => $participant->status])->render(),
-            'active_memberships_count' => (int) $participant->active_memberships_count,
-            'journals_count' => (int) $participant->journals_count,
+            'name' => e($member->name),
+            'full_name' => e($member->name),
+            'username' => e($member->username ?? '-'),
+            'gender' => e($memberProfile?->gender?->label() ?? '-'),
+            'phone' => e($memberProfile?->phone ?? '-'),
+            'joined_at' => $memberProfile?->joined_at?->format('d/m/Y') ?? '-',
+            'status' => view('admin.users.partials.status-badge', ['status' => $member->status])->render(),
+            'active_memberships_count' => (int) ($memberProfile?->active_memberships_count ?? 0),
+            'journals_count' => (int) ($memberProfile?->journals_count ?? 0),
         ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function journalRow(ParticipantJournal $journal, Request $request, int $index): array
+    private function journalRow(LearningJournal $journal, Request $request, int $index): array
     {
+        $member = $journal->memberProfile?->accountUsers->first();
+        $memberLabel = $member?->name ?? $journal->memberProfile?->full_name ?? '-';
+
         return [
             'row_number' => (int) $request->input('start', 0) + $index + 1,
             'journal_date' => $journal->journal_date?->format('d/m/Y') ?? '-',
-            'participant' => e($journal->participant?->full_name ?? '-'),
+            'member' => e($memberLabel),
+            'participant' => e($memberLabel),
             'group' => e($journal->group?->name ?? '-'),
             'teacher' => e($journal->teacherLabel()),
             'topic' => e($journal->topic),

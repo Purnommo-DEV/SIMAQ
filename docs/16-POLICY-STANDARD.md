@@ -41,9 +41,9 @@ Policy.
 
 ## Jurnal Pembinaan
 
-Guru dapat: ✓ Melihat jurnal peserta yang berada pada halaqoh yang
-diampunya. ✓ Melihat jurnal guru lain untuk peserta yang sama. ✓ Membuat
-jurnal baru.
+Guru dapat melihat catatan belajar User yang menjadi anggota Halaqoh
+yang diampunya, melihat catatan Guru lain untuk User yang sama, dan
+membuat catatan baru.
 
 Guru tidak dapat: ✗ Mengubah jurnal milik guru lain. ✗ Menghapus jurnal
 milik guru lain.
@@ -67,7 +67,7 @@ milik guru lain.
 -   Dashboard sendiri
 -   Absensi
 -   Jurnal Pembinaan
--   Detail peserta pada halaqoh yang diampu
+-   Detail anggota pada Halaqoh yang diampu
 
 ------------------------------------------------------------------------
 

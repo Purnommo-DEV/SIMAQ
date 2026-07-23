@@ -21,11 +21,11 @@ modul SIMAQ agar konsisten, mudah dipelihara, dan siap dikembangkan.
 
 # Naming Convention
 
-Create: create_participants_table
+Create: create_groups_table
 
-Alter: add_phone_to_participants_table
+Alter: add_description_to_groups_table
 
-Drop: drop_participants_table
+Drop: drop_groups_table
 
 ------------------------------------------------------------------------
 
@@ -37,7 +37,7 @@ Gunakan:
 
 Seluruh foreign key menggunakan:
 
-\$table-\>foreignId('participant_id')-\>constrained();
+\$table-\>foreignId('program_id')-\>constrained();
 
 ------------------------------------------------------------------------
 
@@ -47,9 +47,9 @@ Selalu gunakan foreign key.
 
 Contoh:
 
-participant_id
+user_id
 
-teacher_id
+role_id
 
 group_id
 
@@ -122,8 +122,8 @@ Migration wajib dapat di-rollback tanpa error.
 
 # Example Structure
 
-Schema::create('participants', function (Blueprint \$table) {
-\$table-\>id(); \$table-\>string('full_name',150);
+Schema::create('groups', function (Blueprint \$table) {
+\$table-\>id(); \$table-\>string('name',150);
 \$table-\>timestamps(); \$table-\>softDeletes(); });
 
 ------------------------------------------------------------------------

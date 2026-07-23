@@ -1,167 +1,135 @@
-# 06-SYSTEM-ARCHITECTURE.md
-
 # System Architecture
 
 ## Purpose
 
-Dokumen ini mendefinisikan arsitektur teknis SIMAQ agar seluruh
-pengembangan memiliki pola yang konsisten, mudah dipelihara, dan siap
-dikembangkan.
+Dokumen ini mendefinisikan arsitektur teknis HAQU agar konsisten, mudah
+dipelihara, dan future-ready.
 
-------------------------------------------------------------------------
+## High Level Architecture
 
-# High Level Architecture
+```text
+Browser
+  -> Route / Middleware
+  -> Form Request
+  -> Controller
+  -> Service
+  -> Eloquent Model
+  -> MySQL
+  -> JSON / Blade response
+```
 
-Client (Browser / Mobile Browser) │ ▼ Laravel 12 │ ▼ Controller │ ▼
-Service Layer │ ▼ Eloquent Model │ ▼ MySQL
+## Application Layers
 
-------------------------------------------------------------------------
+### Presentation Layer
 
-# Application Layers
+- Blade
+- Tailwind CSS
+- jQuery
+- AJAX
+- DataTables
+- SweetAlert2
+- Toastr
 
-## Presentation Layer
+### Application Layer
 
--   Blade
--   Tailwind CSS
--   jQuery
--   AJAX
--   DataTables
--   SweetAlert2
--   Toastr
+- Controllers
+- Form Requests
+- Policies
 
-## Application Layer
+### Business Layer
 
--   Controllers
--   Form Requests
--   Policies
+- Services
+- Helpers
+- Enums
 
-## Business Layer
+### Data Layer
 
--   Services
--   Helpers
--   Enums
+- Eloquent Models
+- MySQL
 
-## Data Layer
+## Responsibilities
 
--   Eloquent Models
--   MySQL
+Controllers mengatur request dan response, memanggil Service, serta
+tidak berisi business logic.
 
-------------------------------------------------------------------------
+Services memiliki seluruh business logic, dapat digunakan ulang, dapat
+diuji, dan tidak mengetahui detail UI.
 
-# Request Lifecycle
+Models mendefinisikan relasi, cast, scope, serta accessor/mutator
+sederhana. Business logic kompleks tidak ditempatkan di Model.
 
-Browser ↓ Route ↓ Middleware ↓ Form Request Validation ↓ Controller ↓
-Service ↓ Model ↓ Database ↓ JSON / Blade Response
+Form Requests memiliki validation. Policies memiliki authorization.
 
-------------------------------------------------------------------------
+## Identity And Membership Architecture
 
-# Controller Responsibilities
+- `User` adalah satu-satunya model master identitas dan autentikasi.
+- Role UI terdiri dari Super Administrator, Administrator, Guru, dan
+  User.
+- Halaqoh member adalah User dengan assignment aktif pada
+  `group_members`.
+- Tidak ada Participant/Peserta domain module.
+- `MemberProfile` adalah adapter internal ke tabel legacy
+  `participants`, bukan master data.
+- `MemberAccountLink` dan `MemberTeacherAssignment` memetakan relasi
+  kompatibilitas pada `participant_teacher_user`.
+- `LearningJournal` memetakan tabel legacy `participant_journals`.
+- Services menyelesaikan User ke adapter kompatibilitas sebelum menulis
+  foreign key lama.
 
--   Mengatur alur request.
--   Memanggil Service.
--   Tidak berisi business logic.
--   Maksimal ±150 baris.
+## Authorization
 
-------------------------------------------------------------------------
+Policy digunakan untuk view, create, update, dan delete. Guru hanya
+dapat mengubah catatan belajar miliknya dan hanya dapat membaca anggota
+dalam assignment-nya.
 
-# Service Responsibilities
+## Frontend Pattern
 
--   Seluruh business logic.
--   Reusable.
--   Mudah diuji.
--   Tidak mengetahui detail UI.
+- Mobile first.
+- AJAX untuk CRUD.
+- Server-side DataTables pada desktop.
+- Card view pada mobile.
+- Blade dipisah menjadi reusable partial/component.
+- JavaScript dipisah per modul.
 
-------------------------------------------------------------------------
+## Error Handling And Logging
 
-# Model Responsibilities
+- Gunakan exception handling.
+- Tampilkan pesan yang aman dan ramah.
+- Log error dan perubahan operasional penting.
+- Jangan mengekspos detail internal atau compatibility identifiers ke
+  pengguna.
 
--   Relasi database.
--   Casting.
--   Scope.
--   Accessor/Mutator sederhana.
+## Module Strategy
 
-Business logic kompleks tidak ditempatkan di Model.
+Core modules:
 
-------------------------------------------------------------------------
+- User Management
+- Halaqoh
+- Kelola Anggota Halaqoh
+- Jadwal
+- Pertemuan dan Kehadiran
+- Catatan Belajar
+- Riwayat Belajar
+- Dashboard
+- Laporan
+- FAQ
 
-# Authorization
+Future modules: TPA, Tahfidz, Portal Orang Tua, dan Multi Cabang.
 
-Policy digunakan untuk:
+## Design Principles
 
--   View
--   Create
--   Update
--   Delete
+- Clean architecture.
+- Low coupling.
+- High cohesion.
+- Modular.
+- Maintainable.
+- Reusable.
+- Responsive.
+- Future-ready.
 
-Contoh: Guru hanya boleh mengubah jurnal miliknya sendiri.
+## AI Instruction
 
-------------------------------------------------------------------------
-
-# Validation
-
-Semua validasi menggunakan Form Request.
-
-Store dan Update dipisahkan bila aturannya berbeda.
-
-------------------------------------------------------------------------
-
-# Frontend Pattern
-
--   Mobile First.
--   AJAX untuk seluruh CRUD.
--   Server-side DataTables.
--   Blade dipisah menjadi partial.
--   JavaScript dipisah per modul.
-
-------------------------------------------------------------------------
-
-# Error Handling
-
--   Gunakan exception handling.
--   Tampilkan pesan ramah kepada pengguna.
--   Log error untuk developer.
-
-------------------------------------------------------------------------
-
-# Logging Strategy
-
-Versi V1: - Laravel Log
-
-Future: - Audit Log - Activity Log - Login History
-
-------------------------------------------------------------------------
-
-# Module Strategy
-
-Core Module: - User Management - Halaqoh - Keanggotaan - Absensi -
-Jurnal Pembinaan
-
-`participants` tetap menjadi model domain operasional tanpa halaman
-master tersendiri.
-
-Future Module: - TPA - Tahfidz - Portal Orang Tua - Multi Cabang
-
-Semua modul mengikuti pola arsitektur yang sama.
-
-------------------------------------------------------------------------
-
-# Design Principles
-
--   Clean Architecture
--   Low Coupling
--   High Cohesion
--   Modular
--   Maintainable
--   Reusable
--   Responsive
--   Future Ready
-
-------------------------------------------------------------------------
-
-# AI Instruction
-
-AI tidak boleh: - Memindahkan business logic ke Controller. - Menulis
-JavaScript panjang di Blade. - Membuat implementasi khusus Halaqoh yang
-menghambat modul berikutnya.
-
-AI wajib mengikuti dokumen Architecture ini sebelum membuat kode.
+AI tidak boleh memindahkan business logic ke Controller, menulis
+JavaScript panjang di Blade, menghidupkan kembali Participant/Peserta
+sebagai master, atau membuat implementasi Halaqoh yang menghambat modul
+berikutnya.

@@ -120,7 +120,8 @@ Hindari duplikasi komponen.
 Template ini wajib digunakan oleh:
 
 -   Guru
--   Peserta
+-   User Management
+-   Kelola Anggota Halaqoh
 -   Halaqoh
 -   Absensi
 -   Jurnal Pembinaan

@@ -117,35 +117,17 @@ function syncRoleSections(form) {
     const $form = $(form);
     const roleCode = $form.find('[name="role_id"] option:selected').attr('data-role-code') || '';
     const isTeacher = roleCode === 'teacher';
-    const isParticipant = roleCode === 'participant';
+    const isMember = roleCode === 'participant';
 
     $form.find('[data-user-role-section="teacher"]').toggleClass('hidden', ! isTeacher);
-    $form.find('[data-user-role-section="participant"]').toggleClass('hidden', ! isParticipant);
-    $form.find('[data-participant-gender]').prop('required', isParticipant);
+    $form.find('[data-user-role-section="member"]').toggleClass('hidden', ! isMember);
+    $form.find('[data-member-gender]').prop('required', isMember);
     window.refreshSimaqIcons?.();
-}
-
-function fillFromParticipantProfile(select) {
-    const $select = $(select);
-    const $form = $select.closest('form');
-    const $option = $select.find('option:selected');
-
-    if (! $select.val()) {
-        return;
-    }
-
-    $form.find('[name="phone"]').val($option.attr('data-phone') || '');
-    $form.find('[name="gender"]').val($option.attr('data-gender') || '');
-    $form.find('[name="address"]').val($option.attr('data-address') || '');
 }
 
 function bindRoleFields() {
     $(document).on('change', '[data-user-create-form] [name="role_id"], [data-user-edit-form] [name="role_id"]', function () {
         syncRoleSections($(this).closest('form'));
-    });
-
-    $(document).on('change', '[data-participant-profile-select]', function () {
-        fillFromParticipantProfile(this);
     });
 }
 
@@ -310,7 +292,7 @@ function fillShow(user) {
     $('[data-user-show="email"]').text(user.email || '-');
     $('[data-user-show="role_name"]').text(user.role_name || '-');
     $('[data-user-show="teacher_name"]').text(user.teacher_name || '-');
-    $('[data-user-show="participant_name"]').text(user.participant_name || '-');
+    $('[data-user-show="member_name"]').text(user.member_name || '-');
     $('[data-user-show="phone"]').text(user.phone || '-');
     $('[data-user-show="gender_label"]').text(user.gender_label || '-');
     $('[data-user-show="address"]').text(user.address || '-');
@@ -319,7 +301,7 @@ function fillShow(user) {
     $('[data-user-show="created_at"]').text(user.created_at || '-');
     $('[data-user-show="updated_at"]').text(user.updated_at || '-');
     $('[data-user-show-section="teacher"]').toggleClass('hidden', user.role_code !== 'teacher');
-    $('[data-user-show-section="participant"]').toggleClass('hidden', user.role_code !== 'participant');
+    $('[data-user-show-section="member"]').toggleClass('hidden', user.role_code !== 'participant');
 }
 
 function fillEdit(user, updateUrl) {
@@ -331,7 +313,6 @@ function fillEdit(user, updateUrl) {
     $form.find('[name="email"]').val(user.email || '');
     $form.find('[name="role_id"]').val(user.role_id || '');
     $form.find('[name="teacher_id"]').val(user.teacher_id || '');
-    $form.find('[name="participant_id"]').val(user.participant_id || '');
     $form.find('[name="phone"]').val(user.phone || '');
     $form.find('[name="gender"]').val(user.gender || '');
     $form.find('[name="address"]').val(user.address || '');

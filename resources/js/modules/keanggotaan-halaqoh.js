@@ -2,8 +2,8 @@ let keanggotaanHalaqohTable = null;
 
 const membershipState = {
     groupId: '',
-    activeMembershipsByParticipant: new Map(),
-    activeGroupsByParticipant: new Map(),
+    activeMembershipsByUser: new Map(),
+    activeGroupsByUser: new Map(),
     loadingGroup: false,
 };
 
@@ -45,14 +45,14 @@ function initDataTable() {
         ajax: {
             url: $table.data('datatable-url'),
             data(data) {
-                data.participant_id = $('[data-keanggotaan-halaqoh-participant-filter]').val();
+                data.user_id = $('[data-keanggotaan-halaqoh-user-filter]').val();
                 data.group_id = $('[data-keanggotaan-halaqoh-group-filter]').val();
                 data.status = $('[data-keanggotaan-halaqoh-status-filter]').val();
             },
         },
         columns: [
             { data: 'row_number', name: 'row_number', orderable: false, searchable: false },
-            { data: 'participant', name: 'participant', orderable: false },
+            { data: 'member', name: 'member', orderable: false },
             { data: 'group', name: 'group', orderable: false },
             { data: 'teacher', name: 'teacher', orderable: false },
             { data: 'joined_at', name: 'joined_at' },
@@ -156,8 +156,8 @@ async function mapLimited(items, limit, callback) {
     return Promise.allSettled(results);
 }
 
-function studentCards() {
-    return $('[data-membership-student-card]');
+function userCards() {
+    return $('[data-membership-user-card]');
 }
 
 function checkboxForCard($card) {
@@ -187,36 +187,36 @@ function updateCardSelection($card) {
 }
 
 function updateAllCardSelections() {
-    studentCards().each(function () {
+    userCards().each(function () {
         updateCardSelection($(this));
     });
 }
 
-function selectedParticipantIds() {
-    return studentCards()
+function selectedUserIds() {
+    return userCards()
         .filter(function () {
             return isCardChecked($(this));
         })
         .map(function () {
-            return String($(this).data('participant-id'));
+            return String($(this).data('user-id'));
         })
         .get();
 }
 
 function membershipDiff() {
-    const selected = new Set(selectedParticipantIds());
-    const existing = membershipState.activeMembershipsByParticipant;
+    const selected = new Set(selectedUserIds());
+    const existing = membershipState.activeMembershipsByUser;
     const additions = [];
     const removals = [];
 
-    selected.forEach((participantId) => {
-        if (! existing.has(participantId)) {
-            additions.push(participantId);
+    selected.forEach((userId) => {
+        if (! existing.has(userId)) {
+            additions.push(userId);
         }
     });
 
-    existing.forEach((membership, participantId) => {
-        if (! selected.has(participantId)) {
+    existing.forEach((membership, userId) => {
+        if (! selected.has(userId)) {
             removals.push(membership);
         }
     });
@@ -225,10 +225,10 @@ function membershipDiff() {
 }
 
 function updateSummary() {
-    const total = studentCards().length;
-    const selected = selectedParticipantIds().length;
+    const total = userCards().length;
+    const selected = selectedUserIds().length;
     const remaining = Math.max(total - selected, 0);
-    const visible = studentCards().filter(function () {
+    const visible = userCards().filter(function () {
         return ! $(this).hasClass('hidden');
     }).length;
     const { additions, removals } = membershipDiff();
@@ -254,13 +254,13 @@ function applyMembershipFilters() {
     const search = String($('[data-membership-search]').val() || '').trim().toLowerCase();
     const filter = $('[data-membership-filter]').val() || 'all';
 
-    studentCards().each(function () {
+    userCards().each(function () {
         const $card = $(this);
-        const name = String($card.data('participant-name') || '');
-        const nis = String($card.data('participant-nis') || '');
-        const gender = String($card.attr('data-participant-gender') || '');
+        const name = String($card.data('user-name') || '');
+        const username = String($card.data('user-username') || '');
+        const gender = String($card.attr('data-user-gender') || '');
         const checked = isCardChecked($card);
-        const matchesSearch = ! search || name.includes(search) || nis.includes(search);
+        const matchesSearch = ! search || name.includes(search) || username.includes(search);
         const matchesFilter = filter === 'all'
             || (filter === 'male' && gender === 'L')
             || (filter === 'female' && gender === 'P')
@@ -278,14 +278,13 @@ function setCheckboxAvailability() {
     const config = managerConfig();
     const hasGroup = Boolean(membershipState.groupId);
 
-    studentCards().each(function () {
+    userCards().each(function () {
         const $card = $(this);
-        const participantId = String($card.data('participant-id'));
-        const isExisting = membershipState.activeMembershipsByParticipant.has(participantId);
-        const isAssignable = $card.attr('data-membership-assignable') === 'true';
+        const userId = String($card.data('user-id'));
+        const isExisting = membershipState.activeMembershipsByUser.has(userId);
         const canToggle = hasGroup && (
             (isExisting && config.canDelete)
-            || (! isExisting && isAssignable && config.canCreate)
+            || (! isExisting && config.canCreate)
         );
 
         checkboxForCard($card).prop('disabled', ! canToggle);
@@ -325,21 +324,23 @@ async function hydrateAllActiveMemberships() {
         });
         const memberships = await fetchMembershipPayloads(rows);
 
-        membershipState.activeGroupsByParticipant.clear();
+        membershipState.activeGroupsByUser.clear();
         memberships.forEach((membership) => {
-            const participantId = String(membership.participant_id);
-            const groups = membershipState.activeGroupsByParticipant.get(participantId) || [];
+            const userId = String(membership.user_id || '');
+            const groups = membershipState.activeGroupsByUser.get(userId) || [];
 
-            if (membership.group_label && ! groups.includes(membership.group_label)) {
+            if (userId && membership.group_label && ! groups.includes(membership.group_label)) {
                 groups.push(membership.group_label);
             }
 
-            membershipState.activeGroupsByParticipant.set(participantId, groups);
+            if (userId) {
+                membershipState.activeGroupsByUser.set(userId, groups);
+            }
         });
 
         updateCurrentGroupLabels();
     } catch (_error) {
-        studentCards().find('[data-membership-current-groups]').text('Belum tersedia');
+        userCards().find('[data-membership-current-groups]').text('Belum tersedia');
     }
 }
 
@@ -348,10 +349,10 @@ async function hydrateSelectedGroupMemberships() {
     const groupId = $('[data-membership-group-select]').val();
 
     membershipState.groupId = String(groupId || '');
-    membershipState.activeMembershipsByParticipant.clear();
+    membershipState.activeMembershipsByUser.clear();
     membershipState.loadingGroup = Boolean(groupId);
 
-    studentCards().each(function () {
+    userCards().each(function () {
         checkboxForCard($(this)).prop('checked', false);
     });
     updateAllCardSelections();
@@ -360,7 +361,7 @@ async function hydrateSelectedGroupMemberships() {
 
     if (! groupId) {
         setLoadState('Pilih halaqoh');
-        $('[data-membership-helper]').text('Semua akun aktif dengan Role Peserta ditampilkan sebagai card. Centang akun setelah memilih halaqoh.');
+        $('[data-membership-helper]').text('Semua akun aktif ber-role User ditampilkan sebagai kartu. Centang akun setelah memilih halaqoh.');
         membershipState.loadingGroup = false;
         return;
     }
@@ -377,18 +378,20 @@ async function hydrateSelectedGroupMemberships() {
         const memberships = await fetchMembershipPayloads(rows);
 
         memberships.forEach((membership) => {
-            const participantId = String(membership.participant_id);
-            membershipState.activeMembershipsByParticipant.set(participantId, membership);
+            const userId = String(membership.user_id || '');
 
-            const $card = studentCards().filter(`[data-participant-id="${participantId}"]`);
-            checkboxForCard($card).prop('checked', true);
+            if (userId) {
+                membershipState.activeMembershipsByUser.set(userId, membership);
+                const $card = userCards().filter(`[data-user-id="${userId}"]`);
+                checkboxForCard($card).prop('checked', true);
+            }
         });
 
         updateAllCardSelections();
         setCheckboxAvailability();
         applyMembershipFilters();
         setLoadState(`${memberships.length} anggota aktif`);
-        $('[data-membership-helper]').text('Centang peserta untuk menambah anggota atau hapus centang untuk menonaktifkan anggota aktif.');
+        $('[data-membership-helper]').text('Centang User untuk menambah anggota atau hapus centang untuk menonaktifkan anggota aktif.');
     } catch (_error) {
         setLoadState('Gagal memuat');
         window.Simaq.alert.error('Data anggota halaqoh gagal dimuat.');
@@ -398,10 +401,10 @@ async function hydrateSelectedGroupMemberships() {
 }
 
 function updateCurrentGroupLabels() {
-    studentCards().each(function () {
+    userCards().each(function () {
         const $card = $(this);
-        const participantId = String($card.data('participant-id'));
-        const groups = membershipState.activeGroupsByParticipant.get(participantId) || [];
+        const userId = String($card.data('user-id'));
+        const groups = membershipState.activeGroupsByUser.get(userId) || [];
 
         $card.find('[data-membership-current-groups]').text(groups.length ? groups.join(', ') : 'Belum aktif di halaqoh mana pun');
     });
@@ -423,11 +426,10 @@ function bindMembershipManager() {
     $(document).on('change', '[data-membership-filter]', applyMembershipFilters);
 
     $(document).on('change', '[data-membership-checkbox]', function () {
-        const $card = $(this).closest('[data-membership-student-card]');
-        const participantId = String($card.data('participant-id'));
-        const existed = membershipState.activeMembershipsByParticipant.has(participantId);
+        const $card = $(this).closest('[data-membership-user-card]');
+        const userId = String($card.data('user-id'));
+        const existed = membershipState.activeMembershipsByUser.has(userId);
         const checked = $(this).is(':checked');
-        const isAssignable = $card.attr('data-membership-assignable') === 'true';
         const currentConfig = managerConfig();
 
         if (! membershipState.groupId) {
@@ -441,11 +443,6 @@ function bindMembershipManager() {
         if (checked && ! existed && ! currentConfig.canCreate) {
             $(this).prop('checked', false);
             window.Simaq.alert.warning('Anda tidak memiliki izin menambah keanggotaan.');
-        }
-
-        if (checked && ! existed && ! isAssignable) {
-            $(this).prop('checked', false);
-            window.Simaq.alert.warning('Tautkan riwayat lama ke User Role Peserta sebelum melakukan assignment baru.');
         }
 
         if (! checked && existed && ! currentConfig.canDelete) {
@@ -495,12 +492,12 @@ async function saveMembership() {
     setLoadState('Menyimpan perubahan...', true);
 
     try {
-        for (const participantId of additions) {
+        for (const userId of additions) {
             await requestJson({
                 url: config.storeUrl,
                 method: 'POST',
                 data: {
-                    participant_id: participantId,
+                    user_id: userId,
                     group_id: groupId,
                     joined_at: joinedAt,
                     status: 'active',
@@ -530,7 +527,7 @@ async function saveMembership() {
         await hydrateSelectedGroupMemberships();
     } finally {
         window.Simaq.loading.setButtonLoading(submitButton, false);
-        setLoadState(membershipState.groupId ? `${membershipState.activeMembershipsByParticipant.size} anggota aktif` : 'Pilih halaqoh');
+        setLoadState(membershipState.groupId ? `${membershipState.activeMembershipsByUser.size} anggota aktif` : 'Pilih halaqoh');
     }
 }
 
@@ -549,10 +546,10 @@ function bindFilters() {
     });
 
     $(document).on('input', '[data-keanggotaan-halaqoh-search]', search);
-    $(document).on('change', '[data-keanggotaan-halaqoh-participant-filter], [data-keanggotaan-halaqoh-group-filter], [data-keanggotaan-halaqoh-status-filter]', () => keanggotaanHalaqohTable?.ajax.reload());
+    $(document).on('change', '[data-keanggotaan-halaqoh-user-filter], [data-keanggotaan-halaqoh-group-filter], [data-keanggotaan-halaqoh-status-filter]', () => keanggotaanHalaqohTable?.ajax.reload());
     $(document).on('click', '[data-keanggotaan-halaqoh-reset-filter]', () => {
         $('[data-keanggotaan-halaqoh-search]').val('');
-        $('[data-keanggotaan-halaqoh-participant-filter]').val('');
+        $('[data-keanggotaan-halaqoh-user-filter]').val('');
         $('[data-keanggotaan-halaqoh-group-filter]').val('');
         $('[data-keanggotaan-halaqoh-status-filter]').val('');
         keanggotaanHalaqohTable?.search('').ajax.reload();
@@ -673,7 +670,7 @@ function bindDelete() {
 }
 
 function fillShow(membership) {
-    $('[data-keanggotaan-halaqoh-show="participant_label"]').text(membership.participant_label || '-');
+    $('[data-keanggotaan-halaqoh-show="member_label"]').text(membership.member_label || '-');
     $('[data-keanggotaan-halaqoh-show="group_label"]').text(membership.group_label || '-');
     $('[data-keanggotaan-halaqoh-show="teacher_label"]').text(membership.teacher_label || '-');
     $('[data-keanggotaan-halaqoh-show="joined_at_label"]').text(membership.joined_at_label || '-');
@@ -686,7 +683,8 @@ function fillEdit(membership, updateUrl) {
     const $form = $('[data-keanggotaan-halaqoh-edit-form]');
 
     $form.attr('action', updateUrl);
-    $form.find('[name="participant_id"]').val(membership.participant_id || '');
+    $form.find('[name="user_id"]').val(membership.user_id || '');
+    $form.find('[name="participant_id"]').val(membership.user_id ? '' : (membership.participant_id || ''));
     $form.find('[name="group_id"]').val(membership.group_id || '');
     $form.find('[name="joined_at"]').val(membership.joined_at || '');
     $form.find('[name="left_at"]').val(membership.left_at || '');

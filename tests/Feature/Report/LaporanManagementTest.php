@@ -3,15 +3,15 @@
 namespace Tests\Feature\Report;
 
 use App\Enums\AttendanceStatus;
-use App\Enums\ParticipantGender;
+use App\Enums\MemberGender;
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\AttendanceDetail;
 use App\Models\AttendanceSession;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\Participant;
-use App\Models\ParticipantJournal;
+use App\Models\MemberProfile;
+use App\Models\LearningJournal;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,8 +31,8 @@ class LaporanManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Laporan')
             ->assertSee('Rekap Absensi')
-            ->assertSee('Data Peserta')
-            ->assertSee('Riwayat Pembinaan');
+            ->assertSee('Data User Halaqoh')
+            ->assertSee('Riwayat Catatan Belajar');
 
         $this->actingAs($teacherUser)
             ->get(route('laporan.index'))
@@ -92,22 +92,22 @@ class LaporanManagementTest extends TestCase
             ]);
     }
 
-    public function test_admin_can_load_participant_report_datatable(): void
+    public function test_admin_can_load_member_report_datatable(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
-        $participant = Participant::factory()->create([
+        [$member, $memberProfile] = $this->createMember([
             'full_name' => 'Ahmad Laporan',
-            'gender' => ParticipantGender::Male->value,
+            'gender' => MemberGender::Male->value,
             'status' => UserStatus::Active->value,
         ]);
         $group = Group::factory()->create();
 
         GroupMember::factory()->create([
             'group_id' => $group->id,
-            'participant_id' => $participant->id,
+            'participant_id' => $memberProfile->id,
         ]);
-        ParticipantJournal::factory()->create([
-            'participant_id' => $participant->id,
+        LearningJournal::factory()->create([
+            'participant_id' => $memberProfile->id,
             'group_id' => $group->id,
             'teacher_id' => $group->teacher_id,
         ]);
@@ -117,7 +117,7 @@ class LaporanManagementTest extends TestCase
             'start' => 0,
             'length' => 10,
             'search' => ['value' => 'Ahmad'],
-            'gender' => ParticipantGender::Male->value,
+            'gender' => MemberGender::Male->value,
             'status' => UserStatus::Active->value,
             'order' => [
                 ['column' => 1, 'dir' => 'asc'],
@@ -125,12 +125,13 @@ class LaporanManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->getJson(route('laporan.peserta.datatable').'?'.$query)
+            ->getJson(route('laporan.anggota.datatable').'?'.$query)
             ->assertOk()
             ->assertJsonPath('draw', 16)
             ->assertJsonPath('recordsTotal', 1)
             ->assertJsonPath('recordsFiltered', 1)
             ->assertJsonFragment([
+                'name' => $member->name,
                 'full_name' => 'Ahmad Laporan',
                 'active_memberships_count' => 1,
                 'journals_count' => 1,
@@ -141,13 +142,13 @@ class LaporanManagementTest extends TestCase
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $teacher = Teacher::factory()->create(['full_name' => 'Ustadz Jurnal']);
-        $participant = Participant::factory()->create(['full_name' => 'Peserta Jurnal']);
+        $participant = MemberProfile::factory()->create(['full_name' => 'Peserta Jurnal']);
         $group = Group::factory()->create([
             'teacher_id' => $teacher->id,
             'name' => 'Halaqoh Jurnal',
         ]);
 
-        ParticipantJournal::factory()->create([
+        LearningJournal::factory()->create([
             'participant_id' => $participant->id,
             'group_id' => $group->id,
             'teacher_id' => $teacher->id,

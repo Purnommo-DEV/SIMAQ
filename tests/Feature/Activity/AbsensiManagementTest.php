@@ -8,7 +8,7 @@ use App\Models\AttendanceDetail;
 use App\Models\AttendanceSession;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\Participant;
+use App\Models\MemberProfile;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,9 +70,9 @@ class AbsensiManagementTest extends TestCase
         $teacher = Teacher::factory()->create();
         $teacherUser = User::factory()->forTeacher($teacher)->create();
         $group = Group::factory()->create(['teacher_id' => $teacher->id]);
-        $activeParticipant = Participant::factory()->create(['full_name' => 'Ahmad Aktif']);
-        $futureParticipant = Participant::factory()->create(['full_name' => 'Belum Bergabung']);
-        $leftParticipant = Participant::factory()->create(['full_name' => 'Sudah Keluar']);
+        $activeParticipant = $this->createMemberProfile(['full_name' => 'Ahmad Aktif']);
+        $futureParticipant = $this->createMemberProfile(['full_name' => 'Belum Bergabung']);
+        $leftParticipant = $this->createMemberProfile(['full_name' => 'Sudah Keluar']);
 
         GroupMember::factory()->create([
             'group_id' => $group->id,
@@ -204,8 +204,8 @@ class AbsensiManagementTest extends TestCase
         $teacher = Teacher::factory()->create();
         $teacherUser = User::factory()->forTeacher($teacher)->create();
         $group = Group::factory()->create(['teacher_id' => $teacher->id, 'name' => 'Halaqoh Pagi']);
-        $firstParticipant = Participant::factory()->create(['full_name' => 'Ahmad']);
-        $secondParticipant = Participant::factory()->create(['full_name' => 'Fatimah']);
+        $firstParticipant = MemberProfile::factory()->create(['full_name' => 'Ahmad']);
+        $secondParticipant = MemberProfile::factory()->create(['full_name' => 'Fatimah']);
 
         GroupMember::factory()->create([
             'group_id' => $group->id,
@@ -278,7 +278,7 @@ class AbsensiManagementTest extends TestCase
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $group = Group::factory()->create();
-        $participant = Participant::factory()->create();
+        $participant = MemberProfile::factory()->create();
 
         GroupMember::factory()->create([
             'group_id' => $group->id,
@@ -311,7 +311,7 @@ class AbsensiManagementTest extends TestCase
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $group = Group::factory()->create();
-        $outsideParticipant = Participant::factory()->create();
+        $outsideParticipant = MemberProfile::factory()->create();
 
         $this->actingAs($admin)
             ->postJson(route('absensi.store'), [
@@ -337,8 +337,8 @@ class AbsensiManagementTest extends TestCase
             'teacher_id' => $teacher->id,
             'name' => 'Halaqoh Lama',
         ]);
-        $firstParticipant = Participant::factory()->create(['full_name' => 'Ahmad']);
-        $secondParticipant = Participant::factory()->create(['full_name' => 'Fatimah']);
+        $firstParticipant = MemberProfile::factory()->create(['full_name' => 'Ahmad']);
+        $secondParticipant = MemberProfile::factory()->create(['full_name' => 'Fatimah']);
         $session = AttendanceSession::factory()->create([
             'group_id' => $group->id,
             'teacher_id' => $teacher->id,
@@ -423,7 +423,7 @@ class AbsensiManagementTest extends TestCase
         $otherTeacher = Teacher::factory()->create();
         $teacherUser = User::factory()->forTeacher($teacher)->create();
         $otherGroup = Group::factory()->create(['teacher_id' => $otherTeacher->id]);
-        $participant = Participant::factory()->create();
+        $participant = MemberProfile::factory()->create();
         $session = AttendanceSession::factory()->create([
             'group_id' => $otherGroup->id,
             'teacher_id' => $otherTeacher->id,

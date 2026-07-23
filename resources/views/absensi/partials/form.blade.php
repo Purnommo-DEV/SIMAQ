@@ -11,7 +11,7 @@
             </span>
             <div class="min-w-0">
                 <p class="text-sm font-black text-emerald-950">Langkah 1 - Absensi Pertemuan</p>
-                <p class="mt-1 text-sm font-medium leading-6 text-emerald-900/80">Peserta otomatis disiapkan sebagai hadir. Ubah hanya peserta yang izin, sakit, atau alpa dengan satu tap.</p>
+                <p class="mt-1 text-sm font-medium leading-6 text-emerald-900/80">Anggota otomatis disiapkan sebagai hadir. Ubah hanya anggota yang izin, sakit, atau alpa dengan satu tap.</p>
             </div>
         </div>
     </div>
@@ -46,12 +46,12 @@
     <div>
         <div class="mb-3 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-                <h3 class="text-sm font-black text-slate-900">Card Kehadiran Peserta</h3>
+                <h3 class="text-sm font-black text-slate-900">Kartu Kehadiran Anggota</h3>
                 <p class="mt-1 text-xs font-medium text-slate-500">Gunakan tombol status agar nyaman dipakai di layar mobile.</p>
             </div>
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-5 lg:flex">
                 <span class="inline-flex min-h-9 items-center justify-center rounded-full bg-slate-100 px-3 text-xs font-black text-slate-700">
-                    <span data-absensi-detail-count>0</span>&nbsp;Peserta
+                    <span data-absensi-detail-count>0</span>&nbsp;Anggota
                 </span>
                 <span class="inline-flex min-h-9 items-center justify-center rounded-full bg-emerald-50 px-3 text-xs font-black text-emerald-700 ring-1 ring-emerald-600/10">
                     Hadir&nbsp;<span data-absensi-summary="present">0</span>
@@ -69,7 +69,7 @@
         </div>
         <div data-absensi-detail-container class="space-y-3"></div>
         <div data-absensi-detail-empty class="rounded-3xl border border-dashed border-emerald-200 bg-emerald-50/60 p-5 text-center text-sm font-semibold text-emerald-700">
-            Pilih halaqoh untuk memuat peserta aktif.
+            Pilih halaqoh untuk memuat anggota aktif.
         </div>
     </div>
 </div>

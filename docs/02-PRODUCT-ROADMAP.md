@@ -39,6 +39,7 @@ dan admin.
 -   Super Admin
 -   Admin
 -   Guru
+-   User
 
 ------------------------------------------------------------------------
 
@@ -65,7 +66,7 @@ dan admin.
 ## Modul Baru
 
 -   Portal Orang Tua
--   Portal Peserta
+-   Portal User
 -   Pengumuman
 -   Notifikasi WhatsApp
 -   Kalender Akademik
@@ -90,9 +91,9 @@ dan admin.
 Semua versi wajib mempertahankan prinsip berikut:
 
 -   User adalah master identitas dan akun untuk seluruh role.
--   Profil operasional peserta tidak memiliki CRUD master terpisah.
+-   Tidak ada Participant/Peserta sebagai master data terpisah.
 -   Riwayat pembinaan tidak boleh hilang.
--   Satu peserta dapat mengikuti lebih dari satu halaqoh/program.
+-   Satu User dapat menjadi anggota lebih dari satu halaqoh/program.
 -   Business logic tetap berada di Service Layer.
 -   UI Mobile First.
 
@@ -111,7 +112,7 @@ struktur database inti.
 
 ## V3
 
-Orang tua dapat memantau perkembangan peserta.
+Orang tua dapat memantau perkembangan anggota didik.
 
 ## V4
 

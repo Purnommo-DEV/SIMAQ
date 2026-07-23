@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Enums\ParticipantGender;
+use App\Enums\MemberGender;
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
-use App\Models\Participant;
-use App\Models\ParticipantAccountLink;
+use App\Models\MemberProfile;
+use App\Models\MemberAccountLink;
 use App\Models\Role;
 use App\Models\Teacher;
 use App\Models\User;
@@ -126,7 +126,7 @@ class UserManagementTest extends TestCase
     public function test_super_admin_can_create_participant_account_and_search_it_by_phone_and_role(): void
     {
         $admin = User::factory()->withRole(RoleCode::SuperAdmin)->create();
-        $roleOwner = User::factory()->withRole(RoleCode::Participant)->create();
+        $roleOwner = User::factory()->withRole(RoleCode::Member)->create();
         $participantRole = $roleOwner->role;
 
         $this->actingAs($admin)
@@ -140,19 +140,19 @@ class UserManagementTest extends TestCase
                 'teacher_id' => null,
                 'participant_id' => null,
                 'phone' => '081234560001',
-                'gender' => ParticipantGender::Female->value,
+                'gender' => MemberGender::Female->value,
                 'address' => 'Dekat Masjid Ummuh',
                 'status' => UserStatus::Active->value,
             ])
             ->assertOk()
-            ->assertJsonPath('data.user.role_code', RoleCode::Participant->value)
+            ->assertJsonPath('data.user.role_code', RoleCode::Member->value)
             ->assertJsonPath('data.user.phone', '081234560001');
 
         $user = User::query()->where('username', 'aisyah_peserta')->firstOrFail();
-        $participant = Participant::query()->where('phone', '081234560001')->firstOrFail();
+        $participant = MemberProfile::query()->where('phone', '081234560001')->firstOrFail();
         $teacherUser = User::factory()->withRole(RoleCode::Teacher)->create();
 
-        ParticipantAccountLink::query()->create([
+        MemberAccountLink::query()->create([
             'participant_id' => $participant->id,
             'user_id' => $teacherUser->id,
             'assigned_at' => today()->toDateString(),
@@ -180,7 +180,7 @@ class UserManagementTest extends TestCase
             ->assertJsonPath('recordsFiltered', 1)
             ->assertJsonPath('data.0.phone', '081234560001');
 
-        $this->assertStringContainsString('Peserta', $response->json('data.0.role'));
+        $this->assertStringContainsString('User', $response->json('data.0.role'));
 
         $searchOnlyQuery = http_build_query([
             'draw' => 3,
@@ -200,10 +200,10 @@ class UserManagementTest extends TestCase
     public function test_participant_profile_cannot_be_linked_to_two_accounts(): void
     {
         $admin = User::factory()->withRole(RoleCode::SuperAdmin)->create();
-        $existingUser = User::factory()->withRole(RoleCode::Participant)->create();
-        $participant = Participant::factory()->create();
+        $existingUser = User::factory()->withRole(RoleCode::Member)->create();
+        $participant = MemberProfile::factory()->create();
 
-        ParticipantAccountLink::query()->create([
+        MemberAccountLink::query()->create([
             'participant_id' => $participant->id,
             'user_id' => $existingUser->id,
             'assigned_at' => today()->toDateString(),
@@ -232,12 +232,12 @@ class UserManagementTest extends TestCase
     public function test_deactivating_participant_account_does_not_change_participant_domain_status(): void
     {
         $admin = User::factory()->withRole(RoleCode::SuperAdmin)->create();
-        $participantUser = User::factory()->withRole(RoleCode::Participant)->create();
-        $participant = Participant::factory()->create([
+        $participantUser = User::factory()->withRole(RoleCode::Member)->create();
+        $participant = MemberProfile::factory()->create([
             'status' => UserStatus::Active->value,
         ]);
 
-        ParticipantAccountLink::query()->create([
+        MemberAccountLink::query()->create([
             'participant_id' => $participant->id,
             'user_id' => $participantUser->id,
             'assigned_at' => today()->toDateString(),
@@ -270,15 +270,15 @@ class UserManagementTest extends TestCase
             'username' => 'guru_berubah_role',
             'email' => 'guru-berubah-role@haqu.test',
         ]);
-        $participantRoleOwner = User::factory()->withRole(RoleCode::Participant)->create();
-        $oldAssignedParticipant = Participant::factory()->create();
-        $ownParticipant = Participant::factory()->create([
+        $participantRoleOwner = User::factory()->withRole(RoleCode::Member)->create();
+        $oldAssignedParticipant = MemberProfile::factory()->create();
+        $ownParticipant = MemberProfile::factory()->create([
             'full_name' => 'Akun Berubah Role',
             'phone' => '081234560099',
-            'gender' => ParticipantGender::Male->value,
+            'gender' => MemberGender::Male->value,
         ]);
 
-        $oldLink = ParticipantAccountLink::query()->create([
+        $oldLink = MemberAccountLink::query()->create([
             'participant_id' => $oldAssignedParticipant->id,
             'user_id' => $teacherUser->id,
             'assigned_at' => '2026-01-10',
@@ -293,11 +293,11 @@ class UserManagementTest extends TestCase
                 'role_id' => $participantRoleOwner->role_id,
                 'participant_id' => $ownParticipant->id,
                 'phone' => '081234560099',
-                'gender' => ParticipantGender::Male->value,
+                'gender' => MemberGender::Male->value,
                 'status' => UserStatus::Active->value,
             ])
             ->assertOk()
-            ->assertJsonPath('data.user.role_code', RoleCode::Participant->value);
+            ->assertJsonPath('data.user.role_code', RoleCode::Member->value);
 
         $preservedLink = $oldLink->fresh();
 

@@ -8,7 +8,7 @@ function debounce(callback, delay = 350) {
 }
 
 let attendanceTable = null;
-let participantTable = null;
+let memberTable = null;
 let journalTable = null;
 
 function initAttendanceTable() {
@@ -47,24 +47,24 @@ function initAttendanceTable() {
     });
 }
 
-function initParticipantTable() {
-    const $table = $('#laporan-peserta-table');
+function initMemberTable() {
+    const $table = $('#laporan-anggota-table');
 
     if (! $table.length) {
         return;
     }
 
-    participantTable = window.Simaq.datatable.init('#laporan-peserta-table', {
+    memberTable = window.Simaq.datatable.init('#laporan-anggota-table', {
         ajax: {
             url: $table.data('datatable-url'),
             data(data) {
-                data.gender = $('[data-laporan-peserta-gender]').val();
-                data.status = $('[data-laporan-peserta-status]').val();
+                data.gender = $('[data-laporan-anggota-gender]').val();
+                data.status = $('[data-laporan-anggota-status]').val();
             },
         },
         columns: [
             { data: 'row_number', orderable: false, searchable: false },
-            { data: 'full_name' },
+            { data: 'name' },
             { data: 'gender' },
             { data: 'phone' },
             { data: 'joined_at' },
@@ -94,7 +94,7 @@ function initJournalTable() {
             url: $table.data('datatable-url'),
             data(data) {
                 data.group_id = $('[data-laporan-jurnal-group]').val();
-                data.participant_id = $('[data-laporan-jurnal-participant]').val();
+                data.user_id = $('[data-laporan-jurnal-member]').val();
                 data.date_from = $('[data-laporan-jurnal-date-from]').val();
                 data.date_to = $('[data-laporan-jurnal-date-to]').val();
             },
@@ -102,7 +102,7 @@ function initJournalTable() {
         columns: [
             { data: 'row_number', orderable: false, searchable: false },
             { data: 'journal_date' },
-            { data: 'participant', orderable: false },
+            { data: 'member', orderable: false },
             { data: 'group', orderable: false },
             { data: 'teacher', orderable: false },
             { data: 'topic' },
@@ -117,38 +117,38 @@ function bindFilters() {
     const attendanceSearch = debounce(function () {
         attendanceTable?.search($(this).val()).draw();
     });
-    const participantSearch = debounce(function () {
-        participantTable?.search($(this).val()).draw();
+    const memberSearch = debounce(function () {
+        memberTable?.search($(this).val()).draw();
     });
     const journalSearch = debounce(function () {
         journalTable?.search($(this).val()).draw();
     });
 
     $(document).on('input', '[data-laporan-absensi-search]', attendanceSearch);
-    $(document).on('input', '[data-laporan-peserta-search]', participantSearch);
+    $(document).on('input', '[data-laporan-anggota-search]', memberSearch);
     $(document).on('input', '[data-laporan-jurnal-search]', journalSearch);
 
     $(document).on('change', '[data-laporan-absensi-group], [data-laporan-absensi-date-from], [data-laporan-absensi-date-to]', () => attendanceTable?.ajax.reload());
-    $(document).on('change', '[data-laporan-peserta-gender], [data-laporan-peserta-status]', () => participantTable?.ajax.reload());
-    $(document).on('change', '[data-laporan-jurnal-group], [data-laporan-jurnal-participant], [data-laporan-jurnal-date-from], [data-laporan-jurnal-date-to]', () => journalTable?.ajax.reload());
+    $(document).on('change', '[data-laporan-anggota-gender], [data-laporan-anggota-status]', () => memberTable?.ajax.reload());
+    $(document).on('change', '[data-laporan-jurnal-group], [data-laporan-jurnal-member], [data-laporan-jurnal-date-from], [data-laporan-jurnal-date-to]', () => journalTable?.ajax.reload());
 
     $(document).on('click', '[data-laporan-absensi-reset]', () => {
         $('[data-laporan-absensi-search], [data-laporan-absensi-group], [data-laporan-absensi-date-from], [data-laporan-absensi-date-to]').val('');
         attendanceTable?.search('').ajax.reload();
     });
-    $(document).on('click', '[data-laporan-peserta-reset]', () => {
-        $('[data-laporan-peserta-search], [data-laporan-peserta-gender], [data-laporan-peserta-status]').val('');
-        participantTable?.search('').ajax.reload();
+    $(document).on('click', '[data-laporan-anggota-reset]', () => {
+        $('[data-laporan-anggota-search], [data-laporan-anggota-gender], [data-laporan-anggota-status]').val('');
+        memberTable?.search('').ajax.reload();
     });
     $(document).on('click', '[data-laporan-jurnal-reset]', () => {
-        $('[data-laporan-jurnal-search], [data-laporan-jurnal-group], [data-laporan-jurnal-participant], [data-laporan-jurnal-date-from], [data-laporan-jurnal-date-to]').val('');
+        $('[data-laporan-jurnal-search], [data-laporan-jurnal-group], [data-laporan-jurnal-member], [data-laporan-jurnal-date-from], [data-laporan-jurnal-date-to]').val('');
         journalTable?.search('').ajax.reload();
     });
 }
 
 $(function () {
     initAttendanceTable();
-    initParticipantTable();
+    initMemberTable();
     initJournalTable();
     bindFilters();
 });

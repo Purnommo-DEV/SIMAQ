@@ -1,172 +1,100 @@
-# 09-ERD.md
-
 # Entity Relationship Design (ERD)
 
 ## Purpose
 
-Dokumen ini menjelaskan hubungan antar entitas pada HAQU dan menjadi
-acuan pembuatan migration, model Eloquent, serta relasi antar modul.
+Dokumen ini menjelaskan relasi aktif HAQU dan pemetaan compatibility
+foreign key yang harus dipertahankan.
 
-------------------------------------------------------------------------
+## Entity Overview
 
-# Entity Overview
+```text
+Role 1 ---- N User
+User 1 ---- 0..1 MemberProfile (compatibility)
+User N ---- N Group through GroupMember + MemberProfile adapter
+Group 1 ---- N Schedule
+Group 1 ---- N AttendanceSession
+AttendanceSession 1 ---- N AttendanceDetail
+User 1 ---- N LearningJournal through MemberProfile adapter
+Guru User 1 ---- N Group / LearningJournal
+```
 
-Programs │ 1 ▼ Groups │ 1 ├──────────────┐ ▼ ▼ Schedules Teachers │ ▼
-Group Members │ ▼ Participants │ ├──────────────┐ ▼ ▼ Attendance
-Participant Journals
+## Relationship Detail
 
-------------------------------------------------------------------------
+### User to MemberProfile
 
-# Relationship Detail
+Cardinality: one User Role User to at most one active compatibility
+profile.
 
-## Users ↔ Participant Profiles
+The active link is stored in `participant_teacher_user` and mapped by
+`MemberAccountLink`. User remains the identity master;
+`MemberProfile` is only the target required by legacy foreign keys.
 
-Cardinality: 1 : 1 aktif untuk User Role Peserta.
+### User to Groups
 
-Diimplementasikan melalui relasi aktif pada tabel existing
-`participant_teacher_user`. User menjadi master identitas, sedangkan
-Participant Profile tetap menjadi target foreign key operasional.
+Business cardinality: many-to-many.
 
-------------------------------------------------------------------------
+Storage path:
 
-## Programs → Groups
+```text
+users
+  -> participant_teacher_user
+  -> participants
+  -> group_members
+  -> groups
+```
 
-Cardinality: 1 : N
+New assignments select a User and resolve compatibility
+`participant_id` internally.
 
-Satu Program memiliki banyak Group.
+### Guru User to Groups
 
-Contoh: Program Halaqoh - Halaqoh Ikhwan A - Halaqoh Akhwat B
+One Guru can teach multiple Groups. V1 keeps one primary Guru per Group.
+`teacher_user_id` is the active User reference; legacy `teacher_id`
+remains for compatibility.
 
-------------------------------------------------------------------------
+### Groups to Attendance Sessions
 
-## Teachers → Groups
+One Group has many meeting sessions.
 
-Cardinality: 1 : N
+### Attendance Sessions to Attendance Details
 
-Satu guru dapat mengampu beberapa Group.
+One meeting has many attendance rows, each representing an assigned
+User through compatibility `participant_id`.
 
-Setiap Group memiliki satu guru utama (V1).
+### User to Learning Journals
 
-------------------------------------------------------------------------
+One User can own many permanent learning notes through its
+`MemberProfile`.
 
-## Groups ↔ Participants
+### Guru User to Learning Journals
 
-Cardinality: N : N
+One Guru can own many learning notes. A Guru may update only notes
+owned by that same Guru.
 
-Diimplementasikan melalui tabel:
+## Relationship Rules
 
-group_members
+- ER-001: User has no direct `group_id`.
+- ER-002: Membership uses `group_members`.
+- ER-003: A journal retains compatibility `participant_id`,
+  `teacher_id`, `group_id`, and active `teacher_user_id`.
+- ER-004: Attendance retains `attendance_session_id` and compatibility
+  `participant_id`.
+- ER-005: User learning history aggregates all matching
+  `participant_journals`.
+- ER-006: New assignments select User Role User and resolve
+  `participant_id` through the active account link.
+- ER-007: No Participant/Peserta master entity may be introduced over
+  compatibility tables.
 
-Keuntungan: - Peserta dapat mengikuti lebih dari satu halaqoh. - Siap
-digunakan untuk TPA dan Tahfidz.
+## Delete Strategy
 
-------------------------------------------------------------------------
+- Programs and Groups use restrictive deletion while referenced.
+- Users, compatibility profiles, memberships, attendance, and learning
+  history must not be hard-deleted when historical dependencies exist.
+- Deactivation closes access or lifecycle state without erasing
+  history.
 
-## Groups → Attendance Sessions
+## Future Extension
 
-Cardinality: 1 : N
-
-Satu Group memiliki banyak pertemuan.
-
-------------------------------------------------------------------------
-
-## Attendance Sessions → Attendance Details
-
-Cardinality: 1 : N
-
-Satu pertemuan memiliki banyak data kehadiran peserta.
-
-------------------------------------------------------------------------
-
-## Participants → Participant Journals
-
-Cardinality: 1 : N
-
-Satu peserta memiliki banyak jurnal pembinaan.
-
-------------------------------------------------------------------------
-
-## Teachers → Participant Journals
-
-Cardinality: 1 : N
-
-Guru hanya dapat mengubah jurnal miliknya sendiri.
-
-------------------------------------------------------------------------
-
-## Groups → Participant Journals
-
-Cardinality: 1 : N
-
-Jurnal selalu berasal dari sebuah Group.
-
-------------------------------------------------------------------------
-
-# Relationship Rules
-
-ER-001
-
-Peserta tidak memiliki group_id.
-
-ER-002
-
-Keanggotaan menggunakan group_members.
-
-ER-003
-
-Jurnal selalu memiliki: - participant_id - teacher_id - group_id
-
-ER-004
-
-Absensi selalu memiliki: - attendance_session_id - participant_id
-
-ER-005
-
-Timeline peserta mengambil data dari seluruh participant_journals.
-
-ER-006
-
-Assignment baru memilih User Role Peserta dan menyelesaikan
-`participant_id` melalui profile link aktif.
-
-------------------------------------------------------------------------
-
-# Cascade Strategy
-
-Programs ↓ Groups
-
-ON DELETE RESTRICT
-
-Groups ↓ Group Members
-
-ON DELETE RESTRICT
-
-Participants
-
-Tidak boleh terhapus apabila masih memiliki histori.
-
-------------------------------------------------------------------------
-
-# Future Extension
-
-Relasi ini tetap digunakan ketika modul:
-
--   TPA
--   Tahfidz
--   Madrasah Diniyah
--   Multi Cabang
-
-ditambahkan.
-
-Tidak diperlukan perubahan pada relasi inti.
-
-------------------------------------------------------------------------
-
-# AI Notes
-
-Saat membuat migration dan model:
-
--   Gunakan relationship sesuai dokumen ini.
--   Hindari relasi langsung participant -\> group.
--   Selalu gunakan group_members sebagai penghubung.
--   Seluruh relasi harus menggunakan Eloquent Relationship yang sesuai.
+The User, Group, membership, attendance, and learning-history relations
+remain reusable for TPA, Tahfidz, Madrasah Diniyah, and Multi Cabang.

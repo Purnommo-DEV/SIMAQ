@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\ParticipantGender;
+use App\Enums\MemberGender;
 use App\Enums\UserStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -21,7 +21,7 @@ class StorePublicRegistrationRequest extends FormRequest
     {
         return [
             'full_name' => ['required', 'string', 'min:3', 'max:150'],
-            'gender' => ['required', Rule::enum(ParticipantGender::class)],
+            'gender' => ['required', Rule::enum(MemberGender::class)],
             'phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+() .-]+$/'],
             'address' => ['nullable', 'string', 'max:1000'],
             'group_id' => [

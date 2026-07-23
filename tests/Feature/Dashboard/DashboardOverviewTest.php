@@ -8,8 +8,8 @@ use App\Models\AttendanceDetail;
 use App\Models\AttendanceSession;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\Participant;
-use App\Models\ParticipantJournal;
+use App\Models\MemberProfile;
+use App\Models\LearningJournal;
 use App\Models\Schedule;
 use App\Models\Teacher;
 use App\Models\User;
@@ -28,7 +28,7 @@ class DashboardOverviewTest extends TestCase
 
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $teacher = Teacher::factory()->create(['full_name' => 'Ustadz Dashboard']);
-        $participant = Participant::factory()->create(['full_name' => 'Ahmad Dashboard']);
+        $participant = $this->createMemberProfile(['full_name' => 'Ahmad Dashboard']);
         $group = Group::factory()->create([
             'teacher_id' => $teacher->id,
             'name' => 'Halaqoh Dashboard',
@@ -61,7 +61,7 @@ class DashboardOverviewTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Guru Aktif')
-            ->assertSee('Peserta Aktif')
+            ->assertSee('User Aktif')
             ->assertSee('Halaqoh Aktif')
             ->assertSee('Pertemuan Hari Ini')
             ->assertSee('Jadwal Dashboard')
@@ -87,7 +87,7 @@ class DashboardOverviewTest extends TestCase
             'teacher_id' => $otherTeacher->id,
             'name' => 'Halaqoh Lain',
         ]);
-        $participant = Participant::factory()->create(['full_name' => 'Peserta Sendiri']);
+        $participant = $this->createMemberProfile(['full_name' => 'Anggota Sendiri']);
 
         GroupMember::factory()->create([
             'group_id' => $ownGroup->id,
@@ -103,7 +103,7 @@ class DashboardOverviewTest extends TestCase
             'schedule_date' => '2026-07-04',
             'topic' => 'Jadwal Lain',
         ]);
-        ParticipantJournal::factory()->create([
+        LearningJournal::factory()->create([
             'participant_id' => $participant->id,
             'group_id' => $ownGroup->id,
             'teacher_id' => $teacher->id,
@@ -115,7 +115,7 @@ class DashboardOverviewTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Halaqoh Diampu')
-            ->assertSee('Peserta Aktif')
+            ->assertSee('Anggota Aktif')
             ->assertSee('Pertemuan Hari Ini')
             ->assertSee('Jadwal Sendiri')
             ->assertSee('Jurnal Sendiri')

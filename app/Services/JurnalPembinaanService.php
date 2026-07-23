@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\RoleCode;
+use App\Enums\UserStatus;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\Participant;
-use App\Models\ParticipantJournal;
+use App\Models\LearningJournal;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,17 +19,19 @@ class JurnalPembinaanService
 {
     public function __construct(
         private readonly GuruAssignmentService $guruAssignmentService,
+        private readonly MemberAccountService $memberAccountService,
     ) {}
 
     /**
      * @param  array<string, mixed>  $payload
-     * @return array{draw:int,recordsTotal:int,recordsFiltered:int,data:Collection<int,ParticipantJournal>}
+     * @return array{draw:int,recordsTotal:int,recordsFiltered:int,data:Collection<int,LearningJournal>}
      */
     public function datatable(array $payload, User $user): array
     {
-        $query = ParticipantJournal::query()
+        $query = LearningJournal::query()
             ->with([
-                'participant:id,full_name',
+                'memberProfile:id,full_name',
+                'memberProfile.accountUsers:id,name,username,email,status',
                 'group:id,teacher_id,teacher_user_id,name',
                 'group.teacherUser:id,name',
                 'teacher:id,full_name',
@@ -81,61 +84,64 @@ class JurnalPembinaanService
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    public function studentCardsFor(User $user): Collection
+    public function memberCardsFor(User $user): Collection
     {
-        $visibleGroupIds = null;
-        $participantQuery = Participant::query()
-            ->active()
-            ->orderBy('full_name');
-
-        if ($user->isTeacher()) {
-            $participantIds = $this->guruAssignmentService->visibleParticipantIds($user);
-            $visibleGroupIds = $this->guruAssignmentService->visibleGroupIds($user);
-
-            if ($participantIds === []) {
-                return collect();
-            }
-
-            $participantQuery->whereIn('id', $participantIds);
-        }
-
-        $participants = $participantQuery
+        $visibleGroupIds = $user->isTeacher()
+            ? $this->guruAssignmentService->visibleGroupIds($user)
+            : null;
+        $members = $this->memberUsersQuery($user)
             ->with([
-                'memberships' => function ($query) use ($visibleGroupIds) {
-                    $query->active()
-                        ->with(['group:id,teacher_id,teacher_user_id,name', 'group.teacher:id,full_name', 'group.teacherUser:id,name'])
-                        ->whereHas('group', fn (Builder $query) => $query->active());
+                'memberProfiles' => fn ($profileQuery) => $profileQuery
+                    ->wherePivot('status', UserStatus::Active->value)
+                    ->where('participants.status', UserStatus::Active->value)
+                    ->with([
+                        'memberships' => function ($membershipQuery) use ($visibleGroupIds) {
+                            $membershipQuery->active()
+                                ->with(['group:id,teacher_id,teacher_user_id,name', 'group.teacher:id,full_name', 'group.teacherUser:id,name'])
+                                ->whereHas('group', fn (Builder $groupQuery) => $groupQuery->active());
 
-                    if (is_array($visibleGroupIds)) {
-                        $query->whereIn('group_id', $visibleGroupIds);
-                    }
-                },
+                            if (is_array($visibleGroupIds)) {
+                                $membershipQuery->whereIn('group_id', $visibleGroupIds);
+                            }
+                        },
+                    ]),
             ])
-            ->get(['id', 'full_name', 'gender', 'status']);
+            ->orderBy('name')
+            ->get(['id', 'role_id', 'name', 'username', 'email', 'status']);
 
-        if ($participants->isEmpty()) {
+        if ($members->isEmpty()) {
             return collect();
         }
 
-        $participantIds = $participants->pluck('id')->all();
-        $journals = ParticipantJournal::query()
+        $memberProfileIds = $members
+            ->map(fn (User $member) => $member->memberProfiles->first()?->id)
+            ->filter()
+            ->values()
+            ->all();
+        $journals = LearningJournal::query()
             ->with(['group:id,teacher_id,teacher_user_id,name', 'group.teacherUser:id,name', 'teacher:id,full_name', 'teacherUser:id,name'])
-            ->whereIn('participant_id', $participantIds)
+            ->whereIn('participant_id', $memberProfileIds)
             ->orderByDesc('journal_date')
             ->orderByDesc('id')
             ->get();
         $latestJournals = $journals->unique('participant_id')->keyBy('participant_id');
         $journalCounts = $journals->countBy('participant_id');
 
-        return $participants
-            ->map(function (Participant $participant) use ($latestJournals, $journalCounts) {
-                /** @var ParticipantJournal|null $latestJournal */
-                $latestJournal = $latestJournals->get($participant->id);
-                $memberships = $participant->memberships
+        return $members
+            ->map(function (User $member) use ($latestJournals, $journalCounts) {
+                $memberProfile = $member->memberProfiles->first();
+
+                if (! $memberProfile) {
+                    return null;
+                }
+
+                /** @var LearningJournal|null $latestJournal */
+                $latestJournal = $latestJournals->get($memberProfile->id);
+                $memberships = $memberProfile->memberships
                     ->filter(fn (GroupMember $membership) => $membership->group !== null)
                     ->values();
                 $defaultMembership = $memberships->first();
-                $status = $this->coachingStatusFor($latestJournal?->journal_date);
+                $status = $this->learningNoteStatusFor($latestJournal?->journal_date);
                 $groupLabels = $memberships
                     ->map(fn (GroupMember $membership) => $membership->group?->name)
                     ->filter()
@@ -143,72 +149,73 @@ class JurnalPembinaanService
                     ->values();
 
                 return [
-                    'id' => $participant->id,
-                    'full_name' => $participant->full_name,
-                    'initial' => mb_strtoupper(mb_substr($participant->full_name, 0, 1)),
-                    'gender_label' => $participant->gender?->label() ?? '-',
-                    'status_label' => $participant->status?->label() ?? '-',
+                    'id' => $member->id,
+                    'member_profile_id' => $memberProfile->id,
+                    'full_name' => $member->name,
+                    'username' => $member->username,
+                    'initial' => mb_strtoupper(mb_substr($member->name, 0, 1)),
+                    'gender_label' => $memberProfile->gender?->label() ?? '-',
+                    'status_label' => $member->status?->label() ?? '-',
                     'group_ids' => $memberships->pluck('group_id')->filter()->values()->all(),
                     'group_labels' => $groupLabels->all(),
                     'group_display' => $groupLabels->isNotEmpty() ? $groupLabels->implode(', ') : 'Belum ada halaqoh aktif',
                     'default_group_id' => $defaultMembership?->group_id,
                     'default_group_label' => $defaultMembership?->group?->name,
                     'default_teacher_label' => $defaultMembership?->group?->teacherLabel(),
-                    'current_progress' => $latestJournal?->topic ?: 'Belum ada progress pembinaan',
-                    'current_target' => $latestJournal?->next_target ?: 'Target berikutnya belum ditentukan',
-                    'last_coaching_label' => $this->lastCoachingLabel($latestJournal?->journal_date),
-                    'coaching_status_label' => $status['label'],
-                    'coaching_status_class' => $status['class'],
-                    'journals_count' => (int) ($journalCounts->get($participant->id) ?? 0),
+                    'current_progress' => $latestJournal?->topic ?: 'Belum ada progress catatan belajar',
+                    'last_note_label' => $this->lastLearningNoteLabel($latestJournal?->journal_date),
+                    'learning_note_status_label' => $status['label'],
+                    'learning_note_status_class' => $status['class'],
+                    'journals_count' => (int) ($journalCounts->get($memberProfile->id) ?? 0),
                 ];
             })
+            ->filter()
             ->values();
     }
 
     /**
-     * @return Collection<int, Participant>
+     * @return Collection<int, User>
      */
-    public function participantsForFilter(User $user): Collection
+    public function membersForFilter(User $user): Collection
     {
-        if (! $user->isTeacher()) {
-            return Participant::query()->active()->orderBy('full_name')->get(['id', 'full_name']);
-        }
-
-        $participantIds = $this->guruAssignmentService->visibleParticipantIds($user);
-
-        return Participant::query()
-            ->active()
-            ->whereIn('id', $participantIds)
-            ->orderBy('full_name')
-            ->get(['id', 'full_name']);
+        return $this->memberUsersQuery($user)
+            ->orderBy('name')
+            ->get(['id', 'role_id', 'name', 'username', 'email', 'status']);
     }
 
     /**
-     * @return Collection<int, Participant>
+     * @return Collection<int, User>
      */
-    public function participantsForGroup(Group $group, User $user, ?string $journalDate = null): Collection
+    public function membersForGroup(Group $group, User $user, ?string $journalDate = null): Collection
     {
         $this->ensureGroupAccessible($group, $user);
 
-        return $this->eligibleParticipants($group, $journalDate ?: now()->toDateString());
+        return $this->eligibleMembers($group, $journalDate ?: now()->toDateString());
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function store(array $data, User $user): ParticipantJournal
+    public function store(array $data, User $user): LearningJournal
     {
+        $memberReferenceField = $this->memberReferenceField($data);
+        $data = $this->normalizeMemberReference($data);
         $group = Group::query()->with(['teacher', 'teacherUser'])->findOrFail($data['group_id']);
         $teacherUserId = $this->guruAssignmentService->teacherUserIdForWork($group, $user);
         $teacherId = $this->guruAssignmentService->legacyTeacherIdForWork($group, $user);
 
-        $this->ensureParticipantBelongsToGroup($group, (int) $data['participant_id'], $data['journal_date']);
+        $this->ensureMemberBelongsToGroup(
+            $group,
+            (int) $data['participant_id'],
+            $data['journal_date'],
+            $memberReferenceField,
+        );
 
         $data['teacher_id'] = $teacherId;
         $data['teacher_user_id'] = $teacherUserId;
-        $journal = ParticipantJournal::query()->create($data);
+        $journal = LearningJournal::query()->create($data);
 
-        Log::info('Tambah Jurnal Pembinaan.', [
+        Log::info('Tambah Catatan Belajar.', [
             'participant_journal_id' => $journal->id,
             'participant_id' => $journal->participant_id,
             'group_id' => $journal->group_id,
@@ -217,17 +224,24 @@ class JurnalPembinaanService
             'journal_date' => $journal->journal_date?->toDateString(),
         ]);
 
-        return $journal->loadMissing('participant', 'group.teacher', 'group.teacherUser', 'teacher', 'teacherUser');
+        return $journal->loadMissing('memberProfile.accountUsers', 'group.teacher', 'group.teacherUser', 'teacher', 'teacherUser');
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(ParticipantJournal $journal, array $data, User $user): ParticipantJournal
+    public function update(LearningJournal $journal, array $data, User $user): LearningJournal
     {
+        $memberReferenceField = $this->memberReferenceField($data);
+        $data = $this->normalizeMemberReference($data);
         $group = Group::query()->with(['teacher', 'teacherUser'])->findOrFail($data['group_id']);
 
-        $this->ensureParticipantBelongsToGroup($group, (int) $data['participant_id'], $data['journal_date']);
+        $this->ensureMemberBelongsToGroup(
+            $group,
+            (int) $data['participant_id'],
+            $data['journal_date'],
+            $memberReferenceField,
+        );
 
         if ($user->isTeacher()) {
             $data['teacher_user_id'] = $this->guruAssignmentService->teacherUserIdForWork($group, $user);
@@ -241,7 +255,7 @@ class JurnalPembinaanService
 
         $journal->update($data);
 
-        Log::info('Edit Jurnal Pembinaan.', [
+        Log::info('Edit Catatan Belajar.', [
             'participant_journal_id' => $journal->id,
             'participant_id' => $journal->participant_id,
             'group_id' => $journal->group_id,
@@ -250,7 +264,7 @@ class JurnalPembinaanService
             'journal_date' => $journal->journal_date?->toDateString(),
         ]);
 
-        return $journal->refresh()->loadMissing('participant', 'group.teacher', 'group.teacherUser', 'teacher', 'teacherUser');
+        return $journal->refresh()->loadMissing('memberProfile.accountUsers', 'group.teacher', 'group.teacherUser', 'teacher', 'teacherUser');
     }
 
     private function applyVisibility(Builder $query, User $user): void
@@ -259,15 +273,15 @@ class JurnalPembinaanService
             return;
         }
 
-        $participantIds = $this->guruAssignmentService->visibleParticipantIds($user);
+        $memberProfileIds = $this->guruAssignmentService->visibleMemberProfileIds($user);
 
-        if ($participantIds === []) {
+        if ($memberProfileIds === []) {
             $query->whereRaw('1 = 0');
 
             return;
         }
 
-        $query->whereIn('participant_id', $participantIds);
+        $query->whereIn('participant_id', $memberProfileIds);
     }
 
     /**
@@ -281,7 +295,11 @@ class JurnalPembinaanService
             $query->where(function (Builder $query) use ($search) {
                 $query->where('topic', 'like', "%{$search}%")
                     ->orWhere('next_target', 'like', "%{$search}%")
-                    ->orWhereHas('participant', fn (Builder $query) => $query->where('full_name', 'like', "%{$search}%"))
+                    ->orWhereHas('memberProfile.accountUsers', fn (Builder $memberQuery) => $memberQuery
+                        ->where('name', 'like', "%{$search}%")
+                        ->orWhere('username', 'like', "%{$search}%"))
+                    ->orWhereHas('memberProfile', fn (Builder $profileQuery) => $profileQuery
+                        ->where('full_name', 'like', "%{$search}%"))
                     ->orWhereHas('group', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
                     ->orWhereHas('teacher', fn (Builder $query) => $query->where('full_name', 'like', "%{$search}%"))
                     ->orWhereHas('teacherUser', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"));
@@ -294,10 +312,13 @@ class JurnalPembinaanService
             $query->where('group_id', (int) $groupId);
         }
 
-        $participantId = $payload['participant_id'] ?? null;
+        $userId = $payload['user_id'] ?? null;
 
-        if (is_numeric($participantId)) {
-            $query->where('participant_id', (int) $participantId);
+        if (is_numeric($userId)) {
+            $query->whereHas('memberProfile.accountUsers', fn (Builder $memberQuery) => $memberQuery
+                ->whereKey((int) $userId));
+        } elseif (is_numeric($payload['participant_id'] ?? null)) {
+            $query->where('participant_id', (int) $payload['participant_id']);
         }
 
         $dateFrom = $payload['date_from'] ?? null;
@@ -342,11 +363,16 @@ class JurnalPembinaanService
         }
     }
 
-    private function ensureParticipantBelongsToGroup(Group $group, int $participantId, string $journalDate): void
+    private function ensureMemberBelongsToGroup(
+        Group $group,
+        int $memberProfileId,
+        string $journalDate,
+        string $memberReferenceField,
+    ): void
     {
         $exists = GroupMember::query()
             ->where('group_id', $group->id)
-            ->where('participant_id', $participantId)
+            ->where('participant_id', $memberProfileId)
             ->whereDate('joined_at', '<=', $journalDate)
             ->where(function (Builder $query) use ($journalDate) {
                 $query->whereNull('left_at')
@@ -359,35 +385,123 @@ class JurnalPembinaanService
         }
 
         throw ValidationException::withMessages([
-            'participant_id' => 'Peserta harus menjadi anggota halaqoh pada tanggal jurnal.',
+            $memberReferenceField => 'User harus menjadi anggota halaqoh pada tanggal catatan.',
         ]);
     }
 
     /**
-     * @return Collection<int, Participant>
+     * @param  array<string, mixed>  $data
      */
-    private function eligibleParticipants(Group $group, string $journalDate): Collection
+    private function memberReferenceField(array $data): string
     {
-        return GroupMember::query()
-            ->with('participant:id,full_name')
-            ->where('group_id', $group->id)
+        return ! empty($data['user_id']) ? 'user_id' : 'participant_id';
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeMemberReference(array $data): array
+    {
+        if (! empty($data['user_id'])) {
+            $member = User::query()
+                ->active()
+                ->whereHas('role', fn (Builder $roleQuery) => $roleQuery
+                    ->where('code', RoleCode::Member->value))
+                ->find((int) $data['user_id']);
+            $memberProfile = $member ? $this->memberAccountService->profileFor($member) : null;
+
+            if (! $memberProfile) {
+                throw ValidationException::withMessages([
+                    'user_id' => 'User tidak valid atau belum memiliki profil operasional.',
+                ]);
+            }
+
+            $data['participant_id'] = $memberProfile->id;
+        }
+
+        unset($data['user_id']);
+
+        return $data;
+    }
+
+    /**
+     * @return Builder<User>
+     */
+    private function memberUsersQuery(User $user): Builder
+    {
+        $query = User::query()
+            ->active()
+            ->whereHas('role', fn (Builder $roleQuery) => $roleQuery
+                ->where('code', RoleCode::Member->value))
+            ->whereHas('memberProfiles', fn (Builder $profileQuery) => $profileQuery
+                ->where('participant_teacher_user.status', UserStatus::Active->value)
+                ->where('participants.status', UserStatus::Active->value));
+
+        if (! $user->isTeacher()) {
+            return $query;
+        }
+
+        $memberProfileIds = $this->guruAssignmentService->visibleMemberProfileIds($user);
+
+        if ($memberProfileIds === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('memberProfiles', fn (Builder $profileQuery) => $profileQuery
+            ->whereIn('participants.id', $memberProfileIds)
+            ->where('participant_teacher_user.status', UserStatus::Active->value));
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    private function eligibleMembers(Group $group, string $journalDate): Collection
+    {
+        $memberProfileIds = $this->eligibleMemberProfileIds($group, $journalDate);
+
+        if ($memberProfileIds->isEmpty()) {
+            return collect();
+        }
+
+        return User::query()
+            ->active()
+            ->whereHas('role', fn (Builder $roleQuery) => $roleQuery
+                ->where('code', RoleCode::Member->value))
+            ->whereHas('memberProfiles', fn (Builder $profileQuery) => $profileQuery
+                ->whereIn('participants.id', $memberProfileIds)
+                ->where('participant_teacher_user.status', UserStatus::Active->value))
+            ->with([
+                'memberProfiles' => fn ($profileQuery) => $profileQuery
+                    ->whereIn('participants.id', $memberProfileIds)
+                    ->wherePivot('status', UserStatus::Active->value),
+            ])
+            ->orderBy('name')
+            ->get(['id', 'role_id', 'name', 'username', 'email', 'status']);
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    private function eligibleMemberProfileIds(Group $group, string $journalDate): Collection
+    {
+        return $group->memberships()
             ->whereDate('joined_at', '<=', $journalDate)
             ->where(function (Builder $query) use ($journalDate) {
                 $query->whereNull('left_at')
                     ->orWhereDate('left_at', '>=', $journalDate);
             })
-            ->whereHas('participant', fn (Builder $query) => $query->active())
-            ->get()
-            ->pluck('participant')
-            ->filter()
-            ->sortBy('full_name')
+            ->whereHas('memberProfile', fn (Builder $profileQuery) => $profileQuery->active())
+            ->pluck('participant_id')
+            ->map(fn (int $id) => (int) $id)
+            ->unique()
             ->values();
     }
 
-    private function lastCoachingLabel(?Carbon $date): string
+    private function lastLearningNoteLabel(?Carbon $date): string
     {
         if (! $date) {
-            return 'Belum pernah dibina';
+            return 'Belum pernah dicatat';
         }
 
         $days = (int) $date->copy()->startOfDay()->diffInDays(now()->startOfDay());
@@ -402,11 +516,11 @@ class JurnalPembinaanService
     /**
      * @return array{label:string,class:string}
      */
-    private function coachingStatusFor(?Carbon $date): array
+    private function learningNoteStatusFor(?Carbon $date): array
     {
         if (! $date) {
             return [
-                'label' => 'Belum Dibina',
+                'label' => 'Belum Dicatat',
                 'class' => 'bg-amber-50 text-amber-800 ring-amber-600/15',
             ];
         }
@@ -415,14 +529,14 @@ class JurnalPembinaanService
 
         if ($days === 0) {
             return [
-                'label' => 'Dibina Hari Ini',
+                'label' => 'Dicatat Hari Ini',
                 'class' => 'bg-emerald-50 text-emerald-800 ring-emerald-600/15',
             ];
         }
 
         if ($days <= 7) {
             return [
-                'label' => 'Aktif Dibina',
+                'label' => 'Aktif Dicatat',
                 'class' => 'bg-sky-50 text-sky-800 ring-sky-600/15',
             ];
         }

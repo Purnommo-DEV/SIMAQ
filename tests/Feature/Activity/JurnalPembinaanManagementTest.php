@@ -6,9 +6,9 @@ use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\Participant;
-use App\Models\ParticipantJournal;
-use App\Models\ParticipantTeacherAssignment;
+use App\Models\MemberProfile;
+use App\Models\LearningJournal;
+use App\Models\MemberTeacherAssignment;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Services\GuruAssignmentService;
@@ -23,14 +23,14 @@ class JurnalPembinaanManagementTest extends TestCase
     public function test_admin_can_view_jurnal_pembinaan_index(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
-        $participant = Participant::factory()->create(['full_name' => 'Ahmad Peserta']);
+        $participant = $this->createMemberProfile(['full_name' => 'Ahmad Anggota']);
         Group::factory()->create(['name' => 'Halaqoh Jurnal A']);
 
         $this->actingAs($admin)
             ->get(route('jurnal-pembinaan.index'))
             ->assertOk()
-            ->assertSee('Catatan Belajar Peserta')
-            ->assertSee('Ahmad Peserta')
+            ->assertSee('Catatan Belajar Anggota')
+            ->assertSee('Ahmad Anggota')
             ->assertSee('Halaqoh Jurnal A')
             ->assertSee('Tambah Catatan');
     }
@@ -48,8 +48,8 @@ class JurnalPembinaanManagementTest extends TestCase
             'teacher_id' => $otherTeacher->id,
             'name' => 'Halaqoh Lain',
         ]);
-        $ownParticipant = Participant::factory()->create(['full_name' => 'Peserta Sendiri']);
-        $otherParticipant = Participant::factory()->create(['full_name' => 'Peserta Lain']);
+        $ownParticipant = $this->createMemberProfile(['full_name' => 'Anggota Sendiri']);
+        $otherParticipant = $this->createMemberProfile(['full_name' => 'Anggota Lain']);
 
         GroupMember::factory()->create([
             'group_id' => $ownGroup->id,
@@ -64,17 +64,17 @@ class JurnalPembinaanManagementTest extends TestCase
             ->get(route('jurnal-pembinaan.index'))
             ->assertOk()
             ->assertSee('Halaqoh Sendiri')
-            ->assertSee('Peserta Sendiri')
+            ->assertSee('Anggota Sendiri')
             ->assertDontSee('Halaqoh Lain')
-            ->assertDontSee('Peserta Lain');
+            ->assertDontSee('Anggota Lain');
     }
 
-    public function test_jurnal_index_renders_one_student_card_per_participant(): void
+    public function test_jurnal_index_renders_one_learning_card_per_member_user(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $firstTeacher = Teacher::factory()->create(['full_name' => 'Ustadz Pertama']);
         $secondTeacher = Teacher::factory()->create(['full_name' => 'Ustadz Kedua']);
-        $participant = Participant::factory()->create(['full_name' => 'Ahmad Multi Guru']);
+        $participant = $this->createMemberProfile(['full_name' => 'Ahmad Multi Guru']);
         $firstGroup = Group::factory()->create([
             'teacher_id' => $firstTeacher->id,
             'name' => 'Halaqoh Pertama',
@@ -93,13 +93,13 @@ class JurnalPembinaanManagementTest extends TestCase
             'participant_id' => $participant->id,
         ]);
 
-        ParticipantJournal::factory()->create([
+        LearningJournal::factory()->create([
             'participant_id' => $participant->id,
             'group_id' => $firstGroup->id,
             'teacher_id' => $firstTeacher->id,
             'topic' => 'Progress Guru Pertama',
         ]);
-        ParticipantJournal::factory()->create([
+        LearningJournal::factory()->create([
             'participant_id' => $participant->id,
             'group_id' => $secondGroup->id,
             'teacher_id' => $secondTeacher->id,
@@ -109,11 +109,11 @@ class JurnalPembinaanManagementTest extends TestCase
         $response = $this->actingAs($admin)
             ->get(route('jurnal-pembinaan.index'))
             ->assertOk()
-            ->assertSee('Satu Peserta, Satu Kartu')
+            ->assertSee('Satu User, Satu Kartu')
             ->assertSee('Ahmad Multi Guru')
             ->assertSee('2 catatan');
 
-        $this->assertSame(1, substr_count($response->getContent(), 'data-student-coaching-card'));
+        $this->assertSame(1, substr_count($response->getContent(), 'data-member-learning-card'));
     }
 
     public function test_participant_journals_table_has_required_columns(): void
@@ -127,13 +127,13 @@ class JurnalPembinaanManagementTest extends TestCase
         $this->assertTrue(Schema::hasColumn('participant_journals', 'next_target'));
     }
 
-    public function test_teacher_can_load_participants_for_own_group(): void
+    public function test_teacher_can_load_members_for_own_group(): void
     {
         $teacher = Teacher::factory()->create();
         $teacherUser = User::factory()->forTeacher($teacher)->create();
         $group = Group::factory()->create(['teacher_id' => $teacher->id]);
-        $activeParticipant = Participant::factory()->create(['full_name' => 'Ahmad Aktif']);
-        $futureParticipant = Participant::factory()->create(['full_name' => 'Belum Bergabung']);
+        [$activeMember, $activeParticipant] = $this->createMember(['full_name' => 'Ahmad Aktif']);
+        [$futureMember, $futureParticipant] = $this->createMember(['full_name' => 'Belum Bergabung']);
 
         GroupMember::factory()->create([
             'group_id' => $group->id,
@@ -147,25 +147,32 @@ class JurnalPembinaanManagementTest extends TestCase
         ]);
 
         $this->actingAs($teacherUser)
-            ->getJson(route('jurnal-pembinaan.participants', $group).'?'.http_build_query(['journal_date' => '2026-07-04']))
+            ->getJson(route('jurnal-pembinaan.members', $group).'?'.http_build_query(['journal_date' => '2026-07-04']))
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonCount(1, 'data.participants')
-            ->assertJsonFragment(['full_name' => 'Ahmad Aktif'])
-            ->assertJsonMissing(['full_name' => 'Belum Bergabung']);
+            ->assertJsonCount(1, 'data.members')
+            ->assertJsonFragment([
+                'id' => $activeMember->id,
+                'full_name' => 'Ahmad Aktif',
+                'member_profile_id' => $activeParticipant->id,
+            ])
+            ->assertJsonMissing([
+                'id' => $futureMember->id,
+                'full_name' => 'Belum Bergabung',
+            ]);
     }
 
     public function test_admin_can_load_jurnal_pembinaan_datatable(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $teacher = Teacher::factory()->create(['full_name' => 'Ustadz Ali']);
-        $participant = Participant::factory()->create(['full_name' => 'Ahmad Peserta']);
+        $participant = MemberProfile::factory()->create(['full_name' => 'Ahmad Peserta']);
         $group = Group::factory()->create([
             'teacher_id' => $teacher->id,
             'name' => 'Halaqoh Ikhwan A',
         ]);
 
-        ParticipantJournal::factory()->create([
+        LearningJournal::factory()->create([
             'participant_id' => $participant->id,
             'group_id' => $group->id,
             'teacher_id' => $teacher->id,
@@ -173,7 +180,7 @@ class JurnalPembinaanManagementTest extends TestCase
             'topic' => 'Adab Majelis',
             'next_target' => 'Murajaah pekan depan',
         ]);
-        ParticipantJournal::factory()->create([
+        LearningJournal::factory()->create([
             'journal_date' => '2026-08-01',
             'topic' => 'Materi Lain',
         ]);
@@ -213,8 +220,8 @@ class JurnalPembinaanManagementTest extends TestCase
         $teacherUser = User::factory()->forTeacher($teacher)->create();
         $ownGroup = Group::factory()->create(['teacher_id' => $teacher->id]);
         $otherGroup = Group::factory()->create(['teacher_id' => $otherTeacher->id, 'name' => 'Halaqoh Lain']);
-        $visibleParticipant = Participant::factory()->create(['full_name' => 'Ahmad Terlihat']);
-        $hiddenParticipant = Participant::factory()->create(['full_name' => 'Budi Tersembunyi']);
+        $visibleParticipant = MemberProfile::factory()->create(['full_name' => 'Ahmad Terlihat']);
+        $hiddenParticipant = MemberProfile::factory()->create(['full_name' => 'Budi Tersembunyi']);
 
         GroupMember::factory()->create([
             'group_id' => $ownGroup->id,
@@ -225,13 +232,13 @@ class JurnalPembinaanManagementTest extends TestCase
             'participant_id' => $hiddenParticipant->id,
         ]);
 
-        ParticipantJournal::factory()->create([
+        LearningJournal::factory()->create([
             'participant_id' => $visibleParticipant->id,
             'group_id' => $otherGroup->id,
             'teacher_id' => $otherTeacher->id,
             'topic' => 'Jurnal Guru Lain',
         ]);
-        ParticipantJournal::factory()->create([
+        LearningJournal::factory()->create([
             'participant_id' => $hiddenParticipant->id,
             'group_id' => $otherGroup->id,
             'teacher_id' => $otherTeacher->id,
@@ -277,8 +284,8 @@ class JurnalPembinaanManagementTest extends TestCase
             'teacher_id' => $otherTeacherId,
             'teacher_user_id' => $otherTeacherUser->id,
         ]);
-        $participant = Participant::factory()->create(['full_name' => 'Peserta Multi Guru']);
-        $hiddenParticipant = Participant::factory()->create(['full_name' => 'Peserta Tidak Assigned']);
+        $participant = MemberProfile::factory()->create(['full_name' => 'Peserta Multi Guru']);
+        $hiddenParticipant = MemberProfile::factory()->create(['full_name' => 'Peserta Tidak Assigned']);
 
         GroupMember::factory()->create([
             'group_id' => $ownGroup->id,
@@ -291,34 +298,34 @@ class JurnalPembinaanManagementTest extends TestCase
             'joined_at' => '2026-07-01',
         ]);
 
-        ParticipantTeacherAssignment::query()->create([
+        MemberTeacherAssignment::query()->create([
             'participant_id' => $participant->id,
             'user_id' => $teacherUser->id,
             'assigned_at' => '2026-07-01',
             'status' => UserStatus::Active->value,
         ]);
-        ParticipantTeacherAssignment::query()->create([
+        MemberTeacherAssignment::query()->create([
             'participant_id' => $participant->id,
             'user_id' => $otherTeacherUser->id,
             'assigned_at' => '2026-07-01',
             'status' => UserStatus::Active->value,
         ]);
 
-        $ownJournal = ParticipantJournal::factory()->create([
+        $ownJournal = LearningJournal::factory()->create([
             'participant_id' => $participant->id,
             'group_id' => $ownGroup->id,
             'teacher_id' => $teacherId,
             'teacher_user_id' => $teacherUser->id,
             'topic' => 'Catatan Sendiri',
         ]);
-        $otherJournal = ParticipantJournal::factory()->create([
+        $otherJournal = LearningJournal::factory()->create([
             'participant_id' => $participant->id,
             'group_id' => $otherGroup->id,
             'teacher_id' => $otherTeacherId,
             'teacher_user_id' => $otherTeacherUser->id,
             'topic' => 'History Guru Lain',
         ]);
-        ParticipantJournal::factory()->create([
+        LearningJournal::factory()->create([
             'participant_id' => $hiddenParticipant->id,
             'topic' => 'History Tidak Terlihat',
         ]);
@@ -388,7 +395,7 @@ class JurnalPembinaanManagementTest extends TestCase
         $teacher = Teacher::factory()->create();
         $teacherUser = User::factory()->forTeacher($teacher)->create();
         $group = Group::factory()->create(['teacher_id' => $teacher->id, 'name' => 'Halaqoh Pagi']);
-        $participant = Participant::factory()->create(['full_name' => 'Ahmad']);
+        $participant = MemberProfile::factory()->create(['full_name' => 'Ahmad']);
 
         GroupMember::factory()->create([
             'group_id' => $group->id,
@@ -407,10 +414,10 @@ class JurnalPembinaanManagementTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('message', 'Jurnal pembinaan berhasil disimpan.')
+            ->assertJsonPath('message', 'Catatan belajar berhasil disimpan.')
             ->assertJsonPath('data.journal.teacher_id', $teacher->id);
 
-        $journal = ParticipantJournal::query()->where('participant_id', $participant->id)->firstOrFail();
+        $journal = LearningJournal::query()->where('participant_id', $participant->id)->firstOrFail();
 
         $this->assertSame('2026-07-04', $journal->journal_date?->format('Y-m-d'));
         $this->assertDatabaseHas('participant_journals', [
@@ -425,7 +432,7 @@ class JurnalPembinaanManagementTest extends TestCase
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $group = Group::factory()->inactive()->create();
-        $participant = Participant::factory()->inactive()->create();
+        $participant = MemberProfile::factory()->inactive()->create();
 
         $this->actingAs($admin)
             ->postJson(route('jurnal-pembinaan.store'), [
@@ -444,7 +451,7 @@ class JurnalPembinaanManagementTest extends TestCase
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $group = Group::factory()->create();
-        $outsideParticipant = Participant::factory()->create();
+        $outsideParticipant = MemberProfile::factory()->create();
 
         $this->actingAs($admin)
             ->postJson(route('jurnal-pembinaan.store'), [
@@ -466,8 +473,8 @@ class JurnalPembinaanManagementTest extends TestCase
             'teacher_id' => $teacher->id,
             'name' => 'Halaqoh Lama',
         ]);
-        $participant = Participant::factory()->create(['full_name' => 'Ahmad']);
-        $journal = ParticipantJournal::factory()->create([
+        $participant = MemberProfile::factory()->create(['full_name' => 'Ahmad']);
+        $journal = LearningJournal::factory()->create([
             'participant_id' => $participant->id,
             'group_id' => $group->id,
             'teacher_id' => $teacher->id,
@@ -517,8 +524,8 @@ class JurnalPembinaanManagementTest extends TestCase
         $teacherUser = User::factory()->forTeacher($teacher)->create();
         $ownGroup = Group::factory()->create(['teacher_id' => $teacher->id]);
         $otherGroup = Group::factory()->create(['teacher_id' => $otherTeacher->id]);
-        $participant = Participant::factory()->create();
-        $journal = ParticipantJournal::factory()->create([
+        $participant = MemberProfile::factory()->create();
+        $journal = LearningJournal::factory()->create([
             'participant_id' => $participant->id,
             'group_id' => $otherGroup->id,
             'teacher_id' => $otherTeacher->id,
@@ -552,7 +559,7 @@ class JurnalPembinaanManagementTest extends TestCase
     public function test_admin_cannot_delete_permanent_journal(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
-        $journal = ParticipantJournal::factory()->create();
+        $journal = LearningJournal::factory()->create();
 
         $this->actingAs($admin)
             ->deleteJson(route('jurnal-pembinaan.destroy', $journal))

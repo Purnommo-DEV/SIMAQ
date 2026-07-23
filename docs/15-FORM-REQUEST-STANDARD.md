@@ -22,7 +22,7 @@ modul SIMAQ.
 
 StoreGuruRequest UpdateGuruRequest
 
-StorePesertaRequest UpdatePesertaRequest
+StoreUserRequest UpdateUserRequest
 
 Gunakan pemisahan Store dan Update apabila aturan berbeda.
 
@@ -79,7 +79,7 @@ Gunakan pesan yang ramah pengguna.
 
 Contoh:
 
-Nama peserta wajib diisi.
+Nama User wajib diisi.
 
 Nomor HP tidak valid.
 

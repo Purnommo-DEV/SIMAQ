@@ -31,9 +31,9 @@ class GroupMember extends Model
         ];
     }
 
-    public function participant(): BelongsTo
+    public function memberProfile(): BelongsTo
     {
-        return $this->belongsTo(Participant::class);
+        return $this->belongsTo(MemberProfile::class, 'participant_id');
     }
 
     public function group(): BelongsTo

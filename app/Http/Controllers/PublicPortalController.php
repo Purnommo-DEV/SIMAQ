@@ -2,9 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ParticipantGender;
+use App\Enums\MemberGender;
 use App\Helpers\AjaxResponse;
-use App\Http\Requests\LookupPublicLearningHistoryRequest;
 use App\Http\Requests\StorePublicRegistrationRequest;
 use App\Services\PublicPortalService;
 use Illuminate\Http\JsonResponse;
@@ -28,18 +27,11 @@ class PublicPortalController extends Controller
         ]);
     }
 
-    public function halaqoh(): View
-    {
-        return view('public.halaqoh', [
-            'halaqohGroups' => $this->publicPortalService->halaqohDirectory(),
-        ]);
-    }
-
     public function registration(): View
     {
         return view('public.registration', [
             'groups' => $this->publicPortalService->registrationGroups(),
-            'genders' => ParticipantGender::cases(),
+            'genders' => MemberGender::cases(),
         ]);
     }
 
@@ -49,18 +41,6 @@ class PublicPortalController extends Controller
 
         return AjaxResponse::success('Pendaftaran berhasil disimpan.', [
             'registration' => $registration,
-        ]);
-    }
-
-    public function history(): View
-    {
-        return view('public.history');
-    }
-
-    public function lookupHistory(LookupPublicLearningHistoryRequest $request): JsonResponse
-    {
-        return AjaxResponse::success('Riwayat belajar berhasil ditemukan.', [
-            'history' => $this->publicPortalService->lookupLearningHistory($request->validated()),
         ]);
     }
 

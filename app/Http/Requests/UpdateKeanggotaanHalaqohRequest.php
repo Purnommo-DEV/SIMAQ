@@ -19,8 +19,16 @@ class UpdateKeanggotaanHalaqohRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'user_id' => [
+                'required_without:participant_id',
+                'nullable',
+                Rule::exists('users', 'id')
+                    ->whereNull('deleted_at')
+                    ->where('status', UserStatus::Active->value),
+            ],
             'participant_id' => [
-                'required',
+                'required_without:user_id',
+                'nullable',
                 Rule::exists('participants', 'id')
                     ->whereNull('deleted_at')
                     ->where('status', UserStatus::Active->value),
@@ -43,8 +51,10 @@ class UpdateKeanggotaanHalaqohRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'participant_id.required' => 'Peserta wajib dipilih.',
-            'participant_id.exists' => 'Peserta tidak valid atau tidak aktif.',
+            'user_id.required_without' => 'User wajib dipilih.',
+            'user_id.exists' => 'User tidak valid atau tidak aktif.',
+            'participant_id.required_without' => 'User wajib dipilih.',
+            'participant_id.exists' => 'Profil operasional User tidak valid.',
             'group_id.required' => 'Halaqoh wajib dipilih.',
             'group_id.exists' => 'Halaqoh tidak valid atau tidak aktif.',
             'joined_at.required' => 'Tanggal bergabung wajib diisi.',
@@ -61,7 +71,8 @@ class UpdateKeanggotaanHalaqohRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'participant_id' => 'Peserta',
+            'user_id' => 'User',
+            'participant_id' => 'Profil Operasional',
             'group_id' => 'Halaqoh',
             'joined_at' => 'Tanggal Bergabung',
             'left_at' => 'Tanggal Keluar',

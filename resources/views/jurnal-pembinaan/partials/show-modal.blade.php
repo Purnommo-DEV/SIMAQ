@@ -1,8 +1,8 @@
-<x-modal id="jurnal-pembinaan-show-modal" title="Detail Catatan Belajar Peserta" size="max-w-3xl">
+<x-modal id="jurnal-pembinaan-show-modal" title="Detail Catatan Belajar Anggota" size="max-w-3xl">
     <div class="space-y-5">
         <div class="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-700 to-teal-700 p-5 text-white shadow-xl shadow-emerald-950/16">
-            <p class="text-xs font-black uppercase text-emerald-100/80">Peserta</p>
-            <p class="mt-1 break-words text-2xl font-black" data-jurnal-pembinaan-show="participant_label">-</p>
+            <p class="text-xs font-black uppercase text-emerald-100/80">Anggota</p>
+            <p class="mt-1 break-words text-2xl font-black" data-jurnal-pembinaan-show="member_label">-</p>
             <div class="mt-4 flex flex-wrap gap-2 text-xs font-black">
                 <span class="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 ring-1 ring-white/15">
                     <i data-lucide="calendar-days" class="h-3.5 w-3.5"></i>

@@ -10,7 +10,7 @@ use App\Http\Requests\UpdateAbsensiRequest;
 use App\Models\AttendanceDetail;
 use App\Models\AttendanceSession;
 use App\Models\Group;
-use App\Models\Participant;
+use App\Models\User;
 use App\Services\AbsensiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,10 +53,12 @@ class AbsensiController extends Controller
 
         $members = $this->absensiService->membersForGroup($group, $request->user(), $request->string('meeting_date')->toString());
 
-        return AjaxResponse::success('Peserta halaqoh berhasil dimuat.', [
-            'members' => $members->map(fn (Participant $participant) => [
-                'id' => $participant->id,
-                'full_name' => $participant->full_name,
+        return AjaxResponse::success('Anggota halaqoh berhasil dimuat.', [
+            'members' => $members->map(fn (User $member) => [
+                'id' => $member->id,
+                'name' => $member->name,
+                'full_name' => $member->name,
+                'member_profile_id' => $member->memberProfiles->first()?->id,
             ])->values(),
         ]);
     }
@@ -75,7 +77,7 @@ class AbsensiController extends Controller
         Gate::authorize('view', $attendanceSession);
 
         return AjaxResponse::success('Detail absensi berhasil dimuat.', [
-            'attendance' => $this->attendancePayload($attendanceSession->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.participant')),
+            'attendance' => $this->attendancePayload($attendanceSession->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.memberProfile.accountUsers')),
         ]);
     }
 
@@ -127,7 +129,7 @@ class AbsensiController extends Controller
      */
     private function attendancePayload(AttendanceSession $attendanceSession): array
     {
-        $attendanceSession->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.participant');
+        $attendanceSession->loadMissing('group.teacher', 'group.teacherUser', 'teacher', 'teacherUser', 'details.memberProfile.accountUsers');
 
         return [
             'id' => $attendanceSession->id,
@@ -141,14 +143,23 @@ class AbsensiController extends Controller
             'topic' => $attendanceSession->topic,
             'notes' => $attendanceSession->notes,
             'details' => $attendanceSession->details
-                ->sortBy(fn (AttendanceDetail $detail) => $detail->participant?->full_name)
-                ->map(fn (AttendanceDetail $detail) => [
-                    'participant_id' => $detail->participant_id,
-                    'participant_label' => $detail->participant?->full_name,
-                    'status' => $detail->status?->value,
-                    'status_label' => $detail->status?->label(),
-                    'remark' => $detail->remark,
-                ])->values(),
+                ->map(function (AttendanceDetail $detail) {
+                    $member = $detail->memberProfile?->accountUsers->first();
+                    $memberLabel = $member?->name ?? $detail->memberProfile?->full_name;
+
+                    return [
+                        'user_id' => $member?->id,
+                        'member_profile_id' => $detail->participant_id,
+                        'member_label' => $memberLabel,
+                        'participant_id' => $detail->participant_id,
+                        'participant_label' => $memberLabel,
+                        'status' => $detail->status?->value,
+                        'status_label' => $detail->status?->label(),
+                        'remark' => $detail->remark,
+                    ];
+                })
+                ->sortBy('member_label')
+                ->values(),
             'created_at' => $attendanceSession->created_at?->format('d/m/Y H:i'),
             'updated_at' => $attendanceSession->updated_at?->format('d/m/Y H:i'),
         ];
