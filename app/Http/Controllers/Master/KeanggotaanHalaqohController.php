@@ -9,7 +9,6 @@ use App\Http\Requests\StoreKeanggotaanHalaqohRequest;
 use App\Http\Requests\UpdateKeanggotaanHalaqohRequest;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\Participant;
 use App\Services\KeanggotaanHalaqohService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,10 +24,14 @@ class KeanggotaanHalaqohController extends Controller
     public function index(): View
     {
         Gate::authorize('viewAny', GroupMember::class);
+        $membershipCandidates = $this->keanggotaanHalaqohService->membershipCandidates();
 
         return view('keanggotaan-halaqoh.index', [
             'statuses' => UserStatus::cases(),
-            'participants' => Participant::query()->active()->orderBy('full_name')->get(['id', 'full_name']),
+            'membershipCandidates' => $membershipCandidates,
+            'participantAccounts' => $membershipCandidates
+                ->where('assignable', true)
+                ->values(),
             'groups' => Group::query()->with(['teacher:id,full_name', 'teacherUser:id,name'])->active()->orderBy('name')->get(['id', 'teacher_id', 'teacher_user_id', 'name']),
         ]);
     }

@@ -24,6 +24,10 @@ class RoleSeeder extends Seeder
                 'name' => RoleCode::Teacher->label(),
                 'description' => 'Mengelola absensi dan jurnal pembinaan halaqoh.',
             ],
+            RoleCode::Participant->value => [
+                'name' => RoleCode::Participant->label(),
+                'description' => 'Mengakses halaqah, jadwal, dan riwayat belajar milik sendiri.',
+            ],
         ];
 
         foreach ($roles as $code => $attributes) {

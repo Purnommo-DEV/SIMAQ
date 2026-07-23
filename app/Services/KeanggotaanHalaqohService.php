@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\GroupMember;
+use App\Models\Participant;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -15,6 +18,72 @@ class KeanggotaanHalaqohService
     public function __construct(
         private readonly GuruAssignmentService $guruAssignmentService,
     ) {}
+
+    /**
+     * User is the management source while Participant remains the operational
+     * profile required by memberships, attendance, journals, and reports.
+     *
+     * @return Collection<int, array{
+     *     user_id:int|null,
+     *     participant_id:int,
+     *     name:string,
+     *     username:string|null,
+     *     email:string|null,
+     *     phone:string|null,
+     *     gender:string|null,
+     *     gender_label:string,
+     *     latest_topic:string|null,
+     *     group_labels:list<string>,
+     *     assignable:bool
+     * }>
+     */
+    public function membershipCandidates(): Collection
+    {
+        $participantUsers = User::query()
+            ->active()
+            ->whereHas('role', fn (Builder $query) => $query
+                ->where('code', RoleCode::Participant->value))
+            ->whereHas('participantProfiles', fn (Builder $query) => $query
+                ->where('participant_teacher_user.status', UserStatus::Active->value)
+                ->where('participants.status', UserStatus::Active->value))
+            ->with([
+                'participantProfiles' => fn ($query) => $query
+                    ->wherePivot('status', UserStatus::Active->value)
+                    ->where('participants.status', UserStatus::Active->value)
+                    ->with($this->candidateProfileRelations()),
+            ])
+            ->orderBy('name')
+            ->get(['id', 'name', 'username', 'email', 'status']);
+
+        $accountCandidates = $participantUsers
+            ->map(fn (User $user) => $this->candidateFromProfile(
+                $user->participantProfiles->first(),
+                $user,
+            ))
+            ->filter()
+            ->values();
+
+        $accountProfileIds = $accountCandidates->pluck('participant_id');
+
+        $legacyCandidates = Participant::query()
+            ->active()
+            ->whereHas('memberships', fn (Builder $query) => $query->active())
+            ->when(
+                $accountProfileIds->isNotEmpty(),
+                fn (Builder $query) => $query->whereNotIn('id', $accountProfileIds),
+            )
+            ->with($this->candidateProfileRelations())
+            ->orderBy('full_name')
+            ->get(['id', 'full_name', 'gender', 'phone', 'status'])
+            ->map(fn (Participant $participant) => $this->candidateFromProfile($participant))
+            ->filter()
+            ->values();
+
+        return $accountCandidates
+            ->concat($legacyCandidates)
+            ->sortBy(fn (array $candidate) => mb_strtolower($candidate['name']))
+            ->values();
+    }
 
     /**
      * @param  array<string, mixed>  $payload
@@ -207,5 +276,65 @@ class KeanggotaanHalaqohService
         throw ValidationException::withMessages([
             'participant_id' => 'Peserta sudah aktif pada halaqoh tersebut.',
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function candidateProfileRelations(): array
+    {
+        return [
+            'latestJournal' => fn ($query) => $query->select([
+                'participant_journals.id',
+                'participant_journals.participant_id',
+                'participant_journals.journal_date',
+                'participant_journals.topic',
+            ]),
+            'memberships' => fn ($query) => $query
+                ->active()
+                ->with('group:id,name')
+                ->select(['id', 'participant_id', 'group_id', 'status']),
+        ];
+    }
+
+    /**
+     * @return array{
+     *     user_id:int|null,
+     *     participant_id:int,
+     *     name:string,
+     *     username:string|null,
+     *     email:string|null,
+     *     phone:string|null,
+     *     gender:string|null,
+     *     gender_label:string,
+     *     latest_topic:string|null,
+     *     group_labels:list<string>,
+     *     assignable:bool
+     * }|null
+     */
+    private function candidateFromProfile(?Participant $participant, ?User $user = null): ?array
+    {
+        if (! $participant) {
+            return null;
+        }
+
+        return [
+            'user_id' => $user?->id,
+            'participant_id' => $participant->id,
+            'name' => $user?->name ?? $participant->full_name,
+            'username' => $user?->username,
+            'email' => $user?->email,
+            'phone' => $participant->phone,
+            'gender' => $participant->gender?->value,
+            'gender_label' => $participant->gender?->label() ?? 'Tidak tersedia',
+            'latest_topic' => $participant->latestJournal?->topic,
+            'group_labels' => $participant->memberships
+                ->pluck('group.name')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all(),
+            'assignable' => $user !== null,
+        ];
     }
 }

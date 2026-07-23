@@ -26,9 +26,8 @@ dan admin.
 ### Modul
 
 -   Dashboard
--   Guru
+-   User Management
 -   Halaqoh
--   Peserta
 -   Keanggotaan Halaqoh
 -   Absensi
 -   Jurnal Pembinaan
@@ -90,7 +89,8 @@ dan admin.
 
 Semua versi wajib mempertahankan prinsip berikut:
 
--   Peserta adalah master data.
+-   User adalah master identitas dan akun untuk seluruh role.
+-   Profil operasional peserta tidak memiliki CRUD master terpisah.
 -   Riwayat pembinaan tidak boleh hilang.
 -   Satu peserta dapat mengikuti lebih dari satu halaqoh/program.
 -   Business logic tetap berada di Service Layer.

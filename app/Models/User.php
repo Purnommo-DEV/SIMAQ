@@ -85,6 +85,14 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    public function participantProfiles(): BelongsToMany
+    {
+        return $this->belongsToMany(Participant::class, 'participant_teacher_user')
+            ->withPivot(['id', 'assigned_at', 'ended_at', 'status'])
+            ->orderByPivot('id', 'desc')
+            ->withTimestamps();
+    }
+
     public function attendanceSessions(): HasMany
     {
         return $this->hasMany(AttendanceSession::class, 'teacher_user_id');
@@ -124,6 +132,11 @@ class User extends Authenticatable
     public function isTeacher(): bool
     {
         return $this->hasRoleCode(RoleCode::Teacher);
+    }
+
+    public function isParticipant(): bool
+    {
+        return $this->hasRoleCode(RoleCode::Participant);
     }
 
     public function managesTeacher(Teacher|int|null $teacher): bool

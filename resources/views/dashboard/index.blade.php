@@ -11,6 +11,9 @@
         $canPembinaanDashboard = $user->can('viewAny', \App\Models\ParticipantJournal::class);
         $focusAbsensiUrl = $canAbsensiDashboard ? route('absensi.index') : '#';
         $focusPembinaanUrl = $canPembinaanDashboard ? route('jurnal-pembinaan.index') : '#';
+        $visibleStats = collect($stats)
+            ->reject(fn ($stat) => in_array($stat['label'], ['Jadwal Hari Ini', 'Jurnal Saya'], true))
+            ->values();
         $quickActions = $isTeacherDashboard ? [
             [
                 'label' => 'Mulai Pertemuan',
@@ -120,7 +123,7 @@
                             Smart Halaqoh Workflow
                         </div>
                         <h2 class="mt-3 break-words text-xl font-black text-slate-950 sm:text-2xl">Pertemuan Hari Ini</h2>
-                                                <p class="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Mulai dari absensi, lanjut catatan belajar peserta satu per satu dengan membaca riwayat belajar, lalu selesaikan pertemuan.</p>
+                        <p class="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Mulai dari absensi, lanjut catatan belajar peserta satu per satu dengan membaca riwayat belajar, lalu selesaikan pertemuan.</p>
                     </div>
                     <x-badge variant="{{ $todaySchedules->isEmpty() ? 'neutral' : 'success' }}">
                         {{ $todaySchedules->count() }} Jadwal
@@ -168,7 +171,7 @@
                                             </div>
                                             <div class="rounded-2xl bg-slate-50 p-3">
                                                 <p class="text-xs font-black text-emerald-700">2. Catatan Belajar</p>
-                                                <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Baca riwayat belajar sebelum mencatat materi, catatan, dan target.</p>
+                                                <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Baca riwayat belajar sebelum mencatat materi dan catatan guru.</p>
                                             </div>
                                             <div class="rounded-2xl bg-slate-50 p-3">
                                                 <p class="text-xs font-black text-emerald-700">3. Selesai</p>
@@ -223,33 +226,33 @@
         </section>
     @endif
 
-    <div class="grid min-w-0 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-4">
-        @foreach ($stats as $stat)
-            @php
-                $statLabel = $stat['label'] === 'Jurnal Saya' ? 'Catatan Belajar Saya' : $stat['label'];
-                $statDescription = $stat['description'] === 'Catatan pembinaan' ? 'Catatan belajar peserta' : $stat['description'];
-            @endphp
+    <div class="grid min-w-0 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-3">
+        @foreach ($visibleStats as $stat)
             <x-stat-card
-                :label="$statLabel"
+                :label="$stat['label']"
                 :value="$stat['value']"
-                :description="$statDescription"
+                :description="$stat['description']"
                 :icon="$stat['icon']"
             />
         @endforeach
     </div>
 
-    <div class="mt-6 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
-        <x-card>
+    <div @class([
+        'mt-6 grid min-w-0 gap-6',
+        'xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]' => ! $isTeacherDashboard,
+    ])>
+        @unless ($isTeacherDashboard)
+            <x-card>
             <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <div class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/10">
                         <i data-lucide="calendar-days" class="h-3.5 w-3.5"></i>
-                        Jadwal
+                        Halaqoh
                     </div>
-                    <h2 class="mt-3 text-xl font-black text-slate-950">Jadwal Hari Ini</h2>
+                    <h2 class="mt-3 text-xl font-black text-slate-950">Pertemuan Hari Ini</h2>
                     <p class="mt-1 text-sm font-medium text-slate-500">{{ now()->translatedFormat('l, d F Y') }}</p>
                 </div>
-                <x-badge variant="gold">Halaqoh</x-badge>
+                <x-badge variant="gold">{{ $todaySchedules->count() }} Pertemuan</x-badge>
             </div>
 
             @if ($todaySchedules->isEmpty())
@@ -285,7 +288,8 @@
                     @endforeach
                 </div>
             @endif
-        </x-card>
+            </x-card>
+        @endunless
 
         <div class="grid gap-6">
             <x-card>

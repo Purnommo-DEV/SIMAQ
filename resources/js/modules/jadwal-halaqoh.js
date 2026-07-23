@@ -13,6 +13,63 @@ function debounce(callback, delay = 350) {
     };
 }
 
+function groupOptions($form) {
+    const $groupSelect = $form.find('[data-jadwal-halaqoh-group-select]');
+    let options = $groupSelect.data('jadwal-group-options');
+
+    if (! options) {
+        options = $groupSelect.find('option[value!=""]').map(function () {
+            return {
+                value: String(this.value),
+                label: this.textContent,
+                teacherKey: String(this.dataset.teacherKey || ''),
+            };
+        }).get();
+        $groupSelect.data('jadwal-group-options', options);
+    }
+
+    return options;
+}
+
+function syncTeacherGroups($form, teacherKey = '', selectedGroupId = '') {
+    const $groupSelect = $form.find('[data-jadwal-halaqoh-group-select]');
+    const options = groupOptions($form).filter((option) => option.teacherKey === teacherKey);
+
+    $groupSelect.empty().append($('<option>', {
+        value: '',
+        text: teacherKey ? 'Pilih halaqoh' : 'Pilih guru terlebih dahulu',
+    }));
+
+    options.forEach((option) => {
+        $groupSelect.append($('<option>', {
+            value: option.value,
+            text: option.label,
+        }).attr('data-teacher-key', option.teacherKey));
+    });
+
+    $groupSelect.prop('disabled', ! teacherKey).val(String(selectedGroupId || ''));
+}
+
+function teacherKeyForGroup($form, groupId) {
+    return groupOptions($form).find((option) => option.value === String(groupId))?.teacherKey || '';
+}
+
+function resetTeacherGroup($form) {
+    $form.find('[data-jadwal-halaqoh-teacher-select]').val('');
+    syncTeacherGroups($form);
+}
+
+function initTeacherGroupSelectors() {
+    $('[data-jadwal-halaqoh-create-form], [data-jadwal-halaqoh-edit-form]').each(function () {
+        resetTeacherGroup($(this));
+    });
+
+    $(document).on('change', '[data-jadwal-halaqoh-teacher-select]', function () {
+        const $form = $(this).closest('form');
+        syncTeacherGroups($form, String($(this).val() || ''));
+    });
+}
+
 function initDataTable() {
     const $table = $('#jadwal-halaqoh-table');
 
@@ -86,6 +143,7 @@ function bindCreate() {
             form,
             onSuccess() {
                 window.Simaq.form.reset(form);
+                resetTeacherGroup($(form));
                 window.SimaqFoundation.closeModal('jadwal-halaqoh-create-modal');
                 window.Simaq.datatable.reload(jadwalHalaqohTable);
             },
@@ -189,9 +247,11 @@ function fillShow(schedule) {
 
 function fillEdit(schedule, updateUrl) {
     const $form = $('[data-jadwal-halaqoh-edit-form]');
+    const teacherKey = teacherKeyForGroup($form, schedule.group_id);
 
     $form.attr('action', updateUrl);
-    $form.find('[name="group_id"]').val(schedule.group_id || '');
+    $form.find('[data-jadwal-halaqoh-teacher-select]').val(teacherKey);
+    syncTeacherGroups($form, teacherKey, schedule.group_id);
     $form.find('[name="schedule_date"]').val(schedule.schedule_date || '');
     $form.find('[name="start_time"]').val(schedule.start_time || '');
     $form.find('[name="end_time"]').val(schedule.end_time || '');
@@ -203,6 +263,7 @@ function fillEdit(schedule, updateUrl) {
 }
 
 $(function () {
+    initTeacherGroupSelectors();
     initDataTable();
     bindFilters();
     bindCreate();

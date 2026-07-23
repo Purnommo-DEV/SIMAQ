@@ -78,7 +78,7 @@ function bindInstallPrompt() {
         rememberInstalled();
         deferredInstallPrompt = null;
         hideInstallPrompt();
-        window.Simaq?.alert?.success?.('SIMAQ berhasil diinstall.');
+        window.Simaq?.alert?.success?.('HAQU berhasil diinstall.');
     });
 
     $(document)

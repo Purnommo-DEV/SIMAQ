@@ -5,7 +5,7 @@ Scope: Halaqoh
 - [x] Authentication
 - [x] Dashboard
 - [x] Master Guru
-- [x] Master Peserta
+- [x] Master Peserta (legacy milestone, retired into User Management)
 - [x] Master Halaqoh
 - [x] Keanggotaan Halaqoh
 - [x] Jadwal Halaqoh
@@ -14,3 +14,6 @@ Scope: Halaqoh
 - [x] Timeline Peserta
 - [x] Laporan
 - [x] System Administration
+- [x] Public Portal & Landing Page
+- [x] Participant Portal & User Management Enhancement
+- [x] User Architecture Refactor

@@ -5,6 +5,7 @@
 
 @php
     $totalFaqs = $faqGroups->flatten(1)->count();
+    $displayFaqs = $faqGroups->flatten(1);
 @endphp
 
 @section('content')
@@ -24,23 +25,13 @@
 
     <section data-faq-display-region class="space-y-5">
         <div class="sticky top-[4.5rem] z-20 rounded-3xl border border-white/80 bg-white/92 p-3 shadow-xl shadow-slate-950/8 backdrop-blur-xl sm:top-[5rem] sm:p-4 lg:top-[5.5rem]">
-            <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_auto] lg:items-end">
+            <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                 <div>
                     <x-label for="faq-display-search" value="Cari FAQ" />
                     <div class="relative mt-2">
                         <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                        <x-input id="faq-display-search" type="search" class="pl-10" placeholder="Cari pertanyaan, jawaban, atau kategori" data-faq-display-search />
+                        <x-input id="faq-display-search" type="search" class="pl-10" placeholder="Cari pertanyaan atau jawaban" data-faq-display-search />
                     </div>
-                </div>
-
-                <div>
-                    <x-label for="faq-display-category" value="Kategori" />
-                    <select id="faq-display-category" data-faq-display-category class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
-                        <option value="">Semua kategori</option>
-                        @foreach ($categories as $category)
-                            <option value="{{ $category }}">{{ $category }}</option>
-                        @endforeach
-                    </select>
                 </div>
 
                 <x-button type="button" variant="secondary" data-faq-display-reset>
@@ -78,65 +69,40 @@
             <x-empty-state
                 icon="search"
                 title="FAQ tidak ditemukan"
-                description="Coba gunakan kata kunci lain atau pilih kategori yang berbeda."
+                description="Coba gunakan kata kunci lain untuk menampilkan pertanyaan yang sesuai."
             />
         </div>
 
-        <div data-faq-accordion-list class="space-y-6">
-            @foreach ($faqGroups as $category => $faqs)
-                <section data-faq-category-section data-category="{{ $category }}" class="space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex min-w-0 items-center gap-3">
-                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 shadow-sm ring-1 ring-emerald-200">
-                                <i data-lucide="book-marked" class="h-5 w-5"></i>
-                            </span>
-                            <div class="min-w-0">
-                                <h2 class="truncate text-base font-black text-slate-950">{{ $category }}</h2>
-                                <p class="text-xs font-semibold text-slate-500">{{ $faqs->count() }} pertanyaan</p>
+        <div data-faq-list class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-200">
+            @foreach ($displayFaqs as $faq)
+                @php
+                    $searchText = \Illuminate\Support\Str::lower($faq->question.' '.$faq->answer);
+                    $answerLines = preg_split('/\r\n|\r|\n/', $faq->answer) ?: [];
+                @endphp
+
+                <article
+                    data-faq-card
+                    data-faq-search="{{ $searchText }}"
+                    class="min-w-0 p-4 sm:p-5"
+                >
+                    <div class="flex min-w-0 items-start gap-3">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700" aria-hidden="true">
+                            <i data-lucide="circle-help" class="h-4 w-4"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="break-words text-sm font-black leading-6 text-slate-950 sm:text-base">{{ $faq->question }}</h2>
+                            <div class="mt-2 text-sm font-medium leading-7 text-slate-700">
+                            @foreach ($answerLines as $line)
+                                @if (trim($line) === '')
+                                    <div class="h-2"></div>
+                                @else
+                                    <p class="break-words">{{ $line }}</p>
+                                @endif
+                            @endforeach
                             </div>
                         </div>
-                        <x-badge variant="gold">{{ $category }}</x-badge>
                     </div>
-
-                    <div class="grid gap-3">
-                        @foreach ($faqs as $faq)
-                            @php
-                                $panelId = 'faq-panel-'.$faq->id;
-                                $searchText = \Illuminate\Support\Str::lower($faq->question.' '.$faq->answer.' '.$faq->category);
-                                $answerLines = preg_split('/\r\n|\r|\n/', $faq->answer) ?: [];
-                            @endphp
-
-                            <article
-                                data-faq-card
-                                data-category="{{ $faq->category }}"
-                                data-faq-search="{{ $searchText }}"
-                                class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm shadow-slate-950/5 transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-xl hover:shadow-emerald-900/8"
-                            >
-                                <button type="button" data-faq-accordion-trigger aria-expanded="false" aria-controls="{{ $panelId }}" class="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-4 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500 sm:px-5">
-                                    <span class="min-w-0">
-                                        <span class="block break-words text-sm font-black leading-6 text-slate-950 sm:text-base">{{ $faq->question }}</span>
-                                        <span class="mt-1 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15">{{ $faq->category }}</span>
-                                    </span>
-                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 transition" data-faq-chevron>
-                                        <i data-lucide="chevron-down" class="h-5 w-5"></i>
-                                    </span>
-                                </button>
-
-                                <div id="{{ $panelId }}" data-faq-accordion-panel data-faq-panel-state="closed" class="simaq-faq-panel">
-                                    <div class="border-t border-slate-100 px-4 pb-5 pt-4 text-sm font-medium leading-7 text-slate-700 sm:px-5">
-                                        @foreach ($answerLines as $line)
-                                            @if (trim($line) === '')
-                                                <div class="h-2"></div>
-                                            @else
-                                                <p class="break-words">{{ $line }}</p>
-                                            @endif
-                                        @endforeach
-                                    </div>
-                                </div>
-                            </article>
-                        @endforeach
-                    </div>
-                </section>
+                </article>
             @endforeach
         </div>
     </section>

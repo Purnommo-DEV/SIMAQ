@@ -7,13 +7,15 @@ implementasi SIMAQ.
 
 ------------------------------------------------------------------------
 
-# BR-001 - Peserta adalah Master Data
+# BR-001 - User adalah Master Identitas
 
-**Deskripsi** Peserta hanya dibuat satu kali dan digunakan pada seluruh
-program.
+**Deskripsi** Seluruh akun Super Administrator, Administrator, Guru, dan
+Peserta dikelola satu kali melalui User Management.
 
-**Implikasi** - Tidak boleh membuat data peserta ganda. - Gunakan
-pencarian sebelum menambah peserta.
+**Implikasi** - Tidak boleh membuat akun peserta ganda. - Tidak ada CRUD
+Master Peserta terpisah. - Profil `participants` hanya menjadi proyeksi
+operasional internal yang disinkronkan dari User. - Gunakan pencarian
+User sebelum menambah akun.
 
 **Future** Berlaku untuk Halaqoh, TPA, Tahfidz, dan program lain.
 

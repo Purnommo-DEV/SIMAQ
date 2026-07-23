@@ -9,14 +9,14 @@
         $canCreateMembership = $currentUser?->can('create', \App\Models\GroupMember::class) ?? false;
         $canDeleteMembership = $currentUser?->can('keanggotaan.delete') ?? false;
         $canManageMembership = $canCreateMembership || $canDeleteMembership;
-        $canViewParticipants = $currentUser?->can('peserta.view') ?? false;
         $canViewTimeline = $currentUser?->can('timeline.view') ?? false;
+        $canManageUsers = $currentUser?->can('user.view') ?? false;
         $today = now()->toDateString();
     @endphp
 
     <x-page-header
         title="Keanggotaan Halaqoh"
-        subtitle="Kelola relasi peserta dengan halaqoh dalam satu layar tanpa memindahkan kepemilikan data peserta."
+        subtitle="Assign akun User dengan Role Peserta ke halaqoh dalam satu layar."
     >
         <x-slot:actions>
             <x-button type="button" data-membership-scroll-manager>
@@ -33,12 +33,8 @@
         data-membership-datatable-url="{{ route('keanggotaan-halaqoh.datatable') }}"
         data-membership-show-url-template="{{ route('keanggotaan-halaqoh.show', ['groupMember' => '__ID__']) }}"
         data-membership-destroy-url-template="{{ route('keanggotaan-halaqoh.destroy', ['groupMember' => '__ID__']) }}"
-        data-participants-datatable-url="{{ route('peserta.datatable') }}"
-        data-timeline-show-url-template="{{ route('timeline-peserta.show', ['participant' => '__ID__']) }}"
         data-can-create="{{ $canCreateMembership ? 'true' : 'false' }}"
         data-can-delete="{{ $canDeleteMembership ? 'true' : 'false' }}"
-        data-can-view-participants="{{ $canViewParticipants ? 'true' : 'false' }}"
-        data-can-view-timeline="{{ $canViewTimeline ? 'true' : 'false' }}"
     >
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:items-start">
             <div class="min-w-0">
@@ -48,7 +44,7 @@
                 </div>
                 <h2 class="mt-3 text-xl font-black text-slate-950">Kelola Keanggotaan Satu Layar</h2>
                 <p class="mt-2 max-w-3xl text-sm font-medium leading-6 text-slate-600">
-                    Pilih satu halaqoh, centang peserta yang menjadi anggota, atau hapus centang untuk menonaktifkan keanggotaan aktif. Riwayat tetap tersimpan melalui proses CRUD yang sudah ada.
+                    Pilih satu halaqoh, centang akun Peserta yang menjadi anggota, atau hapus centang untuk menonaktifkan keanggotaan aktif. Riwayat tetap tersimpan melalui proses CRUD yang sudah ada.
                 </p>
             </div>
 
@@ -89,7 +85,7 @@
         <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_220px] xl:items-end">
             <div>
                 <x-label for="membership-manager-search" value="Live Search" />
-                <x-input id="membership-manager-search" class="mt-2" type="search" placeholder="Cari nama peserta atau NIS jika tersedia" data-membership-search />
+                <x-input id="membership-manager-search" class="mt-2" type="search" placeholder="Cari nama atau username Peserta" data-membership-search />
             </div>
 
             <div>
@@ -107,7 +103,7 @@
         <div class="mt-5 grid gap-3 sm:grid-cols-3">
             <div class="rounded-3xl border border-emerald-100 bg-white/90 p-4 shadow-sm">
                 <p class="text-xs font-black uppercase text-emerald-700">Total Students</p>
-                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-total>{{ $participants->count() }}</p>
+                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-total>{{ $membershipCandidates->count() }}</p>
             </div>
             <div class="rounded-3xl border border-teal-100 bg-white/90 p-4 shadow-sm">
                 <p class="text-xs font-black uppercase text-teal-700">Selected</p>
@@ -115,7 +111,7 @@
             </div>
             <div class="rounded-3xl border border-amber-100 bg-white/90 p-4 shadow-sm">
                 <p class="text-xs font-black uppercase text-amber-700">Remaining</p>
-                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-remaining>{{ $participants->count() }}</p>
+                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-remaining>{{ $membershipCandidates->count() }}</p>
             </div>
         </div>
 
@@ -124,28 +120,35 @@
                 <div class="min-w-0">
                     <h3 class="text-base font-black text-slate-950">Daftar Peserta</h3>
                     <p class="mt-1 text-sm font-semibold leading-6 text-slate-500" data-membership-helper>
-                        Semua peserta aktif ditampilkan sebagai card. Centang peserta setelah memilih halaqoh.
+                        Semua akun aktif dengan Role Peserta ditampilkan sebagai card. Centang akun setelah memilih halaqoh.
                     </p>
                 </div>
                 <div class="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800 ring-1 ring-emerald-100">
                     <i data-lucide="users" class="h-4 w-4"></i>
-                    <span data-membership-visible-count>{{ $participants->count() }}</span>
+                    <span data-membership-visible-count>{{ $membershipCandidates->count() }}</span>
                     tampil
                 </div>
             </div>
 
             <div data-membership-student-grid class="grid min-w-0 gap-3 md:grid-cols-2">
-                @forelse ($participants as $participant)
+                @forelse ($membershipCandidates as $candidate)
                     @php
-                        $initial = mb_strtoupper(mb_substr($participant->full_name, 0, 1));
+                        $initial = mb_strtoupper(mb_substr($candidate['name'], 0, 1));
+                        $genderBadgeClass = $candidate['gender'] === \App\Enums\ParticipantGender::Male->value
+                            ? 'bg-sky-50 text-sky-700 ring-sky-200'
+                            : ($candidate['gender'] === \App\Enums\ParticipantGender::Female->value
+                                ? 'bg-amber-50 text-amber-700 ring-amber-200'
+                                : 'bg-slate-100 text-slate-600 ring-slate-200');
                     @endphp
 
                     <article
                         data-membership-student-card
-                        data-participant-id="{{ $participant->id }}"
-                        data-participant-name="{{ mb_strtolower($participant->full_name) }}"
-                        data-participant-nis=""
-                        data-participant-gender=""
+                        data-participant-id="{{ $candidate['participant_id'] }}"
+                        data-user-id="{{ $candidate['user_id'] }}"
+                        data-participant-name="{{ mb_strtolower($candidate['name'].' '.($candidate['username'] ?? '')) }}"
+                        data-participant-nis="{{ mb_strtolower($candidate['username'] ?? '') }}"
+                        data-participant-gender="{{ $candidate['gender'] }}"
+                        data-membership-assignable="{{ $candidate['assignable'] ? 'true' : 'false' }}"
                         class="group min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm shadow-slate-950/5 transition duration-200"
                     >
                         <label class="flex min-h-full cursor-pointer flex-col gap-4 p-4 sm:p-5">
@@ -154,9 +157,19 @@
                                     {{ $initial }}
                                 </span>
                                 <span class="min-w-0 flex-1">
-                                    <span class="block break-words text-base font-black leading-6 text-slate-950">{{ $participant->full_name }}</span>
+                                    <span class="block break-words text-base font-black leading-6 text-slate-950">{{ $candidate['name'] }}</span>
+                                    <span class="mt-1 block break-all text-xs font-semibold text-slate-500">
+                                        {{ $candidate['username'] ? '@'.$candidate['username'] : 'Belum terhubung ke akun User' }}
+                                    </span>
                                     <span class="mt-2 flex flex-wrap gap-2">
-                                        <span data-membership-gender-badge class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600 ring-1 ring-slate-200">Memuat</span>
+                                        <span class="inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-black ring-1 {{ $genderBadgeClass }}">{{ $candidate['gender_label'] }}</span>
+                                        <span @class([
+                                            'inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-black ring-1',
+                                            'bg-emerald-50 text-emerald-700 ring-emerald-200' => $candidate['assignable'],
+                                            'bg-amber-50 text-amber-800 ring-amber-200' => ! $candidate['assignable'],
+                                        ])>
+                                            {{ $candidate['assignable'] ? 'Akun Peserta' : 'Riwayat lama' }}
+                                        </span>
                                         <span data-membership-selection-badge class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600 ring-1 ring-slate-200">Belum dipilih</span>
                                     </span>
                                 </span>
@@ -164,24 +177,25 @@
                                     type="checkbox"
                                     class="mt-1 h-6 w-6 shrink-0 rounded-lg border-slate-300 text-emerald-600 focus:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
                                     data-membership-checkbox
-                                    @disabled(! $canManageMembership)
+                                    disabled
                                 >
                             </div>
 
-                            <div class="grid gap-3 sm:grid-cols-2">
+                            @unless ($candidate['assignable'])
+                                <div class="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold leading-5 text-amber-900">
+                                    Riwayat keanggotaan tetap dapat dinonaktifkan. Tautkan profil lama ini saat membuat User Role Peserta sebelum melakukan assignment baru.
+                                </div>
+                            @endunless
+
+                            <div class="grid gap-3">
                                 <div class="min-w-0 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
                                     <p class="flex items-center gap-2 text-xs font-black uppercase text-slate-500">
                                         <i data-lucide="book-marked" class="h-3.5 w-3.5 text-emerald-600"></i>
                                         Current Progress
                                     </p>
-                                    <p data-membership-progress class="mt-2 min-h-10 break-words text-sm font-bold leading-5 text-slate-900">Memuat catatan...</p>
-                                </div>
-                                <div class="min-w-0 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-100">
-                                    <p class="flex items-center gap-2 text-xs font-black uppercase text-amber-700">
-                                        <i data-lucide="target" class="h-3.5 w-3.5"></i>
-                                        Current Target
+                                    <p class="mt-2 min-h-10 break-words text-sm font-bold leading-5 text-slate-900">
+                                        {{ $canViewTimeline ? ($candidate['latest_topic'] ?: 'Belum ada catatan belajar') : 'Tidak tersedia' }}
                                     </p>
-                                    <p data-membership-target class="mt-2 min-h-10 break-words text-sm font-bold leading-5 text-amber-950">Memuat target...</p>
                                 </div>
                             </div>
 
@@ -190,15 +204,25 @@
                                     <i data-lucide="book-open-check" class="h-3.5 w-3.5"></i>
                                     Current Halaqoh
                                 </p>
-                                <p data-membership-current-groups class="mt-2 break-words text-sm font-bold leading-5 text-emerald-950">Memuat halaqoh...</p>
+                                <p data-membership-current-groups class="mt-2 break-words text-sm font-bold leading-5 text-emerald-950">
+                                    {{ $candidate['group_labels'] !== [] ? implode(', ', $candidate['group_labels']) : 'Belum aktif di halaqoh mana pun' }}
+                                </p>
                             </div>
                         </label>
+                        @if (! $candidate['assignable'] && $canManageUsers)
+                            <div class="border-t border-amber-100 bg-amber-50/60 px-4 py-2 sm:px-5">
+                                <a href="{{ route('users.index', ['role' => \App\Enums\RoleCode::Participant->value]) }}" class="inline-flex min-h-11 items-center gap-2 text-xs font-black text-amber-950 underline decoration-amber-400 underline-offset-4">
+                                    <i data-lucide="user-plus" class="h-4 w-4"></i>
+                                    Tautkan di User Management
+                                </a>
+                            </div>
+                        @endif
                     </article>
                 @empty
                     <x-empty-state
                         class="md:col-span-2"
-                        title="Belum ada peserta aktif"
-                        description="Tambahkan master peserta aktif terlebih dahulu sebelum mengelola keanggotaan halaqoh."
+                        title="Belum ada akun Peserta aktif"
+                        description="Tambahkan User dengan Role Peserta terlebih dahulu sebelum mengelola keanggotaan halaqoh."
                         icon="users"
                     />
                 @endforelse
@@ -253,8 +277,8 @@
                 <x-label for="keanggotaan-halaqoh-participant-filter" value="Peserta" />
                 <select id="keanggotaan-halaqoh-participant-filter" data-keanggotaan-halaqoh-participant-filter class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
                     <option value="">Semua peserta</option>
-                    @foreach ($participants as $participant)
-                        <option value="{{ $participant->id }}">{{ $participant->full_name }}</option>
+                    @foreach ($membershipCandidates as $candidate)
+                        <option value="{{ $candidate['participant_id'] }}">{{ $candidate['name'] }}{{ $candidate['username'] ? ' (@'.$candidate['username'].')' : ' (riwayat lama)' }}</option>
                     @endforeach
                 </select>
             </div>

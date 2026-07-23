@@ -122,7 +122,7 @@
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_220px_220px_160px_160px_auto] xl:items-end">
                     <div>
                         <x-label for="laporan-jurnal-search" value="Pencarian" />
-                        <x-input id="laporan-jurnal-search" class="mt-2" type="search" placeholder="Cari peserta, halaqoh, guru, materi, atau target" data-laporan-jurnal-search />
+                        <x-input id="laporan-jurnal-search" class="mt-2" type="search" placeholder="Cari peserta, halaqoh, guru, atau materi" data-laporan-jurnal-search />
                     </div>
                     <div>
                         <x-label for="laporan-jurnal-group" value="Halaqoh" />
@@ -167,7 +167,7 @@
                             <th>Halaqoh</th>
                             <th>Guru</th>
                             <th>Materi</th>
-                            <th>Target</th>
+                            <th aria-hidden="true"></th>
                             <th>Dibuat</th>
                         </tr>
                     </thead>

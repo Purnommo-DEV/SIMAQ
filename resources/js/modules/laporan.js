@@ -106,7 +106,7 @@ function initJournalTable() {
             { data: 'group', orderable: false },
             { data: 'teacher', orderable: false },
             { data: 'topic' },
-            { data: 'next_target' },
+            { data: 'next_target', visible: false, searchable: false },
             { data: 'created_at' },
         ],
         order: [[1, 'desc']],

@@ -13,7 +13,9 @@ penggunaan database SIMAQ.
 
 ## Purpose
 
-Menyimpan master data peserta.
+Menyimpan profil operasional peserta yang ditautkan dari User Management
+untuk kebutuhan foreign key membership, absensi, jurnal, timeline, dan
+laporan. Tabel ini tidak memiliki CRUD master terpisah.
 
   Column       Type          Required   Description
   ------------ ------------- ---------- ----------------------
@@ -28,7 +30,9 @@ Menyimpan master data peserta.
   updated_at   timestamp     Yes        Audit
   deleted_at   timestamp     No         Soft Delete
 
-Business Rule: - Satu peserta hanya memiliki satu data master.
+Business Rule: - Satu User Role Peserta hanya boleh memiliki satu profil
+operasional aktif. - Perubahan identitas dilakukan melalui User
+Management.
 
 ------------------------------------------------------------------------
 

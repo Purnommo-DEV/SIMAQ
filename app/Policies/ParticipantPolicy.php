@@ -5,21 +5,31 @@ namespace App\Policies;
 use App\Models\Participant;
 use App\Models\User;
 use App\Services\GuruAssignmentService;
+use App\Services\ParticipantAccountService;
 
 class ParticipantPolicy
 {
+    public function __construct(
+        private readonly ParticipantAccountService $participantAccountService,
+    ) {}
+
     public function viewAny(User $user): bool
     {
-        return $user->can('peserta.view');
+        return false;
     }
 
     public function view(User $user, Participant $participant): bool
     {
-        if ($user->can('peserta.view')) {
+        if ($user->can('timeline.view') && ($user->isSuperAdmin() || $user->isAdmin())) {
             return true;
         }
 
         return $user->can('timeline.view') && $this->teacherCanViewParticipant($user, $participant);
+    }
+
+    public function viewOwn(User $user, Participant $participant): bool
+    {
+        return $this->participantAccountService->userOwnsParticipant($user, $participant);
     }
 
     public function viewTimelineAny(User $user): bool
@@ -29,17 +39,17 @@ class ParticipantPolicy
 
     public function create(User $user): bool
     {
-        return $user->can('peserta.create');
+        return false;
     }
 
     public function update(User $user, Participant $participant): bool
     {
-        return $user->can('peserta.update');
+        return false;
     }
 
     public function delete(User $user, Participant $participant): bool
     {
-        return $user->can('peserta.delete');
+        return false;
     }
 
     public function restore(User $user, Participant $participant): bool

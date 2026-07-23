@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ParticipantGender;
+use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Helpers\AjaxResponse;
 use App\Http\Controllers\Controller;
@@ -29,6 +31,8 @@ class UserController extends Controller
             'statuses' => UserStatus::cases(),
             'roles' => $this->userManagementService->roleOptions(),
             'teachers' => $this->userManagementService->teacherOptions(),
+            'participants' => $this->userManagementService->participantOptions(),
+            'genders' => ParticipantGender::cases(),
         ]);
     }
 
@@ -42,7 +46,7 @@ class UserController extends Controller
             'draw' => $result['draw'],
             'recordsTotal' => $result['recordsTotal'],
             'recordsFiltered' => $result['recordsFiltered'],
-            'data' => $result['data']->map(fn (User $user, int $index) => $this->datatableRow($user, $request, $index))->values(),
+            'data' => $result['data']->map(fn (User $user) => $this->datatableRow($user))->values(),
         ]);
     }
 
@@ -60,7 +64,7 @@ class UserController extends Controller
         Gate::authorize('view', $user);
 
         return AjaxResponse::success('Detail user berhasil dimuat.', [
-            'user' => $this->userPayload($user->load(['role', 'teacher'])),
+            'user' => $this->userPayload($user->load(['role', 'teacher', 'participantProfiles'])),
         ]);
     }
 
@@ -101,17 +105,17 @@ class UserController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function datatableRow(User $user, Request $request, int $index): array
+    private function datatableRow(User $user): array
     {
         return [
-            'row_number' => (int) $request->input('start', 0) + $index + 1,
-            'name' => e($user->name),
+            'photo' => view('admin.users.partials.avatar', ['user' => $user])->render(),
+            'name' => view('admin.users.partials.identity', ['user' => $user])->render(),
             'username' => e($user->username),
             'email' => e($user->email),
-            'role' => e($user->role?->name ?? '-'),
-            'teacher' => e($user->teacher?->full_name ?? '-'),
+            'role' => view('admin.users.partials.role-badge', ['role' => $user->role])->render(),
             'status' => view('admin.users.partials.status-badge', ['status' => $user->status])->render(),
-            'last_login_at' => $user->last_login_at?->format('d/m/Y H:i') ?? '-',
+            'phone' => e($this->phoneFor($user)),
+            'created_at' => $user->created_at?->translatedFormat('d M Y') ?? '-',
             'actions' => view('admin.users.partials.actions', [
                 'user' => $user,
                 'canUpdate' => Gate::allows('update', $user),
@@ -127,20 +131,42 @@ class UserController extends Controller
      */
     private function userPayload(User $user): array
     {
+        $participant = $this->userManagementService->participantProfile($user);
+
         return [
             'id' => $user->id,
             'name' => $user->name,
             'username' => $user->username,
             'email' => $user->email,
             'role_id' => $user->role_id,
-            'role_name' => $user->role?->name,
+            'role_code' => $user->role?->code,
+            'role_name' => RoleCode::tryFrom($user->role?->code ?? '')?->managementLabel() ?? $user->role?->name,
             'teacher_id' => $user->teacher_id,
             'teacher_name' => $user->teacher?->full_name,
+            'participant_id' => $participant?->id,
+            'participant_name' => $participant?->full_name,
+            'phone' => $participant?->phone ?? $user->teacher?->phone,
+            'gender' => $participant?->gender?->value,
+            'gender_label' => $participant?->gender?->label(),
+            'address' => $participant?->address,
             'status' => $user->status?->value,
             'status_label' => $user->status?->label(),
             'last_login_at' => $user->last_login_at?->format('d/m/Y H:i'),
             'created_at' => $user->created_at?->format('d/m/Y H:i'),
             'updated_at' => $user->updated_at?->format('d/m/Y H:i'),
         ];
+    }
+
+    private function phoneFor(User $user): string
+    {
+        if ($user->isParticipant()) {
+            return $user->participantProfiles->first()?->phone ?: '-';
+        }
+
+        if ($user->isTeacher()) {
+            return $user->teacher?->phone ?: '-';
+        }
+
+        return '-';
     }
 }

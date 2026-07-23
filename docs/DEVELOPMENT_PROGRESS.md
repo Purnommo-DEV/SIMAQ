@@ -26,9 +26,11 @@ Version: HAQU Halaqoh
 - [x] System Administration
 - [x] UX Polish + PWA
 - [x] FAQ Management
+- [x] HAQU V1.1 Stability & Usability Update
+- [x] HAQU V2 Public Portal & Landing Page
 
 ## Last Completed
-FAQ Management selesai pada 2026-07-09.
+HAQU V2 Public Portal & Landing Page selesai pada 2026-07-15.
 
 Foundation implemented:
 - Role foundation: roles table, Role model, RoleSeeder, user role/status fields.
@@ -514,6 +516,139 @@ Halaqoh Membership UX verification:
 - Browser QA desktop 1440px on /master/keanggotaan-halaqoh: card workflow loads 10 students in a two-column grid, selected halaqoh shows 2 active members checked/highlighted, DataTable header/body widths match, no horizontal overflow, and no console errors.
 - Browser QA non-saving toggle: checking one unassigned student updates Selected from 2 to 3 and dirty label to "1 tambah"; reverting returns to "Belum ada perubahan" without persisting data.
 
+HAQU V1.1 Stability & Usability Update implemented:
+- Scope honored: UX/UI only; no database, route, controller, service, model, policy, permission, CRUD contract, guided meeting workflow, or business-rule changes.
+- Learning History display now uses complete modern timeline cards in Jurnal Pembinaan and Timeline Peserta: Indonesian day/date, teacher, lesson, next target, teacher notes, evaluation, learning status, and score/fallback values.
+- Learning History cards are newest-first in the UI, emerald themed, responsive, readable, and keep teacher notes visible without accordion hiding.
+- Jurnal Pembinaan DataTable actions now use a policy-aware contextual menu; edit appears when allowed and delete stays hidden because ParticipantJournalPolicy denies delete and documentation states journals are permanent history.
+- Jurnal Pembinaan detail modal now displays the complete learning record with day/date, teacher, lesson, target, notes, evaluation, status, score, halaqoh, and update timestamp.
+- User management deactivate confirmation now warns admins to check halaqoh ownership, learning notes, and meetings before proceeding, while preserving the existing deletion/deactivation strategy.
+- FAQ user/teacher display is simplified to search plus flat accordion list; category grouping/filter/badges are removed from the display and categories remain only in the admin management area.
+- Halaqoh Membership live search now highlights matching student cards while preserving the existing multi-select assignment workflow.
+
+HAQU V1.1 verification:
+- git diff --check: passed.
+- cmd /c npm run build: passed.
+- php artisan view:cache: passed.
+- php artisan route:list --except-vendor: passed, 82 routes.
+- php artisan migrate --force: passed, nothing to migrate.
+- php artisan test tests/Feature/Activity/JurnalPembinaanManagementTest.php tests/Feature/Activity/TimelinePesertaTest.php tests/Feature/Setting/FaqManagementTest.php tests/Feature/Admin/UserManagementTest.php tests/Feature/Master/KeanggotaanHalaqohManagementTest.php --stop-on-failure: passed, 40 tests, 219 assertions.
+- php artisan test --stop-on-failure: passed, 118 tests, 578 assertions.
+- Browser QA desktop 1440px on /settings/faq: FAQ display has no category filter/grouping, admin management still has category filter, search empty state works, no horizontal overflow.
+- Browser QA mobile 390px on /settings/faq: no display category UI, no desktop sidebar, bottom navigation visible, no horizontal overflow.
+- Browser QA desktop 1440px on /activity/jurnal-pembinaan: contextual action menu opens, detail modal shows complete learning record with Indonesian date, delete action is hidden by policy, no horizontal overflow.
+- Browser QA desktop 1440px on /activity/timeline-peserta: participant timeline modal shows complete learning history cards with Catatan Guru, Evaluasi, Status Belajar, and Nilai, no horizontal overflow.
+- Browser QA mobile 390px on /master/keanggotaan-halaqoh: live search filters and highlights matching cards, sticky save button remains 44px, no horizontal overflow.
+- Browser QA desktop 1440px on /admin/users: deactivate warning mentions halaqoh, catatan belajar, and pertemuan; dialog was cancelled without data changes.
+- Browser console errors: none observed during smoke QA.
+
+HAQU V1.1 UX Refinement & Bug Fix implemented:
+- This update supersedes the previous HAQU V1.1 learning-history presentation while preserving its permanent-history and authorization rules.
+- Scope honored: UI/UX changes plus application timezone configuration only; no database, migration, seeder, route, controller, service, model, permission, policy, CRUD contract, or workflow changes.
+- Target Berikutnya and Nilai are hidden from the journal form, detail modal, learning history, teacher workflow, membership cards, and report UI; existing backend fields and stored data remain intact.
+- Learning History now uses a clean vertical information layout with exactly Hari & Tanggal, Nama Guru, Materi, and Catatan Guru; badge-style labels, duplicate day names, target, score, evaluation, and status are removed from history cards.
+- FAQ user/teacher display now uses a lightweight flat vertical list with all answers visible; live search remains active and Administrator CRUD/DataTable behavior is unchanged.
+- Dashboard no longer displays Jadwal Hari Ini or Catatan Belajar Saya; the teacher's guided Pertemuan Hari Ini card remains the single meeting entry point.
+- Root cause of the intermittent Pertemuan Hari Ini issue was the hard-coded UTC application timezone around the local midnight boundary. The application timezone is now configurable with APP_TIMEZONE and defaults to Asia/Jakarta; schedule queries, assignment scopes, meeting status rules, and business services remain unchanged.
+- Dashboard regression coverage now verifies a teacher schedule at 00:30 Asia/Jakarta is recognized as today's meeting.
+
+HAQU V1.1 UX Refinement & Bug Fix verification:
+- cmd /c npm run build: passed.
+- php artisan view:cache: passed.
+- php artisan route:list --except-vendor: passed, 82 routes.
+- php artisan migrate --force: passed, nothing to migrate.
+- vendor/bin/pint --test for touched PHP files: passed.
+- php artisan test --stop-on-failure: passed, 119 tests, 588 assertions.
+- Browser QA FAQ: 20 flat-list entries render without display accordion controls; live search for "biaya" returns the correct single result.
+- Browser QA Timeline Peserta: history cards contain exactly the four required fields, use one Indonesian day/date value, and contain no target, score, or evaluation text.
+- Browser QA across Dashboard, Pertemuan, Jurnal, Timeline, FAQ, Laporan, User, and Role at 320px, 390px, 768px, and 1440px: 32 checks passed with no horizontal overflow and correct adaptive navigation.
+- Browser console errors: none observed during regression QA.
+
+HAQU V2 Public Portal & Landing Page implemented:
+- Public portal now owns `/` and provides Landing, Jadwal, Halaqah, Pendaftaran, Riwayat Belajar, and FAQ pages without requiring authentication.
+- Landing page includes an immersive HAQU hero, About, Program, real Halaqoh schedule preview, active FAQ preview, CTA, and public footer using the Islamic Premium Emerald/Gold design language.
+- Public schedules and Halaqah directory expose only active Halaqoh data and upcoming schedules, grouped by assigned Guru.
+- Public registration reuses the existing ParticipantService and Halaqoh membership service inside one transaction; no database schema or internal CRUD contract changed.
+- Registration is protected by Form Request validation, CSRF, honeypot validation, duplicate-participant prevention, and route throttling.
+- Secure public learning-history lookup uses a participant code signed with HMAC plus matching phone verification; invalid lookups use a generic response and expose no participant data.
+- Public history displays only Hari & Tanggal, Nama Guru, Materi, and Catatan Guru, preserving permanent history and existing ownership rules.
+- Jadwal Halaqoh navigation is active again; its form filters existing Halaqoh options by assigned Guru without altering the backend payload or workflow.
+- Public adaptive shell uses sticky desktop navigation, mobile bottom navigation, responsive card layouts, safe-area support, lightweight page transitions, loading/offline states, and the existing PWA infrastructure.
+- PWA start URL now opens the public portal; cache version and HAQU install copy were refreshed.
+- Generated hero bitmap is stored at `public/images/haqu-hero-halaqah.webp` and optimized as WebP.
+- Architecture contract is recorded in `docs/34-HAQU-V2-PUBLIC-PORTAL.md`.
+
+HAQU V2 Public Portal & Landing Page verification:
+- `cmd /c npm run build`: passed.
+- `php artisan view:cache`: passed.
+- `php artisan route:list --except-vendor`: passed, 89 routes.
+- `php artisan migrate --force`: passed, nothing to migrate.
+- `vendor/bin/pint --test` for all touched PHP files: passed.
+- Targeted Public Portal, Foundation Navigation, PWA, and Jadwal Halaqoh tests: 22 passed, 141 assertions.
+- Full regression suite: 125 passed, 642 assertions.
+- Browser QA covered all six public routes at 320px and the principal flows at 360px, 375px, 390px, 414px, 768px, 1024px, and 1440px with no horizontal overflow.
+- Browser QA confirmed sticky headers, mobile-only bottom navigation, desktop-only top navigation, loaded WebP hero, working FAQ live search, and no console errors or warnings.
+- Regression fixes found during verification: corrected the FAQ `Str` namespace and enabled `RefreshDatabase` in the default root-page feature test.
+
+HAQU V2 Participant Portal & User Management Enhancement implemented:
+- Users remains the single authentication table and now supports Super Administrator, Administrator, Guru, and Peserta roles.
+- Participant account ownership uses the existing `participant_teacher_user` table through the semantic `ParticipantAccountLink` model; no migration or database structure change was introduced.
+- Account/profile synchronization is transactional, prevents duplicate active Peserta accounts, preserves previous Guru assignment rows, and keeps login status independent from Participant domain status.
+- User Management now displays avatar, identity, unique role badges, status, account phone, created date, and policy-aware actions.
+- Quick role chips, role/status selectors, and combined server-side search work together without a page reload.
+- Peserta account forms can link an existing unclaimed Participant profile or create a profile from the User account data.
+- Authenticated Peserta users receive an ownership-protected dashboard, Halaqah Saya, Jadwal Saya, Riwayat Belajar, and own Profile.
+- Participant learning history is read-only, includes records from every Guru, is newest-first, and displays only date, Guru, lesson material, and teacher notes.
+- Participant app-shell navigation contains no teacher, admin, report, role, user-management, attendance-management, or settings modules.
+- Halaqah membership candidates now come from active Participant accounts while existing active legacy memberships remain manageable.
+- Public navigation and route registration now contain only Home, Jadwal, Pendaftaran, and FAQ; public Halaqah directory and learning-history lookup routes are retired.
+- PWA cache identity was refreshed for the authenticated Participant Portal release.
+- PWA navigation caching now stores only public pages; authenticated Participant, Guru, and Administrator HTML is network-only to prevent private account data from persisting across sessions.
+- Architecture contract is recorded in `docs/35-HAQU-V2-PARTICIPANT-PORTAL.md`.
+- Regression hardening fixed an ambiguous pivot `status` query, prevented Participant account deactivation from changing domain membership/report status, and corrected stale `haqu-*` PWA cache cleanup.
+
+HAQU V2 Participant Portal verification:
+- `git diff --check`: passed.
+- Production Vite build: passed, 1844 modules transformed.
+- JavaScript syntax check: passed for all 23 source files plus `public/sw.js`.
+- Static PHP AST parse for all 177 application PHP files: passed, 0 syntax errors.
+- `php artisan route:list --except-vendor`: passed, 89 routes.
+- `php artisan view:cache`: passed.
+- `php artisan migrate --force`: passed, nothing to migrate.
+- RoleSeeder and PermissionSeeder: passed.
+- Pint `--test` for all 26 touched PHP files: passed.
+- Targeted User, Participant Portal, Membership, Profile, Public Portal, and PWA regression: 33 tests, 206 assertions, 0 failures.
+- Full native Laravel regression suite: 133 tests, 692 assertions, 0 failures.
+- Regression fixes found during verification: qualified ambiguous pivot status queries, decoupled account and Participant domain status, excluded Guru assignment profiles from User phone search, made assignment-history date assertions database-portable, removed Faker-dependent usernames, and restricted PWA HTML caching to public pages.
+
+HAQU V2 User Architecture Refactor implemented:
+- `users` is the single administrative source of truth for Super Administrator, Administrator, Guru, and Peserta identities.
+- The standalone Master Peserta navigation, DataTable, AJAX CRUD endpoints, controller, Form Requests, Blade CRUD screens, JavaScript module, and feature test were retired without deleting Participant data or relationships.
+- `/master/peserta` remains as a compatibility redirect to `/admin/users?role=participant`; the old create/show/update/delete and DataTable route names are no longer registered.
+- User Management now owns all role filtering and activates the Peserta filter directly from the compatibility query string.
+- Administrator receives User Management permissions while Role Management remains restricted.
+- Halaqoh membership candidates now come from active Users with Role Peserta and linked active operational profiles.
+- Existing active legacy memberships without a Peserta User remain visible and removable, but cannot be newly assigned until linked through User Management.
+- Membership cards display canonical User identity, username, gender, latest learning material, and active Halaqoh without depending on the retired Master Peserta DataTable or per-card timeline requests.
+- `participants` remains an internal operational compatibility profile for membership, attendance, permanent journals, timeline, reports, and public-registration intake; no migration or database structure change was introduced.
+- Participant policy no longer exposes standalone master CRUD while preserving administrator timeline access, Guru assignment scope, and Participant ownership.
+- The authoritative architecture contract is recorded in `docs/36-HAQU-V2-USER-ARCHITECTURE-REFACTOR.md`.
+
+HAQU V2 User Architecture Refactor verification:
+- `git diff --check`: passed.
+- Production Vite build: passed, 1843 modules transformed.
+- JavaScript syntax check: passed for all 23 source files including `public/sw.js`.
+- `php artisan route:list --except-vendor`: passed, 84 routes; obsolete Master Peserta CRUD route names are absent.
+- `php artisan view:cache`: passed.
+- `php artisan migrate --force`: passed, nothing to migrate.
+- RoleSeeder and PermissionSeeder: passed.
+- Pint `--test` for all 10 PHP files changed by this refactor: passed.
+- Full-project Pint still reports two pre-existing style issues in `app/Services/HalaqohService.php` and `database/factories/GroupFactory.php`; neither file belongs to or was changed by this milestone.
+- Targeted User Architecture, User Management, Membership, Timeline, and Participant Portal regression: 32 tests, 183 assertions, 0 failures.
+- Full Laravel regression suite: 126 tests, 688 assertions, 0 failures.
+- Regression fixes found during verification: qualified an ambiguous latest-journal column and removed invalid Builder type assumptions from Eloquent relation eager-load closures.
+- In-app visual QA was not executed because the browser security policy rejected the temporary localhost origin; no alternate browser or policy workaround was used.
+
 ## Current
 - [x] HAQU Halaqoh complete
 - [x] Safe architecture refactor Guru-as-User complete
@@ -528,6 +663,11 @@ Halaqoh Membership UX verification:
 - [x] FAQ Management complete
 - [x] UX Refinement Meeting & Dashboard complete
 - [x] Halaqoh Membership UX Refinement complete
+- [x] HAQU V1.1 Stability & Usability Update complete
+- [x] HAQU V1.1 UX Refinement & Bug Fix complete
+- [x] HAQU V2 Public Portal & Landing Page complete
+- [x] HAQU V2 Participant Portal & User Management Enhancement complete
+- [x] HAQU V2 User Architecture Refactor complete
 
 ## Next
 - [ ] Maintenance hardening only: deployment preparation, production environment configuration, and final UAT.

@@ -19,6 +19,16 @@ Participant Journals
 
 # Relationship Detail
 
+## Users ↔ Participant Profiles
+
+Cardinality: 1 : 1 aktif untuk User Role Peserta.
+
+Diimplementasikan melalui relasi aktif pada tabel existing
+`participant_teacher_user`. User menjadi master identitas, sedangkan
+Participant Profile tetap menjadi target foreign key operasional.
+
+------------------------------------------------------------------------
+
 ## Programs → Groups
 
 Cardinality: 1 : N
@@ -113,6 +123,11 @@ Absensi selalu memiliki: - attendance_session_id - participant_id
 ER-005
 
 Timeline peserta mengambil data dari seluruh participant_journals.
+
+ER-006
+
+Assignment baru memilih User Role Peserta dan menyelesaikan
+`participant_id` melalui profile link aktif.
 
 ------------------------------------------------------------------------
 

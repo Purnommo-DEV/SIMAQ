@@ -922,4 +922,26 @@
         content: 'i';
         color: theme('colors.sky.700');
     }
+
+    .simaq-public-page {
+        animation: simaq-public-enter 220ms ease-out both;
+    }
+}
+
+@keyframes simaq-public-enter {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem) scale(0.995);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .simaq-public-page {
+        animation: none;
+    }
 }

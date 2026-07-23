@@ -3,7 +3,7 @@
     "short_name": "HAQU",
     "description": "Platform Manajemen Pembelajaran Al-Qur'an Masjid Ummuh.",
     "id": "/",
-    "start_url": "/dashboard?source=pwa",
+    "start_url": "/?source=pwa",
     "scope": "/",
     "display": "standalone",
     "display_override": [

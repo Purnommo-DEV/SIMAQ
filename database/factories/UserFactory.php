@@ -114,7 +114,6 @@ class UserFactory extends Factory
             RoleCode::SuperAdmin => PermissionCatalog::names(),
             RoleCode::Admin => collect(PermissionCatalog::names())
                 ->reject(fn (string $permission) => str_starts_with($permission, 'role.'))
-                ->reject(fn (string $permission) => str_starts_with($permission, 'user.'))
                 ->values()
                 ->all(),
             RoleCode::Teacher => [
@@ -128,6 +127,11 @@ class UserFactory extends Factory
                 'jurnal.update',
                 'timeline.view',
                 'faq.view',
+                'profile.view',
+                'profile.update',
+            ],
+            RoleCode::Participant => [
+                'dashboard.view',
                 'profile.view',
                 'profile.update',
             ],

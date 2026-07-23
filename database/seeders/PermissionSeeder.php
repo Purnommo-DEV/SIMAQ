@@ -26,7 +26,6 @@ class PermissionSeeder extends Seeder
         $allPermissions = PermissionCatalog::names();
         $adminPermissions = collect($allPermissions)
             ->reject(fn (string $permission) => str_starts_with($permission, 'role.'))
-            ->reject(fn (string $permission) => str_starts_with($permission, 'user.'))
             ->values()
             ->all();
         $teacherPermissions = [
@@ -43,10 +42,16 @@ class PermissionSeeder extends Seeder
             'profile.view',
             'profile.update',
         ];
+        $participantPermissions = [
+            'dashboard.view',
+            'profile.view',
+            'profile.update',
+        ];
 
         $this->syncRolePermissions(RoleCode::SuperAdmin, $allPermissions);
         $this->syncRolePermissions(RoleCode::Admin, $adminPermissions);
         $this->syncRolePermissions(RoleCode::Teacher, $teacherPermissions);
+        $this->syncRolePermissions(RoleCode::Participant, $participantPermissions);
         $this->syncExistingUsers();
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

@@ -3,6 +3,9 @@
 namespace Tests\Feature\Profile;
 
 use App\Enums\RoleCode;
+use App\Enums\UserStatus;
+use App\Models\Participant;
+use App\Models\ParticipantAccountLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -59,5 +62,38 @@ class ProfileManagementTest extends TestCase
             ->assertJsonPath('success', true);
 
         $this->assertTrue(Hash::check('password-baru', $user->fresh()->password));
+    }
+
+    public function test_participant_profile_name_stays_in_sync_with_its_user_account(): void
+    {
+        $user = User::factory()->withRole(RoleCode::Participant)->create([
+            'username' => 'peserta_profile',
+            'email' => 'peserta-profile@haqu.test',
+        ]);
+        $participant = Participant::factory()->create([
+            'full_name' => $user->name,
+        ]);
+
+        ParticipantAccountLink::query()->create([
+            'participant_id' => $participant->id,
+            'user_id' => $user->id,
+            'assigned_at' => today()->toDateString(),
+            'status' => UserStatus::Active->value,
+        ]);
+
+        $this->actingAs($user)
+            ->putJson(route('profile.update'), [
+                'name' => 'Nama Peserta Terbaru',
+                'username' => $user->username,
+                'email' => $user->email,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.user.name', 'Nama Peserta Terbaru');
+
+        $this->assertDatabaseHas('participants', [
+            'id' => $participant->id,
+            'full_name' => 'Nama Peserta Terbaru',
+        ]);
+        $this->assertDatabaseCount('participants', 1);
     }
 }

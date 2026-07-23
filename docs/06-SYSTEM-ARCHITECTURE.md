@@ -133,8 +133,11 @@ Future: - Audit Log - Activity Log - Login History
 
 # Module Strategy
 
-Core Module: - Guru - Peserta - Halaqoh - Keanggotaan - Absensi - Jurnal
-Pembinaan
+Core Module: - User Management - Halaqoh - Keanggotaan - Absensi -
+Jurnal Pembinaan
+
+`participants` tetap menjadi model domain operasional tanpa halaman
+master tersendiri.
 
 Future Module: - TPA - Tahfidz - Portal Orang Tua - Multi Cabang
 

@@ -2,17 +2,25 @@
 
 namespace App\Services;
 
+use App\Enums\RoleCode;
 use App\Enums\UserStatus;
+use App\Models\Participant;
 use App\Models\Role;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class UserManagementService
 {
+    public function __construct(
+        private readonly ParticipantAccountService $participantAccountService,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $payload
      * @return array{draw:int,recordsTotal:int,recordsFiltered:int,data:Collection<int,User>}
@@ -20,7 +28,11 @@ class UserManagementService
     public function datatable(array $payload): array
     {
         $query = User::query()
-            ->with(['role:id,name,code', 'teacher:id,full_name'])
+            ->with([
+                'role:id,name,code',
+                'teacher:id,full_name,phone',
+                'participantProfiles:id,full_name,gender,phone,address,status',
+            ])
             ->select(['id', 'role_id', 'teacher_id', 'name', 'username', 'email', 'status', 'last_login_at', 'created_at']);
 
         $recordsTotal = (clone $query)->count();
@@ -45,17 +57,20 @@ class UserManagementService
      */
     public function store(array $data): User
     {
-        $role = Role::query()->findOrFail($data['role_id']);
+        return DB::transaction(function () use ($data) {
+            $role = Role::query()->lockForUpdate()->findOrFail($data['role_id']);
+            $user = User::query()->create($this->userData($data, $role));
 
-        $user = User::query()->create($data);
-        $user->syncRoles([$role]);
+            $user->syncRoles([$role]);
+            $this->participantAccountService->syncForRole($user, $role, $data);
 
-        Log::info('Tambah User.', [
-            'user_id' => $user->id,
-            'role_id' => $role->id,
-        ]);
+            Log::info('Tambah User.', [
+                'user_id' => $user->id,
+                'role_id' => $role->id,
+            ]);
 
-        return $user->refresh();
+            return $user->refresh()->load(['role', 'teacher', 'participantProfiles']);
+        });
     }
 
     /**
@@ -69,17 +84,22 @@ class UserManagementService
             ]);
         }
 
-        $role = Role::query()->findOrFail($data['role_id']);
+        return DB::transaction(function () use ($user, $data) {
+            $wasParticipant = $user->loadMissing('role')->isParticipant();
+            $role = Role::query()->lockForUpdate()->findOrFail($data['role_id']);
 
-        $user->update($data);
-        $user->syncRoles([$role]);
+            $user->update($this->userData($data, $role));
+            $user->syncRoles([$role]);
+            $user->setRelation('role', $role);
+            $this->participantAccountService->syncForRole($user, $role, $data, $wasParticipant);
 
-        Log::info('Ubah User.', [
-            'user_id' => $user->id,
-            'role_id' => $role->id,
-        ]);
+            Log::info('Ubah User.', [
+                'user_id' => $user->id,
+                'role_id' => $role->id,
+            ]);
 
-        return $user->refresh();
+            return $user->refresh()->load(['role', 'teacher', 'participantProfiles']);
+        });
     }
 
     public function deactivate(User $user): void
@@ -90,7 +110,9 @@ class UserManagementService
             ]);
         }
 
-        $user->update(['status' => UserStatus::Inactive->value]);
+        DB::transaction(function () use ($user) {
+            $user->update(['status' => UserStatus::Inactive->value]);
+        });
 
         Log::info('Nonaktifkan User.', [
             'user_id' => $user->id,
@@ -99,7 +121,9 @@ class UserManagementService
 
     public function activate(User $user): void
     {
-        $user->update(['status' => UserStatus::Active->value]);
+        DB::transaction(function () use ($user) {
+            $user->update(['status' => UserStatus::Active->value]);
+        });
 
         Log::info('Aktifkan User.', [
             'user_id' => $user->id,
@@ -120,10 +144,15 @@ class UserManagementService
      */
     public function roleOptions(): Collection
     {
+        $order = collect(RoleCode::cases())->mapWithKeys(
+            fn (RoleCode $role, int $index) => [$role->value => $index]
+        );
+
         return Role::query()
             ->active()
-            ->orderBy('name')
-            ->get(['id', 'name', 'code']);
+            ->get(['id', 'name', 'code'])
+            ->sortBy(fn (Role $role) => $order->get($role->code, 999))
+            ->values();
     }
 
     /**
@@ -135,6 +164,26 @@ class UserManagementService
             ->active()
             ->orderBy('full_name')
             ->get(['id', 'full_name']);
+    }
+
+    /**
+     * @return Collection<int, Participant>
+     */
+    public function participantOptions(): Collection
+    {
+        return Participant::query()
+            ->active()
+            ->withCount([
+                'accountUsers as participant_account_count' => fn (Builder $query) => $query
+                    ->where('users.status', UserStatus::Active->value),
+            ])
+            ->orderBy('full_name')
+            ->get(['id', 'full_name', 'gender', 'phone', 'address']);
+    }
+
+    public function participantProfile(User $user): ?Participant
+    {
+        return $this->participantAccountService->profileFor($user);
     }
 
     /**
@@ -150,7 +199,21 @@ class UserManagementService
                     ->orWhere('username', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhereHas('role', fn (Builder $roleQuery) => $roleQuery->where('name', 'like', "%{$search}%"))
-                    ->orWhereHas('teacher', fn (Builder $teacherQuery) => $teacherQuery->where('full_name', 'like', "%{$search}%"));
+                    ->orWhereHas('teacher', fn (Builder $teacherQuery) => $teacherQuery
+                        ->where('full_name', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%"))
+                    ->orWhere(function (Builder $participantAccountQuery) use ($search) {
+                        $participantAccountQuery
+                            ->whereHas('role', fn (Builder $roleQuery) => $roleQuery
+                                ->where('code', RoleCode::Participant->value))
+                            ->whereHas('participantProfiles', fn (Builder $participantQuery) => $participantQuery
+                                ->where('participant_teacher_user.status', UserStatus::Active->value)
+                                ->where(function (Builder $profileQuery) use ($search) {
+                                    $profileQuery
+                                        ->where('full_name', 'like', "%{$search}%")
+                                        ->orWhere('phone', 'like', "%{$search}%");
+                                }));
+                    });
             });
         }
 
@@ -174,9 +237,7 @@ class UserManagementService
     {
         $columns = [
             1 => 'name',
-            2 => 'username',
-            3 => 'email',
-            6 => 'last_login_at',
+            5 => 'created_at',
         ];
 
         $columnIndex = (int) ($payload['order'][0]['column'] ?? 1);
@@ -184,5 +245,28 @@ class UserManagementService
         $column = $columns[$columnIndex] ?? 'name';
 
         $query->orderBy($column, $direction)->orderBy('id');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function userData(array $data, Role $role): array
+    {
+        $userData = Arr::only($data, [
+            'name',
+            'username',
+            'email',
+            'password',
+            'role_id',
+            'teacher_id',
+            'status',
+        ]);
+
+        if ($role->code !== RoleCode::Teacher->value) {
+            $userData['teacher_id'] = null;
+        }
+
+        return $userData;
     }
 }

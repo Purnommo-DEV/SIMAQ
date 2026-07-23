@@ -26,7 +26,6 @@
         @php
             $currentUser = auth()->user();
             $canDashboard = $currentUser?->can('dashboard.view') ?? false;
-            $canPeserta = $currentUser?->can('viewAny', \App\Models\Participant::class) ?? false;
             $canHalaqoh = $currentUser?->can('viewAny', \App\Models\Group::class) ?? false;
             $canKeanggotaan = $currentUser?->can('viewAny', \App\Models\GroupMember::class) ?? false;
             $canJadwal = $currentUser?->can('viewAny', \App\Models\Schedule::class) ?? false;
@@ -39,6 +38,7 @@
             $canFaq = $currentUser?->can('viewAny', \App\Models\Faq::class) ?? false;
             $canProfile = $currentUser?->can('profile.view') ?? false;
             $isTeacher = $currentUser?->isTeacher() ?? false;
+            $isParticipant = $currentUser?->isParticipant() ?? false;
             $brandHref = $canDashboard ? route('dashboard') : ($canProfile ? route('profile.show') : '#');
             $userInitial = strtoupper(mb_substr($currentUser?->name ?? 'S', 0, 1));
             $teacherPertemuanHref = $canAbsensi ? route('absensi.index') : ($canJadwal ? route('jadwal-halaqoh.index') : '#');
@@ -54,13 +54,14 @@
                 [
                     'label' => 'Master',
                     'items' => [
-                        ['label' => 'Peserta', 'href' => route('peserta.index'), 'active' => request()->routeIs('peserta.*'), 'icon' => 'users', 'visible' => $canPeserta],
+                        ['label' => 'User', 'href' => route('users.index'), 'active' => request()->routeIs('users.*'), 'icon' => 'users-round', 'visible' => $canUsers],
                         ['label' => 'Halaqoh', 'href' => route('halaqoh.index'), 'active' => request()->routeIs('halaqoh.*'), 'icon' => 'book-open-check', 'visible' => $canHalaqoh],
                     ],
                 ],
                 [
                     'label' => 'Operasional',
                     'items' => [
+                        ['label' => 'Jadwal', 'href' => route('jadwal-halaqoh.index'), 'active' => request()->routeIs('jadwal-halaqoh.*'), 'icon' => 'calendar-days', 'visible' => $canJadwal],
                         ['label' => 'Pertemuan', 'href' => route('absensi.index'), 'active' => $meetingActive, 'icon' => 'clipboard-check', 'visible' => $canAbsensi],
                     ],
                 ],
@@ -73,7 +74,6 @@
                 [
                     'label' => 'Settings',
                     'items' => [
-                        ['label' => 'User', 'href' => route('users.index'), 'active' => request()->routeIs('users.*'), 'icon' => 'users-round', 'visible' => $canUsers],
                         ['label' => 'Role', 'href' => route('roles.index'), 'active' => request()->routeIs('roles.*'), 'icon' => 'shield-check', 'visible' => $canRoles],
                         ['label' => 'FAQ', 'href' => route('faq.index'), 'active' => request()->routeIs('faq.*'), 'icon' => 'info', 'visible' => $canFaq],
                         ['label' => 'Profile', 'href' => route('profile.show'), 'active' => request()->routeIs('profile.*'), 'icon' => 'circle-user-round', 'visible' => $canProfile],
@@ -100,6 +100,26 @@
                 ];
             }
 
+            if ($isParticipant) {
+                $navSections = [
+                    [
+                        'label' => 'Belajar Saya',
+                        'items' => [
+                            ['label' => 'Beranda', 'href' => route('dashboard'), 'active' => request()->routeIs('dashboard'), 'icon' => 'layout-dashboard', 'visible' => true],
+                            ['label' => 'Halaqah Saya', 'href' => route('participant.halaqoh'), 'active' => request()->routeIs('participant.halaqoh'), 'icon' => 'book-open-check', 'visible' => true],
+                            ['label' => 'Jadwal Saya', 'href' => route('participant.schedules'), 'active' => request()->routeIs('participant.schedules'), 'icon' => 'calendar-days', 'visible' => true],
+                            ['label' => 'Riwayat Belajar', 'href' => route('participant.history'), 'active' => request()->routeIs('participant.history'), 'icon' => 'history', 'visible' => true],
+                        ],
+                    ],
+                    [
+                        'label' => 'Akun',
+                        'items' => [
+                            ['label' => 'Profil & Pengaturan', 'href' => route('profile.show'), 'active' => request()->routeIs('profile.*'), 'icon' => 'circle-user-round', 'visible' => $canProfile],
+                        ],
+                    ],
+                ];
+            }
+
             $navSections = collect($navSections)
                 ->map(function ($section) {
                     $section['items'] = array_values(array_filter($section['items'], fn ($item) => $item['visible']));
@@ -112,7 +132,7 @@
 
             $defaultBottomNavItems = array_values(array_filter([
                 ['label' => 'Dashboard', 'href' => route('dashboard'), 'active' => request()->routeIs('dashboard'), 'icon' => 'layout-dashboard', 'visible' => $canDashboard],
-                ['label' => 'Peserta', 'href' => route('peserta.index'), 'active' => request()->routeIs('peserta.*'), 'icon' => 'users', 'visible' => $canPeserta],
+                ['label' => 'User', 'href' => route('users.index'), 'active' => request()->routeIs('users.*'), 'icon' => 'users-round', 'visible' => $canUsers],
                 ['label' => 'Halaqoh', 'href' => route('halaqoh.index'), 'active' => request()->routeIs('halaqoh.*'), 'icon' => 'book-open-check', 'visible' => $canHalaqoh],
                 ['label' => 'Pertemuan', 'href' => route('absensi.index'), 'active' => $meetingActive, 'icon' => 'clipboard-check', 'visible' => $canAbsensi],
                 ['label' => 'Menu', 'href' => null, 'active' => false, 'icon' => 'menu', 'visible' => true, 'sheet' => 'mobile-menu-sheet'],
@@ -124,12 +144,23 @@
                 ['label' => 'Menu', 'href' => null, 'active' => false, 'icon' => 'menu', 'visible' => true, 'sheet' => 'mobile-menu-sheet'],
             ], fn ($item) => $item['visible']));
 
-            $bottomNavItems = $isTeacher ? $teacherBottomNavItems : $defaultBottomNavItems;
+            $participantBottomNavItems = [
+                ['label' => 'Beranda', 'href' => route('dashboard'), 'active' => request()->routeIs('dashboard'), 'icon' => 'layout-dashboard'],
+                ['label' => 'Halaqah', 'href' => route('participant.halaqoh'), 'active' => request()->routeIs('participant.halaqoh'), 'icon' => 'book-open-check'],
+                ['label' => 'Jadwal', 'href' => route('participant.schedules'), 'active' => request()->routeIs('participant.schedules'), 'icon' => 'calendar-days'],
+                ['label' => 'Riwayat', 'href' => route('participant.history'), 'active' => request()->routeIs('participant.history'), 'icon' => 'history'],
+                ['label' => 'Menu', 'href' => null, 'active' => false, 'icon' => 'menu', 'sheet' => 'mobile-menu-sheet'],
+            ];
+
+            $bottomNavItems = $isParticipant
+                ? $participantBottomNavItems
+                : ($isTeacher ? $teacherBottomNavItems : $defaultBottomNavItems);
 
             $defaultMenuSheetSections = [
                 [
                     'label' => 'Operasional',
                     'items' => [
+                        ['label' => 'Jadwal', 'href' => route('jadwal-halaqoh.index'), 'active' => request()->routeIs('jadwal-halaqoh.*'), 'icon' => 'calendar-days', 'visible' => $canJadwal],
                         ['label' => 'Pertemuan', 'href' => route('absensi.index'), 'active' => $meetingActive, 'icon' => 'clipboard-check', 'visible' => $canAbsensi],
                     ],
                 ],
@@ -166,7 +197,19 @@
                 ],
             ];
 
-            $menuSheetSections = $isTeacher ? $teacherMenuSheetSections : $defaultMenuSheetSections;
+            $participantMenuSheetSections = [
+                [
+                    'label' => 'Akun & Bantuan',
+                    'items' => [
+                        ['label' => 'Profil & Pengaturan', 'href' => route('profile.show'), 'active' => request()->routeIs('profile.*'), 'icon' => 'circle-user-round', 'visible' => $canProfile],
+                        ['label' => 'FAQ', 'href' => route('public.faq'), 'active' => false, 'icon' => 'circle-help', 'visible' => true],
+                    ],
+                ],
+            ];
+
+            $menuSheetSections = $isParticipant
+                ? $participantMenuSheetSections
+                : ($isTeacher ? $teacherMenuSheetSections : $defaultMenuSheetSections);
 
             $menuSheetSections = collect($menuSheetSections)
                 ->map(function ($section) {
@@ -180,8 +223,9 @@
 
             $quickActionItems = array_values(array_filter([
                 ['label' => 'Buka Pertemuan', 'description' => 'Mulai alur absensi dan catatan belajar', 'href' => route('absensi.index'), 'icon' => 'clipboard-check', 'visible' => $canAbsensi],
+                ['label' => 'Kelola Jadwal', 'description' => 'Atur pertemuan halaqah mendatang', 'href' => route('jadwal-halaqoh.index'), 'icon' => 'calendar-days', 'visible' => $canJadwal && ! $isTeacher],
                 ['label' => 'Kelola Halaqoh', 'description' => 'Atur informasi, guru, jadwal, peserta', 'href' => route('halaqoh.index'), 'icon' => 'book-open-check', 'visible' => $canHalaqoh && ! $isTeacher],
-                ['label' => 'Data Peserta', 'description' => 'Kelola master peserta', 'href' => route('peserta.index'), 'icon' => 'users', 'visible' => $canPeserta && ! $isTeacher],
+                ['label' => 'Kelola User', 'description' => 'Kelola akun, role, dan data Peserta', 'href' => route('users.index'), 'icon' => 'users-round', 'visible' => $canUsers && ! $isTeacher],
                 ['label' => 'Laporan', 'description' => 'Buka rekap operasional', 'href' => route('laporan.index'), 'icon' => 'bar-chart-3', 'visible' => $canReports && ! $isTeacher],
             ], fn ($item) => $item['visible']));
         @endphp

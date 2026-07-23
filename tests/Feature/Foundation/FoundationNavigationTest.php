@@ -11,10 +11,12 @@ class FoundationNavigationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guest_is_redirected_to_login_from_home(): void
+    public function test_guest_can_view_public_home(): void
     {
         $this->get(route('home'))
-            ->assertRedirect(route('login'));
+            ->assertOk()
+            ->assertSee('HAQU')
+            ->assertSee('Daftar Sekarang');
     }
 
     public function test_guest_is_redirected_to_login_from_dashboard(): void

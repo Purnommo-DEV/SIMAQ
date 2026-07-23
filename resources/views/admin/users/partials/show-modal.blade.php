@@ -16,9 +16,25 @@
             <dt class="font-medium text-slate-500">Role</dt>
             <dd class="mt-1 text-slate-900" data-user-show="role_name">-</dd>
         </div>
-        <div>
+        <div data-user-show-section="teacher">
             <dt class="font-medium text-slate-500">Guru</dt>
             <dd class="mt-1 text-slate-900" data-user-show="teacher_name">-</dd>
+        </div>
+        <div data-user-show-section="participant">
+            <dt class="font-medium text-slate-500">Profil Peserta</dt>
+            <dd class="mt-1 text-slate-900" data-user-show="participant_name">-</dd>
+        </div>
+        <div>
+            <dt class="font-medium text-slate-500">Nomor HP</dt>
+            <dd class="mt-1 text-slate-900" data-user-show="phone">-</dd>
+        </div>
+        <div data-user-show-section="participant">
+            <dt class="font-medium text-slate-500">Jenis Kelamin</dt>
+            <dd class="mt-1 text-slate-900" data-user-show="gender_label">-</dd>
+        </div>
+        <div data-user-show-section="participant" class="sm:col-span-2">
+            <dt class="font-medium text-slate-500">Alamat</dt>
+            <dd class="mt-1 whitespace-pre-line text-slate-900" data-user-show="address">-</dd>
         </div>
         <div>
             <dt class="font-medium text-slate-500">Status</dt>

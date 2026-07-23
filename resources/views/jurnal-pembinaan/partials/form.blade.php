@@ -26,14 +26,10 @@
                 <h3 data-jurnal-student-name class="mt-1 break-words text-xl font-black text-slate-950">Pilih peserta untuk memulai catatan.</h3>
                 <p data-jurnal-student-group class="mt-1 break-words text-sm font-semibold leading-5 text-slate-500">Halaqoh akan tampil setelah peserta dipilih.</p>
 
-                <dl class="mt-4 grid gap-2 sm:grid-cols-2">
+                <dl class="mt-4 grid gap-2 sm:grid-cols-3">
                     <div class="rounded-2xl bg-white/80 p-3 ring-1 ring-emerald-100">
                         <dt class="text-xs font-black uppercase text-slate-400">Progress Saat Ini</dt>
                         <dd data-jurnal-student-progress class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
-                    </div>
-                    <div class="rounded-2xl bg-white/80 p-3 ring-1 ring-amber-100">
-                        <dt class="text-xs font-black uppercase text-slate-400">Target Saat Ini</dt>
-                        <dd data-jurnal-student-target class="mt-1 break-words text-sm font-bold leading-5 text-slate-900">-</dd>
                     </div>
                     <div class="rounded-2xl bg-white/80 p-3 ring-1 ring-slate-100">
                         <dt class="text-xs font-black uppercase text-slate-400">Terakhir Dicatat</dt>
@@ -113,10 +109,6 @@
                 <textarea id="{{ $idPrefix }}-note" name="note" rows="4" required maxlength="2000" placeholder="Catatan guru tentang bacaan, adab, konsistensi, atau hal yang perlu dilatih" class="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"></textarea>
             </div>
 
-            <div class="sm:col-span-2">
-                <x-label for="{{ $idPrefix }}-next-target" value="Target Berikutnya" />
-                <textarea id="{{ $idPrefix }}-next-target" name="next_target" rows="3" maxlength="1000" placeholder="Target konkret untuk pertemuan berikutnya" class="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"></textarea>
-            </div>
         </div>
     </section>
 </div>

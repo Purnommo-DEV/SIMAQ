@@ -1,5 +1,21 @@
 let jurnalPembinaanTable = null;
 
+const INDONESIAN_DAYS = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const INDONESIAN_MONTHS = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+];
+
 function routeFromTemplate(template, id) {
     return template.replace('__ID__', id);
 }
@@ -37,7 +53,7 @@ function initDataTable() {
             { data: 'group', name: 'group', orderable: false },
             { data: 'teacher', name: 'teacher', orderable: false },
             { data: 'topic', name: 'topic' },
-            { data: 'next_target', name: 'next_target' },
+            { data: 'next_target', name: 'next_target', visible: false, searchable: false },
             { data: 'created_at', name: 'created_at' },
             { data: 'actions', name: 'actions', orderable: false, searchable: false },
         ],
@@ -147,7 +163,6 @@ function studentFromCard($card) {
         defaultGroupLabel: String($card.attr('data-student-default-group-label') || ''),
         defaultTeacherLabel: String($card.attr('data-student-default-teacher-label') || ''),
         progress: String($card.attr('data-student-progress') || '-'),
-        target: String($card.attr('data-student-target') || '-'),
         lastCoaching: String($card.attr('data-student-last-coaching') || '-'),
         status: String($card.attr('data-student-status') || '-'),
     };
@@ -219,17 +234,14 @@ function syncStudentCardFromJournal(journal, options = {}) {
     }
 
     const progress = String(journal.topic || '-');
-    const target = String(journal.next_target || 'Target berikutnya belum ditentukan');
     const status = 'Dicatat Hari Ini';
 
     $card
         .attr('data-student-progress', progress)
-        .attr('data-student-target', target)
         .attr('data-student-last-coaching', 'Hari ini')
         .attr('data-student-status', status);
 
     $card.find('[data-student-progress-text]').text(progress);
-    $card.find('[data-student-target-text]').text(target);
     $card.find('[data-student-last-text]').text('Hari ini');
     $card.find('[data-student-status-badge]')
         .attr('class', 'inline-flex w-fit shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-800 ring-1 ring-emerald-600/15')
@@ -250,7 +262,6 @@ function prepareCreateFormFromStudent($form, student) {
         initial: student.initial,
         group_label: student.groupLabel,
         progress: student.progress,
-        target: student.target,
         last_coaching: student.lastCoaching,
         status: student.status,
     });
@@ -402,6 +413,36 @@ function bindDelete() {
                 },
             });
         });
+    });
+}
+
+function closeJournalActionMenus() {
+    $('[data-jurnal-action-menu-panel]').addClass('hidden');
+    $('[data-jurnal-action-menu-toggle]').attr('aria-expanded', 'false');
+}
+
+function bindActionMenus() {
+    $(document).on('click', '[data-jurnal-action-menu-toggle]', function (event) {
+        event.stopPropagation();
+
+        const $button = $(this);
+        const $panel = $button.closest('[data-jurnal-action-menu]').find('[data-jurnal-action-menu-panel]');
+        const isOpen = ! $panel.hasClass('hidden');
+
+        closeJournalActionMenus();
+
+        if (! isOpen) {
+            $panel.removeClass('hidden');
+            $button.attr('aria-expanded', 'true');
+        }
+    });
+
+    $(document).on('click', '[data-jurnal-action-menu-panel] button', closeJournalActionMenus);
+    $(document).on('click', closeJournalActionMenus);
+    $(document).on('keydown', function (event) {
+        if (event.key === 'Escape') {
+            closeJournalActionMenus();
+        }
     });
 }
 
@@ -562,7 +603,7 @@ function renderLearningHistory($form, state) {
         return;
     }
 
-    $history.html(groupedLearningHistories(state.journals).map(learningHistoryCard).join(''));
+    $history.html(learningHistoryTimeline(state.journals));
     window.refreshSimaqIcons?.();
 }
 
@@ -594,32 +635,12 @@ function learningHistorySkeleton(message = 'Memuat riwayat belajar...') {
     `;
 }
 
-function groupedLearningHistories(journals) {
-    return journals.reduce((groups, journal) => {
-        const teacher = journal.teacher_label || 'Guru tidak diketahui';
-        const existing = groups.find((group) => group.teacher === teacher);
-
-        if (existing) {
-            existing.journals.push(journal);
-            return groups;
-        }
-
-        groups.push({
-            teacher,
-            journals: [journal],
-        });
-
-        return groups;
-    }, []);
-}
-
 function renderStudentContext($form, participant, journals = [], fallback = null) {
     const latestJournal = journals[0] || {};
     const name = fallback?.full_name || participant?.full_name || selectedParticipantLabel($form) || 'Pilih peserta untuk memulai catatan.';
     const initial = fallback?.initial || name.trim().charAt(0).toUpperCase() || '?';
     const groupLabel = fallback?.group_label || latestJournal.group_label || selectedGroupLabel($form) || 'Halaqoh akan tampil setelah peserta dipilih.';
     const progress = normalizeLearningText(fallback?.progress || latestJournal.topic || '-');
-    const target = fallback?.target || latestJournal.next_target || '-';
     const lastCoaching = normalizeLearningText(fallback?.last_coaching || latestJournal.journal_date_label || '-');
     const status = normalizeLearningText(fallback?.status || (journals.length ? 'Memiliki riwayat belajar' : 'Belum ada riwayat belajar'));
 
@@ -627,7 +648,6 @@ function renderStudentContext($form, participant, journals = [], fallback = null
     $form.find('[data-jurnal-student-name]').text(name);
     $form.find('[data-jurnal-student-group]').text(groupLabel);
     $form.find('[data-jurnal-student-progress]').text(progress);
-    $form.find('[data-jurnal-student-target]').text(target);
     $form.find('[data-jurnal-student-last]').text(lastCoaching);
     $form.find('[data-jurnal-student-status]').text(status);
 }
@@ -637,7 +657,6 @@ function resetStudentContext($form) {
     $form.find('[data-jurnal-student-name]').text('Pilih peserta untuk memulai catatan.');
     $form.find('[data-jurnal-student-group]').text('Halaqoh akan tampil setelah peserta dipilih.');
     $form.find('[data-jurnal-student-progress]').text('-');
-    $form.find('[data-jurnal-student-target]').text('-');
     $form.find('[data-jurnal-student-last]').text('-');
     $form.find('[data-jurnal-student-status]').text('-');
 }
@@ -650,71 +669,97 @@ function selectedGroupLabel($form) {
     return $form.find('[data-jurnal-pembinaan-group-input] option:selected').text().trim();
 }
 
-function learningHistoryCard(group, groupIndex) {
-    const panelId = `learning-history-${Date.now()}-${groupIndex}`;
-    const isOpen = groupIndex === 0;
+function learningHistoryTimeline(journals) {
+    const records = [...journals].sort((first, second) => {
+        const firstDate = parseJournalDate(first?.journal_date || first?.journal_date_label)?.getTime() || 0;
+        const secondDate = parseJournalDate(second?.journal_date || second?.journal_date_label)?.getTime() || 0;
+
+        return secondDate - firstDate;
+    });
 
     return `
-        <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <button type="button" data-learning-history-toggle="${panelId}" aria-expanded="${isOpen ? 'true' : 'false'}" class="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500">
-                <span class="flex min-w-0 items-center gap-3">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-                        <i data-lucide="graduation-cap" class="h-5 w-5"></i>
-                    </span>
-                    <span class="min-w-0">
-                        <span class="block break-words text-sm font-black text-slate-950">${escapeHtml(group.teacher)}</span>
-                        <span class="mt-0.5 block text-xs font-semibold text-slate-500">${group.journals.length} pertemuan</span>
-                    </span>
-                </span>
-                <i data-lucide="${isOpen ? 'chevron-up' : 'chevron-down'}" data-learning-history-chevron class="h-4 w-4 shrink-0 text-slate-400"></i>
-            </button>
-
-            <div id="${panelId}" data-learning-history-panel aria-hidden="${isOpen ? 'false' : 'true'}" class="${isOpen ? '' : 'hidden'} border-t border-slate-100 bg-slate-50/70 p-3">
-                <div class="grid gap-3">
-                    ${group.journals.map(learningHistoryRecord).join('')}
-                </div>
-            </div>
-        </article>
-    `;
-}
-
-function learningHistoryRecord(journal) {
-    return `
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div class="min-w-0">
-                    <p class="text-xs font-black uppercase text-slate-400">Pelajaran</p>
-                    <p class="mt-1 break-words text-sm font-black text-slate-950">${escapeHtml(journal.topic || '-')}</p>
-                    <p class="mt-1 break-words text-xs font-semibold text-slate-500">${escapeHtml(journal.group_label || '-')}</p>
-                </div>
-                <span class="inline-flex w-fit rounded-full bg-sky-50 px-3 py-1 text-xs font-black text-sky-700 ring-1 ring-sky-600/10">${escapeHtml(journal.journal_date_label || '-')}</span>
-            </div>
-            <dl class="mt-3 grid gap-2">
-                <div class="rounded-2xl bg-slate-50 p-3">
-                    <dt class="text-xs font-black uppercase text-slate-400">Catatan Guru</dt>
-                    <dd class="mt-1 whitespace-pre-line break-words text-sm font-medium leading-6 text-slate-700">${escapeHtml(journal.note || '-')}</dd>
-                </div>
-                <div class="rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-100">
-                    <dt class="text-xs font-black uppercase text-amber-700">Target</dt>
-                    <dd class="mt-1 whitespace-pre-line break-words text-sm font-semibold leading-6 text-amber-950">${escapeHtml(journal.next_target || '-')}</dd>
-                </div>
-                <div class="rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-100">
-                    <dt class="text-xs font-black uppercase text-emerald-700">Evaluasi</dt>
-                    <dd class="mt-1 whitespace-pre-line break-words text-sm font-medium leading-6 text-emerald-950">${escapeHtml(journal.note || '-')}</dd>
-                </div>
-            </dl>
+        <div class="grid gap-4">
+            ${records.map((journal) => learningHistoryRecord(journal)).join('')}
         </div>
     `;
 }
 
+function learningHistoryRecord(journal) {
+    const date = journalDateParts(journal);
+
+    return `
+        <article class="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <dl class="divide-y divide-slate-100">
+                ${learningHistoryItem('Hari & Tanggal', date.fullDate, 'calendar-days')}
+                ${learningHistoryItem('Nama Guru', journal.teacher_label || 'Guru tidak diketahui', 'graduation-cap')}
+                ${learningHistoryItem('Materi', journal.topic || '-', 'book-open-check')}
+                ${learningHistoryItem('Catatan Guru', journal.note || '-', 'notebook-pen')}
+            </dl>
+        </article>
+    `;
+}
+
+function learningHistoryItem(label, value, icon) {
+    return `
+        <div class="grid min-w-0 gap-1.5 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] sm:gap-4">
+            <dt class="flex items-center gap-2 text-xs font-black uppercase text-slate-500">
+                <i data-lucide="${icon}" class="h-4 w-4 shrink-0 text-emerald-600"></i>
+                ${escapeHtml(label)}
+            </dt>
+            <dd class="whitespace-pre-line break-words text-sm font-semibold leading-6 text-slate-900">${escapeHtml(value || '-')}</dd>
+        </div>
+    `;
+}
+
+function displayValue(value, fallback = '-') {
+    return value === null || value === undefined || value === '' ? fallback : value;
+}
+
+function journalDateParts(journal) {
+    const parsed = parseJournalDate(journal?.journal_date || journal?.journal_date_label);
+
+    if (! parsed) {
+        return {
+            fullDate: journal?.journal_date_label || '-',
+        };
+    }
+
+    return {
+        fullDate: `${INDONESIAN_DAYS[parsed.getDay()]}, ${parsed.getDate()} ${INDONESIAN_MONTHS[parsed.getMonth()]} ${parsed.getFullYear()}`,
+    };
+}
+
+function parseJournalDate(value) {
+    if (! value) {
+        return null;
+    }
+
+    const text = String(value);
+    const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const slash = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+
+    if (iso) {
+        return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+    }
+
+    if (slash) {
+        return new Date(Number(slash[3]), Number(slash[2]) - 1, Number(slash[1]));
+    }
+
+    return null;
+}
+
 function fillShow(journal) {
+    const date = journalDateParts(journal);
+
     $('[data-jurnal-pembinaan-show="participant_label"]').text(journal.participant_label || '-');
     $('[data-jurnal-pembinaan-show="group_label"]').text(journal.group_label || '-');
     $('[data-jurnal-pembinaan-show="teacher_label"]').text(journal.teacher_label || '-');
-    $('[data-jurnal-pembinaan-show="journal_date_label"]').text(journal.journal_date_label || '-');
+    $('[data-jurnal-pembinaan-show="journal_date_label"]').text(date.fullDate);
     $('[data-jurnal-pembinaan-show="topic"]').text(journal.topic || '-');
     $('[data-jurnal-pembinaan-show="note"]').text(journal.note || '-');
-    $('[data-jurnal-pembinaan-show="next_target"]').text(journal.next_target || '-');
+    $('[data-jurnal-pembinaan-show="evaluation"]').text(displayValue(journal.evaluation ?? journal.evaluation_label, 'Belum tersedia'));
+    $('[data-jurnal-pembinaan-show="learning_status"]').text(displayValue(journal.learning_status ?? journal.status_label, 'Belum tersedia'));
     $('[data-jurnal-pembinaan-show="updated_at"]').text(journal.updated_at || '-');
 }
 
@@ -727,7 +772,6 @@ function fillEdit(journal, updateUrl) {
     $form.find('[name="journal_date"]').val(journal.journal_date || '');
     $form.find('[name="topic"]').val(journal.topic || '');
     $form.find('[name="note"]').val(journal.note || '');
-    $form.find('[name="next_target"]').val(journal.next_target || '');
     loadParticipantsForForm($form, journal.participant_id, journal.participant_label);
     window.Simaq.form.clearErrors($form);
     $form.removeData('loading-record');
@@ -751,5 +795,6 @@ $(function () {
     bindShow();
     bindEdit();
     bindDelete();
+    bindActionMenus();
     bindLearningHistoryAccordion();
 });

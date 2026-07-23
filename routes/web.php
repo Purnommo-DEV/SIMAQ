@@ -7,23 +7,35 @@ use App\Http\Controllers\Activity\TimelinePesertaController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Dashboard\DashboardController;
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Master\GuruController;
 use App\Http\Controllers\Master\HalaqohController;
 use App\Http\Controllers\Master\KeanggotaanHalaqohController;
-use App\Http\Controllers\Master\PesertaController;
+use App\Http\Controllers\ParticipantPortalController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PublicPortalController;
 use App\Http\Controllers\Report\LaporanController;
 use App\Http\Controllers\Setting\FaqController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', HomeController::class)->name('home');
+Route::controller(PublicPortalController::class)->group(function () {
+    Route::get('/', 'home')->name('home');
+    Route::get('jadwal', 'schedules')->name('public.schedules');
+    Route::get('pendaftaran', 'registration')->name('public.registration');
+    Route::post('pendaftaran', 'storeRegistration')->middleware('throttle:5,1')->name('public.registration.store');
+    Route::get('faq', 'faq')->name('public.faq');
+});
 
 Route::middleware('auth')->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->middleware('permission:dashboard.view')->name('dashboard');
     Route::get('profile', [ProfileController::class, 'show'])->middleware('permission:profile.view')->name('profile.show');
     Route::put('profile', [ProfileController::class, 'update'])->middleware('permission:profile.update')->name('profile.update');
     Route::put('profile/password', [ProfileController::class, 'updatePassword'])->middleware('permission:profile.update')->name('profile.password');
+
+    Route::prefix('peserta')->name('participant.')->controller(ParticipantPortalController::class)->group(function () {
+        Route::get('halaqah-saya', 'halaqoh')->name('halaqoh');
+        Route::get('jadwal-saya', 'schedules')->name('schedules');
+        Route::get('riwayat-belajar', 'history')->name('history');
+    });
 
     Route::prefix('master')->group(function () {
         Route::get('guru/datatable', [GuruController::class, 'datatable'])->middleware('permission:guru.view')->name('guru.datatable');
@@ -33,12 +45,9 @@ Route::middleware('auth')->group(function () {
         Route::put('guru/{teacher}', [GuruController::class, 'update'])->middleware('permission:guru.update')->name('guru.update');
         Route::delete('guru/{teacher}', [GuruController::class, 'destroy'])->middleware('permission:guru.delete')->name('guru.destroy');
 
-        Route::get('peserta/datatable', [PesertaController::class, 'datatable'])->middleware('permission:peserta.view')->name('peserta.datatable');
-        Route::get('peserta', [PesertaController::class, 'index'])->middleware('permission:peserta.view')->name('peserta.index');
-        Route::post('peserta', [PesertaController::class, 'store'])->middleware('permission:peserta.create')->name('peserta.store');
-        Route::get('peserta/{participant}', [PesertaController::class, 'show'])->middleware('permission:peserta.view|timeline.view')->name('peserta.show');
-        Route::put('peserta/{participant}', [PesertaController::class, 'update'])->middleware('permission:peserta.update')->name('peserta.update');
-        Route::delete('peserta/{participant}', [PesertaController::class, 'destroy'])->middleware('permission:peserta.delete')->name('peserta.destroy');
+        Route::redirect('peserta', '/admin/users?role=participant')
+            ->middleware('permission:user.view')
+            ->name('peserta.index');
 
         Route::get('halaqoh/datatable', [HalaqohController::class, 'datatable'])->middleware('permission:halaqoh.view')->name('halaqoh.datatable');
         Route::get('halaqoh', [HalaqohController::class, 'index'])->middleware('permission:halaqoh.view')->name('halaqoh.index');

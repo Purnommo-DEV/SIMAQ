@@ -50,6 +50,10 @@ Mengelola data operasional.
 
 Mengelola peserta, absensi, dan jurnal pembinaan.
 
+## Peserta
+
+Mengakses halaqah, jadwal, profil, dan riwayat belajar miliknya sendiri.
+
 ------------------------------------------------------------------------
 
 # 4. Scope V1
@@ -60,9 +64,10 @@ Mengelola peserta, absensi, dan jurnal pembinaan.
 -   Jadwal halaqoh
 -   Statistik sederhana
 
-## Guru
+## User Management
 
--   CRUD Guru
+-   CRUD akun Super Administrator, Administrator, Guru, dan Peserta
+-   Role, status akun, dan profil operasional terkait
 
 ## Halaqoh
 
@@ -70,14 +75,9 @@ Mengelola peserta, absensi, dan jurnal pembinaan.
 -   Jadwal
 -   Lokasi
 
-## Peserta
-
--   CRUD Peserta
--   Detail Peserta
-
 ## Keanggotaan Halaqoh
 
--   Menambahkan peserta ke halaqoh
+-   Menambahkan User Role Peserta ke halaqoh
 -   Mendukung lebih dari satu halaqoh aktif
 -   Riwayat keanggotaan
 
@@ -107,11 +107,11 @@ FR-001 Login.
 
 FR-002 Dashboard sesuai role.
 
-FR-003 CRUD Guru.
+FR-003 CRUD User dan Role akun.
 
 FR-004 CRUD Halaqoh.
 
-FR-005 CRUD Peserta.
+FR-005 Kelola Peserta melalui User Management.
 
 FR-006 Kelola keanggotaan halaqoh.
 

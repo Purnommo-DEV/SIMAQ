@@ -12,7 +12,8 @@ dan siap dikembangkan tanpa refactor besar.
 # Design Principles
 
 -   Database tidak boleh dikunci hanya untuk Halaqoh.
--   Peserta adalah master data.
+-   User adalah master identitas.
+-   Participant adalah profil operasional kompatibilitas.
 -   Relasi menggunakan foreign key.
 -   Hindari duplikasi data.
 -   Soft Delete untuk master data.
@@ -24,7 +25,7 @@ dan siap dikembangkan tanpa refactor besar.
 
 ## users
 
-Akun login sistem.
+Akun login sekaligus master identitas seluruh role.
 
 ## roles
 
@@ -36,7 +37,9 @@ Data guru/pengajar.
 
 ## participants
 
-Master peserta.
+Profil operasional peserta untuk kompatibilitas membership, absensi,
+jurnal, timeline, dan laporan. Data ini disinkronkan melalui User
+Management dan tidak memiliki CRUD master terpisah.
 
 ## programs
 

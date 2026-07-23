@@ -14,7 +14,6 @@ class PermissionCatalog
                 'dashboard.view' => 'Lihat dashboard',
             ],
             'Master Guru' => self::crud('guru', 'guru'),
-            'Master Peserta' => self::crud('peserta', 'peserta'),
             'Master Halaqoh' => self::crud('halaqoh', 'halaqoh'),
             'Keanggotaan Halaqoh' => self::crud('keanggotaan', 'keanggotaan halaqoh'),
             'Jadwal Halaqoh' => self::crud('jadwal', 'jadwal halaqoh'),

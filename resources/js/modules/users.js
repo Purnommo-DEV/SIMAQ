@@ -33,19 +33,17 @@ function initDataTable() {
             },
         },
         columns: [
-            { data: 'row_number', name: 'row_number', orderable: false, searchable: false },
+            { data: 'photo', name: 'photo', orderable: false, searchable: false },
             { data: 'name', name: 'name' },
-            { data: 'username', name: 'username' },
-            { data: 'email', name: 'email' },
             { data: 'role', name: 'role', orderable: false },
-            { data: 'teacher', name: 'teacher', orderable: false },
             { data: 'status', name: 'status', orderable: false },
-            { data: 'last_login_at', name: 'last_login_at' },
+            { data: 'phone', name: 'phone', orderable: false },
+            { data: 'created_at', name: 'created_at' },
             { data: 'actions', name: 'actions', orderable: false, searchable: false },
         ],
         order: [[1, 'asc']],
         columnDefs: [
-            { targets: [6, 8], className: 'dt-body-right' },
+            { targets: [3, 6], className: 'dt-body-right' },
         ],
         drawCallback() {
             window.refreshSimaqIcons?.();
@@ -59,12 +57,95 @@ function bindFilters() {
     });
 
     $(document).on('input', '[data-user-search]', search);
-    $(document).on('change', '[data-user-status-filter], [data-user-role-filter]', () => userTable?.ajax.reload());
+    $(document).on('change', '[data-user-status-filter]', () => userTable?.ajax.reload());
+    $(document).on('change', '[data-user-role-filter]', function () {
+        setActiveRoleChip($(this).val());
+        userTable?.ajax.reload();
+    });
+    $(document).on('click', '[data-user-role-chip]', function () {
+        const roleId = String($(this).attr('data-user-role-chip') || '');
+
+        $('[data-user-role-filter]').val(roleId);
+        setActiveRoleChip(roleId);
+        userTable?.ajax.reload();
+    });
     $(document).on('click', '[data-user-reset-filter]', () => {
         $('[data-user-search]').val('');
         $('[data-user-status-filter]').val('');
         $('[data-user-role-filter]').val('');
+        setActiveRoleChip('');
         userTable?.search('').ajax.reload();
+    });
+}
+
+function setActiveRoleChip(roleId) {
+    $('[data-user-role-chip]').each(function () {
+        const active = String($(this).attr('data-user-role-chip') || '') === String(roleId || '');
+
+        $(this)
+            .attr('aria-pressed', active ? 'true' : 'false')
+            .toggleClass('bg-slate-950 text-white ring-slate-950', active)
+            .toggleClass('bg-white text-slate-600 ring-slate-200', ! active);
+    });
+}
+
+function applyRoleFromQueryString() {
+    const roleCode = new URLSearchParams(window.location.search).get('role');
+
+    if (! roleCode) {
+        return;
+    }
+
+    const roleId = String(
+        $('[data-user-role-filter] option')
+            .filter(function () {
+                return $(this).attr('data-role-code') === roleCode;
+            })
+            .first()
+            .val() || '',
+    );
+
+    if (! roleId) {
+        return;
+    }
+
+    $('[data-user-role-filter]').val(roleId);
+    setActiveRoleChip(roleId);
+}
+
+function syncRoleSections(form) {
+    const $form = $(form);
+    const roleCode = $form.find('[name="role_id"] option:selected').attr('data-role-code') || '';
+    const isTeacher = roleCode === 'teacher';
+    const isParticipant = roleCode === 'participant';
+
+    $form.find('[data-user-role-section="teacher"]').toggleClass('hidden', ! isTeacher);
+    $form.find('[data-user-role-section="participant"]').toggleClass('hidden', ! isParticipant);
+    $form.find('[data-participant-gender]').prop('required', isParticipant);
+    window.refreshSimaqIcons?.();
+}
+
+function fillFromParticipantProfile(select) {
+    const $select = $(select);
+    const $form = $select.closest('form');
+    const $option = $select.find('option:selected');
+
+    if (! $select.val()) {
+        return;
+    }
+
+    $form.find('[name="phone"]').val($option.attr('data-phone') || '');
+    $form.find('[name="gender"]').val($option.attr('data-gender') || '');
+    $form.find('[name="address"]').val($option.attr('data-address') || '');
+}
+
+function bindRoleFields() {
+    $(document).on('change', '[data-user-create-form] [name="role_id"], [data-user-edit-form] [name="role_id"]', function () {
+        syncRoleSections($(this).closest('form'));
+    });
+
+    $(document).on('change', '[data-participant-profile-select]', function () {
+        fillFromParticipantProfile(this);
     });
 }
 
@@ -85,6 +166,7 @@ function bindCreate() {
             form,
             onSuccess() {
                 window.Simaq.form.reset(form);
+                syncRoleSections(form);
                 window.SimaqFoundation.closeModal('user-create-modal');
                 window.Simaq.datatable.reload(userTable);
             },
@@ -157,7 +239,7 @@ function bindStatusActions() {
 
         window.Simaq.alert.confirmDelete({
             title: 'Nonaktifkan user?',
-            text: 'User tidak dapat login sampai diaktifkan kembali.',
+            text: 'User tidak dapat login sampai diaktifkan kembali. Periksa dahulu apabila user masih memiliki halaqoh, catatan belajar, atau pertemuan.',
             confirmButtonText: 'Nonaktifkan',
         }).then((result) => {
             if (! result.isConfirmed) {
@@ -228,10 +310,16 @@ function fillShow(user) {
     $('[data-user-show="email"]').text(user.email || '-');
     $('[data-user-show="role_name"]').text(user.role_name || '-');
     $('[data-user-show="teacher_name"]').text(user.teacher_name || '-');
+    $('[data-user-show="participant_name"]').text(user.participant_name || '-');
+    $('[data-user-show="phone"]').text(user.phone || '-');
+    $('[data-user-show="gender_label"]').text(user.gender_label || '-');
+    $('[data-user-show="address"]').text(user.address || '-');
     $('[data-user-show="status_label"]').text(user.status_label || '-');
     $('[data-user-show="last_login_at"]').text(user.last_login_at || '-');
     $('[data-user-show="created_at"]').text(user.created_at || '-');
     $('[data-user-show="updated_at"]').text(user.updated_at || '-');
+    $('[data-user-show-section="teacher"]').toggleClass('hidden', user.role_code !== 'teacher');
+    $('[data-user-show-section="participant"]').toggleClass('hidden', user.role_code !== 'participant');
 }
 
 function fillEdit(user, updateUrl) {
@@ -243,16 +331,26 @@ function fillEdit(user, updateUrl) {
     $form.find('[name="email"]').val(user.email || '');
     $form.find('[name="role_id"]').val(user.role_id || '');
     $form.find('[name="teacher_id"]').val(user.teacher_id || '');
+    $form.find('[name="participant_id"]').val(user.participant_id || '');
+    $form.find('[name="phone"]').val(user.phone || '');
+    $form.find('[name="gender"]').val(user.gender || '');
+    $form.find('[name="address"]').val(user.address || '');
     $form.find('[name="status"]').val(user.status || 'active');
+    syncRoleSections($form);
     window.Simaq.form.clearErrors($form);
 }
 
 $(function () {
+    applyRoleFromQueryString();
     initDataTable();
     bindFilters();
+    bindRoleFields();
     bindCreate();
     bindShow();
     bindEdit();
     bindStatusActions();
     bindResetPassword();
+    $('[data-user-create-form], [data-user-edit-form]').each(function () {
+        syncRoleSections(this);
+    });
 });

@@ -41,7 +41,7 @@
 
     <x-page-header
         title="Catatan Belajar Peserta"
-        subtitle="{{ $isTeacherWorkflow ? 'Step 2 - Baca riwayat belajar peserta, lalu isi catatan belajar hari ini.' : 'Catat perkembangan peserta, materi belajar, dan target berikutnya.' }}"
+        subtitle="{{ $isTeacherWorkflow ? 'Step 2 - Baca riwayat belajar peserta, lalu isi catatan belajar hari ini.' : 'Catat materi dan perkembangan belajar peserta.' }}"
     >
         <x-slot:actions>
             @can('create', \App\Models\ParticipantJournal::class)
@@ -70,7 +70,7 @@
             <div class="mt-3 grid gap-2 text-sm font-bold text-slate-700">
                 <div class="rounded-2xl bg-emerald-50 px-3 py-2">Pilih halaqoh dan tanggal</div>
                 <div class="rounded-2xl bg-amber-50 px-3 py-2">Pilih peserta yang dicatat</div>
-                <div class="rounded-2xl bg-sky-50 px-3 py-2">Isi materi, catatan, dan target</div>
+                <div class="rounded-2xl bg-sky-50 px-3 py-2">Isi materi dan catatan guru</div>
             </div>
         </x-card>
     </div>
@@ -120,7 +120,7 @@
         <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_220px_220px_160px_160px_auto] xl:items-end">
             <div>
                 <x-label for="jurnal-pembinaan-search" value="Pencarian" />
-                <x-input id="jurnal-pembinaan-search" class="mt-2" type="search" placeholder="Cari peserta, halaqoh, progress, atau target" data-jurnal-pembinaan-search />
+                <x-input id="jurnal-pembinaan-search" class="mt-2" type="search" placeholder="Cari peserta, halaqoh, atau materi" data-jurnal-pembinaan-search />
             </div>
 
             <div>
@@ -181,7 +181,6 @@
                             $student['full_name'],
                             $student['group_display'],
                             $student['current_progress'],
-                            $student['current_target'],
                             $student['coaching_status_label'],
                         ]));
                         $studentProgress = $learningLabel($student['current_progress']);
@@ -206,7 +205,6 @@
                         data-student-default-group-label="{{ $student['default_group_label'] }}"
                         data-student-default-teacher-label="{{ $student['default_teacher_label'] }}"
                         data-student-progress="{{ $studentProgress }}"
-                        data-student-target="{{ $student['current_target'] }}"
                         data-student-last-coaching="{{ $studentLastLabel }}"
                         data-student-status="{{ $studentStatusLabel }}"
                         data-student-journals-count="{{ $student['journals_count'] }}"
@@ -232,20 +230,13 @@
                                 </div>
                             </div>
 
-                            <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="grid gap-3">
                                 <div class="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-100">
                                     <p class="flex items-center gap-2 text-xs font-black uppercase text-slate-500">
                                         <i data-lucide="book-marked" class="h-3.5 w-3.5 text-emerald-600"></i>
                                         Progress Belajar
                                     </p>
                                     <p data-student-progress-text class="mt-2 min-h-10 break-words text-sm font-bold leading-5 text-slate-900">{{ $studentProgress }}</p>
-                                </div>
-                                <div class="rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-100">
-                                    <p class="flex items-center gap-2 text-xs font-black uppercase text-amber-700">
-                                        <i data-lucide="target" class="h-3.5 w-3.5"></i>
-                                        Target
-                                    </p>
-                                    <p data-student-target-text class="mt-2 min-h-10 break-words text-sm font-bold leading-5 text-amber-950">{{ $student['current_target'] }}</p>
                                 </div>
                             </div>
 
@@ -322,7 +313,7 @@
                             <th>Halaqoh</th>
                             <th>Guru</th>
                             <th>Materi</th>
-                            <th>Target</th>
+                            <th aria-hidden="true"></th>
                             <th>Dibuat</th>
                             <th>Aksi</th>
                         </tr>

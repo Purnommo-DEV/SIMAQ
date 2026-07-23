@@ -17,7 +17,7 @@ operasional halaqoh.
 
 ## Admin
 
--   Mengelola data guru, halaqoh, peserta, dan laporan.
+-   Mengelola User, role akun, halaqoh, assignment peserta, dan laporan.
 
 ## Guru
 
@@ -30,13 +30,18 @@ operasional halaqoh.
 
 # 3. Konsep Inti
 
-## Peserta adalah Master Data
+## User adalah Master Identitas
 
-Peserta hanya dibuat satu kali.
+Semua Super Administrator, Administrator, Guru, dan Peserta dikelola
+melalui User Management.
 
-Peserta dapat menjadi anggota satu atau lebih halaqoh secara bersamaan.
+User Role Peserta hanya dibuat satu kali. Tabel `participants` tetap
+dipertahankan sebagai profil operasional internal untuk relasi lama,
+absensi, jurnal, timeline, dan laporan; profil tersebut tidak memiliki
+CRUD master terpisah.
 
-Riwayat peserta tidak boleh hilang.
+Peserta dapat menjadi anggota satu atau lebih halaqoh secara bersamaan
+dan riwayatnya tidak boleh hilang.
 
 ------------------------------------------------------------------------
 
@@ -65,9 +70,10 @@ halaqoh - Jadwal hari ini
 
 ## A. Menambah Peserta
 
-1.  Admin membuat data peserta.
-2.  Peserta tersimpan sebagai master data.
-3.  Admin menambahkan peserta ke satu atau lebih halaqoh.
+1.  Admin membuat User dengan Role Peserta.
+2.  Sistem membuat atau menautkan profil operasional peserta secara
+    transaksional.
+3.  Admin menambahkan User Peserta ke satu atau lebih halaqoh.
 
 ------------------------------------------------------------------------
 

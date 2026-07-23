@@ -18,6 +18,7 @@ class PwaAssetTest extends TestCase
         $this->assertSame('HAQU - Halaqah Al-Qur\'an Masjid Ummuh', $manifest['name']);
         $this->assertSame('HAQU', $manifest['short_name']);
         $this->assertSame('standalone', $manifest['display']);
+        $this->assertSame('/?source=pwa', $manifest['start_url']);
         $this->assertSame('#047857', $manifest['theme_color']);
         $this->assertSame('#ecfdf5', $manifest['background_color']);
         $this->assertSame('portrait-primary', $manifest['orientation']);
@@ -33,6 +34,7 @@ class PwaAssetTest extends TestCase
             'pwa/apple-touch-icon.png',
             'pwa/favicon-32x32.png',
             'pwa/icon.svg',
+            'images/haqu-hero-halaqah.webp',
             'sw.js',
             'offline.html',
         ])->each(fn (string $path) => $this->assertFileExists(public_path($path)));
@@ -42,8 +44,11 @@ class PwaAssetTest extends TestCase
 
         $this->assertStringContainsString('cacheFirst', $serviceWorker);
         $this->assertStringContainsString('networkFirst', $serviceWorker);
+        $this->assertStringContainsString('networkWithoutCache', $serviceWorker);
+        $this->assertStringContainsString('PUBLIC_NAVIGATION_PATHS', $serviceWorker);
         $this->assertStringContainsString('staleWhileRevalidate', $serviceWorker);
         $this->assertStringContainsString('/offline.html', $serviceWorker);
+        $this->assertStringContainsString("key.startsWith('haqu-')", $serviceWorker);
         $this->assertStringContainsString('Coba Lagi', $offlinePage);
     }
 }

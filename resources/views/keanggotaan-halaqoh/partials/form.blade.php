@@ -12,7 +12,9 @@
         <select id="{{ $idPrefix }}-participant-id" name="participant_id" required class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
             <option value="">Pilih peserta</option>
             @foreach ($participants as $participant)
-                <option value="{{ $participant->id }}">{{ $participant->full_name }}</option>
+                <option value="{{ $participant['participant_id'] }}">
+                    {{ $participant['name'] }}{{ $participant['username'] ? ' (@'.$participant['username'].')' : ' (riwayat lama)' }}
+                </option>
             @endforeach
         </select>
     </div>

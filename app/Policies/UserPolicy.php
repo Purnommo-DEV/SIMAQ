@@ -6,6 +6,11 @@ use App\Models\User;
 
 class UserPolicy
 {
+    public function viewParticipantPortal(User $user, User $target): bool
+    {
+        return $user->id === $target->id && $user->isParticipant();
+    }
+
     public function viewAny(User $user): bool
     {
         return $user->can('user.view');

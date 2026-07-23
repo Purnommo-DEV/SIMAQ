@@ -1,8 +1,13 @@
-const SIMAQ_CACHE_VERSION = 'simaq-v1-pwa-20260709';
+const SIMAQ_CACHE_VERSION = 'haqu-v2-participant-20260723';
 const STATIC_CACHE = `${SIMAQ_CACHE_VERSION}-static`;
 const IMAGE_CACHE = `${SIMAQ_CACHE_VERSION}-images`;
 const HTML_CACHE = `${SIMAQ_CACHE_VERSION}-html`;
 const OFFLINE_URL = '/offline.html';
+const PUBLIC_NAVIGATION_PATHS = new Set([
+    '/',
+    '/jadwal',
+    '/faq',
+]);
 
 const STATIC_ASSETS = [
     OFFLINE_URL,
@@ -29,7 +34,10 @@ self.addEventListener('activate', (event) => {
         caches.keys()
             .then((keys) => Promise.all(
                 keys
-                    .filter((key) => key.startsWith('simaq-') && !key.startsWith(SIMAQ_CACHE_VERSION))
+                    .filter((key) => (
+                        key.startsWith('simaq-')
+                        || key.startsWith('haqu-')
+                    ) && !key.startsWith(SIMAQ_CACHE_VERSION))
                     .map((key) => caches.delete(key)),
             ))
             .then(() => self.clients.claim()),
@@ -50,7 +58,11 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (request.mode === 'navigate') {
-        event.respondWith(networkFirst(request, HTML_CACHE, OFFLINE_URL));
+        event.respondWith(
+            isPublicNavigation(url)
+                ? networkFirst(request, HTML_CACHE, OFFLINE_URL)
+                : networkWithoutCache(request, OFFLINE_URL),
+        );
         return;
     }
 
@@ -70,6 +82,12 @@ function isStaticAsset(request, url) {
         || url.pathname.startsWith('/pwa/')
         || url.pathname === '/manifest.webmanifest'
         || url.pathname === '/favicon.ico';
+}
+
+function isPublicNavigation(url) {
+    const pathname = url.pathname.replace(/\/+$/, '') || '/';
+
+    return PUBLIC_NAVIGATION_PATHS.has(pathname);
 }
 
 async function cacheFirst(request, cacheName) {
@@ -102,6 +120,15 @@ async function networkFirst(request, cacheName, fallbackUrl) {
     } catch {
         return await caches.match(request)
             || await caches.match(fallbackUrl)
+            || Response.error();
+    }
+}
+
+async function networkWithoutCache(request, fallbackUrl) {
+    try {
+        return await fetch(request);
+    } catch {
+        return await caches.match(fallbackUrl)
             || Response.error();
     }
 }

@@ -17,52 +17,30 @@ function tableElement() {
     return $('#faq-table');
 }
 
-function initAccordion() {
-    $(document).on('click', '[data-faq-accordion-trigger]', function () {
-        const $trigger = $(this);
-        const $card = $trigger.closest('[data-faq-card]');
-        const $panel = $card.find('[data-faq-accordion-panel]');
-        const isOpen = $trigger.attr('aria-expanded') === 'true';
-
-        $trigger.attr('aria-expanded', isOpen ? 'false' : 'true');
-        $panel.attr('data-faq-panel-state', isOpen ? 'closed' : 'open');
-        $card.find('[data-faq-chevron]').toggleClass('rotate-180', ! isOpen);
-    });
-}
-
 function initDisplaySearch() {
     const applyFilter = debounce(filterDisplayFaqs, 150);
 
     $(document).on('input', '[data-faq-display-search]', applyFilter);
-    $(document).on('change', '[data-faq-display-category]', filterDisplayFaqs);
     $(document).on('click', '[data-faq-display-reset]', () => {
         $('[data-faq-display-search]').val('');
-        $('[data-faq-display-category]').val('');
         filterDisplayFaqs();
     });
 }
 
 function filterDisplayFaqs() {
     const search = String($('[data-faq-display-search]').val() || '').toLowerCase().trim();
-    const category = String($('[data-faq-display-category]').val() || '');
     let visibleCount = 0;
 
     $('[data-faq-card]').each(function () {
         const $card = $(this);
         const matchesSearch = ! search || String($card.data('faq-search') || '').includes(search);
-        const matchesCategory = ! category || String($card.data('category') || '') === category;
-        const visible = matchesSearch && matchesCategory;
+        const visible = matchesSearch;
 
         $card.toggleClass('hidden', ! visible);
 
         if (visible) {
             visibleCount++;
         }
-    });
-
-    $('[data-faq-category-section]').each(function () {
-        const hasVisibleCards = $(this).find('[data-faq-card]:not(.hidden)').length > 0;
-        $(this).toggleClass('hidden', ! hasVisibleCards);
     });
 
     $('[data-faq-visible-count]').text(visibleCount);
@@ -296,7 +274,6 @@ function fillEdit(faq, updateUrl) {
 }
 
 $(function () {
-    initAccordion();
     initDisplaySearch();
     initDataTable();
     bindTableFilters();

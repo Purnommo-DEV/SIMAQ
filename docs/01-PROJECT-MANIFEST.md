@@ -63,9 +63,8 @@ SIMAQ berfokus pada perjalanan pembinaan peserta, bukan sekadar absensi.
 # Core Modules (V1)
 
 -   Dashboard
--   Guru
+-   User Management (Super Administrator, Administrator, Guru, Peserta)
 -   Halaqoh
--   Peserta
 -   Keanggotaan Halaqoh
 -   Absensi
 -   Jurnal Pembinaan

@@ -441,7 +441,6 @@ function applyGlobalSearch(value) {
         '[data-jadwal-halaqoh-search]',
         '[data-jurnal-pembinaan-search]',
         '[data-keanggotaan-halaqoh-search]',
-        '[data-peserta-search]',
         '[data-role-search]',
         '[data-timeline-peserta-search]',
         '[data-user-search]',

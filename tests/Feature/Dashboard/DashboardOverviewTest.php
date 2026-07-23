@@ -63,9 +63,11 @@ class DashboardOverviewTest extends TestCase
             ->assertSee('Guru Aktif')
             ->assertSee('Peserta Aktif')
             ->assertSee('Halaqoh Aktif')
-            ->assertSee('Jadwal Hari Ini')
+            ->assertSee('Pertemuan Hari Ini')
             ->assertSee('Jadwal Dashboard')
             ->assertSee('Absensi Dashboard')
+            ->assertDontSee('Jadwal Hari Ini')
+            ->assertDontSee('Catatan Belajar Saya')
             ->assertDontSee('Pengingat Shalat');
     }
 
@@ -114,9 +116,40 @@ class DashboardOverviewTest extends TestCase
             ->assertOk()
             ->assertSee('Halaqoh Diampu')
             ->assertSee('Peserta Aktif')
+            ->assertSee('Pertemuan Hari Ini')
             ->assertSee('Jadwal Sendiri')
             ->assertSee('Jurnal Sendiri')
+            ->assertDontSee('Jadwal Hari Ini')
+            ->assertDontSee('Catatan Belajar Saya')
             ->assertDontSee('Pengingat Shalat')
             ->assertDontSee('Jadwal Lain');
+    }
+
+    public function test_teacher_dashboard_uses_local_timezone_for_today_meeting(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-07-15 00:30:00', 'Asia/Jakarta'));
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        $teacherUser = User::factory()->forTeacher()->create();
+        $group = Group::factory()->create([
+            'teacher_id' => $teacherUser->teacher_id,
+            'teacher_user_id' => $teacherUser->id,
+            'name' => 'Halaqoh Tengah Malam',
+        ]);
+
+        Schedule::factory()->create([
+            'group_id' => $group->id,
+            'schedule_date' => '2026-07-15',
+            'topic' => 'Pertemuan Zona Lokal',
+        ]);
+
+        $this->assertSame('Asia/Jakarta', config('app.timezone'));
+
+        $this->actingAs($teacherUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Pertemuan Hari Ini')
+            ->assertSee('Halaqoh Tengah Malam')
+            ->assertSee('Pertemuan Zona Lokal');
     }
 }

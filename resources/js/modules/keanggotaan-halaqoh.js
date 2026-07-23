@@ -4,8 +4,6 @@ const membershipState = {
     groupId: '',
     activeMembershipsByParticipant: new Map(),
     activeGroupsByParticipant: new Map(),
-    loadedParticipantDetails: false,
-    loadedTimelineIds: new Set(),
     loadingGroup: false,
 };
 
@@ -31,12 +29,8 @@ function managerConfig() {
         membershipDatatableUrl: $manager.data('membership-datatable-url'),
         membershipShowUrlTemplate: $manager.data('membership-show-url-template'),
         membershipDestroyUrlTemplate: $manager.data('membership-destroy-url-template'),
-        participantsDatatableUrl: $manager.data('participants-datatable-url'),
-        timelineShowUrlTemplate: $manager.data('timeline-show-url-template'),
         canCreate: $manager.data('can-create') === true || $manager.data('can-create') === 'true',
         canDelete: $manager.data('can-delete') === true || $manager.data('can-delete') === 'true',
-        canViewParticipants: $manager.data('can-view-participants') === true || $manager.data('can-view-participants') === 'true',
-        canViewTimeline: $manager.data('can-view-timeline') === true || $manager.data('can-view-timeline') === 'true',
     };
 }
 
@@ -136,10 +130,6 @@ function parseActionId(actions) {
     const match = String(actions || '').match(/data-id=["']?(\d+)/);
 
     return match ? match[1] : null;
-}
-
-function stripHtml(value) {
-    return $('<div>').html(String(value ?? '')).text().trim();
 }
 
 function csrfToken() {
@@ -278,6 +268,7 @@ function applyMembershipFilters() {
             || (filter === 'unassigned' && ! checked);
 
         $card.toggleClass('hidden', ! (matchesSearch && matchesFilter));
+        $card.toggleClass('outline outline-2 outline-offset-2 outline-amber-300', Boolean(search) && matchesSearch);
     });
 
     updateSummary();
@@ -291,7 +282,11 @@ function setCheckboxAvailability() {
         const $card = $(this);
         const participantId = String($card.data('participant-id'));
         const isExisting = membershipState.activeMembershipsByParticipant.has(participantId);
-        const canToggle = hasGroup && ((isExisting && config.canDelete) || (! isExisting && config.canCreate));
+        const isAssignable = $card.attr('data-membership-assignable') === 'true';
+        const canToggle = hasGroup && (
+            (isExisting && config.canDelete)
+            || (! isExisting && isAssignable && config.canCreate)
+        );
 
         checkboxForCard($card).prop('disabled', ! canToggle);
     });
@@ -365,7 +360,7 @@ async function hydrateSelectedGroupMemberships() {
 
     if (! groupId) {
         setLoadState('Pilih halaqoh');
-        $('[data-membership-helper]').text('Semua peserta aktif ditampilkan sebagai card. Centang peserta setelah memilih halaqoh.');
+        $('[data-membership-helper]').text('Semua akun aktif dengan Role Peserta ditampilkan sebagai card. Centang akun setelah memilih halaqoh.');
         membershipState.loadingGroup = false;
         return;
     }
@@ -412,89 +407,6 @@ function updateCurrentGroupLabels() {
     });
 }
 
-async function hydrateParticipantDetails() {
-    const config = managerConfig();
-
-    if (! config.canViewParticipants || ! config.participantsDatatableUrl || membershipState.loadedParticipantDetails) {
-        if (! config.canViewParticipants) {
-            studentCards().find('[data-membership-gender-badge]').text('Tidak tersedia');
-        }
-
-        return;
-    }
-
-    try {
-        const rows = await fetchDatatableRows(config.participantsDatatableUrl, {
-            status: 'active',
-            order: [{ column: 1, dir: 'asc' }],
-        });
-
-        rows.forEach((row) => {
-            const participantId = parseActionId(row.actions);
-
-            if (! participantId) {
-                return;
-            }
-
-            const genderLabel = stripHtml(row.gender) || 'Tidak tersedia';
-            const gender = genderLabel.toLowerCase().includes('perempuan') ? 'P' : (genderLabel.toLowerCase().includes('laki') ? 'L' : '');
-            const $card = studentCards().filter(`[data-participant-id="${participantId}"]`);
-
-            $card.attr('data-participant-gender', gender);
-            $card.find('[data-membership-gender-badge]')
-                .toggleClass('bg-sky-50 text-sky-700 ring-sky-200', gender === 'L')
-                .toggleClass('bg-amber-50 text-amber-700 ring-amber-200', gender === 'P')
-                .toggleClass('bg-slate-100 text-slate-600 ring-slate-200', gender === '')
-                .text(genderLabel);
-        });
-
-        membershipState.loadedParticipantDetails = true;
-        applyMembershipFilters();
-    } catch (_error) {
-        studentCards().find('[data-membership-gender-badge]').text('Tidak tersedia');
-    }
-}
-
-async function hydrateTimelineDetails() {
-    const config = managerConfig();
-
-    if (! config.canViewTimeline || ! config.timelineShowUrlTemplate) {
-        studentCards().each(function () {
-            $(this).find('[data-membership-progress]').text('Tidak tersedia');
-            $(this).find('[data-membership-target]').text('Tidak tersedia');
-        });
-
-        return;
-    }
-
-    const cards = studentCards()
-        .filter(function () {
-            return ! membershipState.loadedTimelineIds.has(String($(this).data('participant-id')));
-        })
-        .toArray();
-
-    await mapLimited(cards, 4, async (card) => {
-        const $card = $(card);
-        const participantId = String($card.data('participant-id'));
-
-        try {
-            const response = await requestJson({
-                url: routeFromTemplate(config.timelineShowUrlTemplate, participantId),
-                method: 'GET',
-            });
-            const latestJournal = response.data?.journals?.[0] || {};
-
-            $card.find('[data-membership-progress]').text(latestJournal.topic || 'Belum ada catatan belajar');
-            $card.find('[data-membership-target]').text(latestJournal.next_target || 'Belum ada target lanjutan');
-        } catch (_error) {
-            $card.find('[data-membership-progress]').text('Tidak tersedia');
-            $card.find('[data-membership-target]').text('Tidak tersedia');
-        }
-
-        membershipState.loadedTimelineIds.add(participantId);
-    });
-}
-
 function bindMembershipManager() {
     const config = managerConfig();
 
@@ -515,6 +427,7 @@ function bindMembershipManager() {
         const participantId = String($card.data('participant-id'));
         const existed = membershipState.activeMembershipsByParticipant.has(participantId);
         const checked = $(this).is(':checked');
+        const isAssignable = $card.attr('data-membership-assignable') === 'true';
         const currentConfig = managerConfig();
 
         if (! membershipState.groupId) {
@@ -530,6 +443,11 @@ function bindMembershipManager() {
             window.Simaq.alert.warning('Anda tidak memiliki izin menambah keanggotaan.');
         }
 
+        if (checked && ! existed && ! isAssignable) {
+            $(this).prop('checked', false);
+            window.Simaq.alert.warning('Tautkan riwayat lama ke User Role Peserta sebelum melakukan assignment baru.');
+        }
+
         if (! checked && existed && ! currentConfig.canDelete) {
             $(this).prop('checked', true);
             window.Simaq.alert.warning('Anda tidak memiliki izin menonaktifkan keanggotaan.');
@@ -543,8 +461,6 @@ function bindMembershipManager() {
 
     setCheckboxAvailability();
     updateSummary();
-    hydrateParticipantDetails();
-    hydrateTimelineDetails();
     hydrateAllActiveMemberships();
 }
 
