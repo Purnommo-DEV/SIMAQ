@@ -574,7 +574,7 @@ function renderFocusState(state) {
     highlightFocusStep();
 }
 
-function startFocusFromButton(button) {
+function activateFocusFromButton(button, overrideNextUrl = null) {
     const $button = $(button);
     const state = {
         group: $button.data('focus-group') || 'Halaqoh',
@@ -584,7 +584,7 @@ function startFocusFromButton(button) {
         learningNotesUrl: $button.data('focus-learning-notes-url') || $('[data-focus-link="learning-notes"]').attr('href'),
         startedAt: Date.now(),
     };
-    const nextUrl = $button.data('focus-next-url') || state.absensiUrl;
+    const nextUrl = overrideNextUrl || $button.data('focus-next-url') || state.absensiUrl;
 
     writeFocusState(state);
     renderFocusState(state);
@@ -596,6 +596,39 @@ function startFocusFromButton(button) {
         showAppLoading();
         window.location.href = nextUrl;
     }
+}
+
+function startFocusFromButton(button) {
+    const $button = $(button);
+    const startUrl = $button.data('focus-start-url');
+
+    if (!startUrl) {
+        activateFocusFromButton(button);
+        return;
+    }
+
+    if ($button.data('focus-starting')) {
+        return;
+    }
+
+    $button.data('focus-starting', true).prop('disabled', true);
+
+    window.Simaq.ajax.request({
+        url: startUrl,
+        method: 'POST',
+        onSuccess(response) {
+            const meeting = response.data?.meeting || {};
+
+            if (meeting.next_url) {
+                $button.attr('data-focus-absensi-url', meeting.next_url);
+            }
+
+            activateFocusFromButton(button, meeting.next_url || null);
+        },
+        onFinish() {
+            $button.removeData('focus-starting').prop('disabled', false);
+        },
+    });
 }
 
 function endFocusMode(trigger = null) {

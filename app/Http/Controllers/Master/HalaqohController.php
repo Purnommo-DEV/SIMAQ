@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Master;
 
 use App\Enums\LearningDay;
+use App\Enums\MemberGender;
 use App\Enums\UserStatus;
 use App\Helpers\AjaxResponse;
 use App\Http\Controllers\Controller;
@@ -29,6 +30,7 @@ class HalaqohController extends Controller
 
         return view('halaqoh.index', [
             'days' => LearningDay::cases(),
+            'genders' => MemberGender::cases(),
             'statuses' => UserStatus::cases(),
             'teachers' => $this->guruAssignmentService->guruUsers(),
         ]);
@@ -119,6 +121,8 @@ class HalaqohController extends Controller
             'teacher_user_id' => $group->teacher_user_id,
             'teacher_label' => $group->teacherLabel(),
             'name' => $group->name,
+            'audience_gender' => $group->audience_gender?->value,
+            'audience_gender_label' => $group->resolvedAudienceGender()?->label(),
             'location' => $group->location,
             'day' => $group->day?->value,
             'day_label' => $group->day?->label(),

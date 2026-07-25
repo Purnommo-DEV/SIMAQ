@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Activity;
 
+use App\Enums\LearningDay;
 use App\Enums\UserStatus;
 use App\Helpers\AjaxResponse;
 use App\Http\Controllers\Controller;
@@ -26,7 +27,9 @@ class JadwalHalaqohController extends Controller
 
         return view('jadwal-halaqoh.index', [
             'statuses' => UserStatus::cases(),
+            'days' => LearningDay::ordered(),
             'groups' => $this->jadwalHalaqohService->groupsForFilter($request->user()),
+            'teachers' => $this->jadwalHalaqohService->teacherOptions(),
         ]);
     }
 
@@ -88,6 +91,8 @@ class JadwalHalaqohController extends Controller
         return [
             'row_number' => (int) $request->input('start', 0) + $index + 1,
             'schedule_date' => $schedule->schedule_date?->format('d/m/Y') ?? '-',
+            'meeting_days' => e(implode(' • ', $schedule->meetingDayLabels()) ?: '-'),
+            'meeting_time' => e($schedule->meeting_time ?: $this->timeRange($schedule)),
             'group' => e($schedule->group?->name ?? '-'),
             'teacher' => e($schedule->group?->teacherLabel() ?? '-'),
             'time' => $this->timeRange($schedule),
@@ -110,9 +115,14 @@ class JadwalHalaqohController extends Controller
     {
         return [
             'id' => $schedule->id,
+            'schedule_type' => $schedule->schedule_type?->value,
             'group_id' => $schedule->group_id,
             'group_label' => $schedule->group?->name,
+            'teacher_user_id' => $schedule->group?->teacher_user_id,
             'teacher_label' => $schedule->group?->teacherLabel(),
+            'meeting_days' => $schedule->meeting_days ?? [],
+            'meeting_days_label' => implode(' • ', $schedule->meetingDayLabels()) ?: '-',
+            'meeting_time' => $schedule->meeting_time,
             'schedule_date' => $schedule->schedule_date?->format('Y-m-d'),
             'schedule_date_label' => $schedule->schedule_date?->format('d/m/Y'),
             'start_time' => $this->formatTime($schedule->start_time),

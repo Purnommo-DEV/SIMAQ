@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\LearningDay;
+use App\Enums\MemberGender;
+use App\Enums\ScheduleType;
 use App\Enums\UserStatus;
 use Database\Factories\GroupFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,7 +13,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class Group extends Model
 {
@@ -23,6 +27,7 @@ class Group extends Model
         'teacher_id',
         'teacher_user_id',
         'name',
+        'audience_gender',
         'location',
         'day',
         'start_time',
@@ -33,6 +38,7 @@ class Group extends Model
     protected function casts(): array
     {
         return [
+            'audience_gender' => MemberGender::class,
             'day' => LearningDay::class,
             'start_time' => 'datetime:H:i',
             'end_time' => 'datetime:H:i',
@@ -66,6 +72,13 @@ class Group extends Model
         return $this->hasMany(Schedule::class);
     }
 
+    public function recurringSchedule(): HasOne
+    {
+        return $this->hasOne(Schedule::class)
+            ->where('schedule_type', ScheduleType::Recurring->value)
+            ->ofMany('id', 'max');
+    }
+
     public function attendanceSessions(): HasMany
     {
         return $this->hasMany(AttendanceSession::class);
@@ -86,6 +99,25 @@ class Group extends Model
     public function teacherLabel(): string
     {
         return $this->teacherUser?->name ?? $this->teacher?->full_name ?? '-';
+    }
+
+    public function resolvedAudienceGender(): ?MemberGender
+    {
+        if ($this->audience_gender) {
+            return $this->audience_gender;
+        }
+
+        $name = Str::lower(Str::ascii($this->name));
+
+        if (Str::contains($name, ['akhwat', 'muslimah', 'perempuan', 'wanita'])) {
+            return MemberGender::Female;
+        }
+
+        if (Str::contains($name, ['ikhwan', 'muslimin', 'laki', 'pria'])) {
+            return MemberGender::Male;
+        }
+
+        return null;
     }
 
     public function scopeActive(Builder $query): Builder

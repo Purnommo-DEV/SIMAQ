@@ -1,4 +1,4 @@
-const SIMAQ_CACHE_VERSION = 'haqu-v2-participant-20260723';
+const SIMAQ_CACHE_VERSION = 'haqu-v2-public-20260725';
 const STATIC_CACHE = `${SIMAQ_CACHE_VERSION}-static`;
 const IMAGE_CACHE = `${SIMAQ_CACHE_VERSION}-images`;
 const HTML_CACHE = `${SIMAQ_CACHE_VERSION}-html`;

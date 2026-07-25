@@ -15,6 +15,7 @@ import './modules/keanggotaan-halaqoh';
 import './modules/laporan';
 import './modules/profile';
 import './modules/public-portal';
+import './modules/public-registrations';
 import './modules/pwa';
 import './modules/roles';
 import './modules/learning-history';

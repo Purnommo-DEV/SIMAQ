@@ -24,4 +24,20 @@ enum LearningDay: string
             self::Sunday => 'Ahad',
         };
     }
+
+    /**
+     * @return list<self>
+     */
+    public static function ordered(): array
+    {
+        return [
+            self::Sunday,
+            self::Monday,
+            self::Tuesday,
+            self::Wednesday,
+            self::Thursday,
+            self::Friday,
+            self::Saturday,
+        ];
+    }
 }

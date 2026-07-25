@@ -6,8 +6,9 @@ Implemented and regression-tested on 2026-07-23.
 
 This document is the authoritative contract for person identity, User
 Management, Halaqoh membership, attendance identity, learning history,
-and authenticated User access. It supersedes the corresponding
-architecture sections in documents 34 and 35.
+authenticated User access, and the approval side of public
+registration. It supersedes the corresponding architecture sections in
+documents 34 and 35.
 
 ## Architecture Contract
 
@@ -105,10 +106,18 @@ surfaces remain unauthorized.
 Public routes remain limited to Home, Schedule, Registration, and FAQ.
 Learning history is never public.
 
-Registration creates a User with Role User, synchronizes its
-compatibility profile, and creates the selected Halaqoh assignment in
-one transaction. The existing duplicate guard, validation, CSRF,
-honeypot, throttling, and membership rules remain active.
+Public registration first creates a `pending` row in
+`public_registrations`. It does not create a User or membership during
+the public request. An authorized administrator approval transaction
+creates or reactivates the User with Role User, synchronizes its
+compatibility profile, creates the selected Halaqoh assignment, and
+records the reviewer audit. Rejection preserves the intake row and
+records decision notes.
+
+The public username is unique across Users and intake rows. Halaqoh
+choices are filtered by Ikhwan/Akhwat audience and are revalidated in
+the service. The existing duplicate guard, validation, CSRF, honeypot,
+throttling, and membership rules remain active.
 
 ## Regression Contract
 
@@ -124,3 +133,4 @@ Future changes must preserve:
 - User portal ownership and private learning history.
 - Existing public portal, authentication, PWA, FAQ, dashboard, and
   report behavior.
+- Pending public registration intake and administrator approval audit.

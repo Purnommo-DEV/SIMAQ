@@ -57,6 +57,7 @@
                     'label' => 'Master',
                     'items' => [
                         ['label' => 'User', 'href' => route('users.index'), 'active' => request()->routeIs('users.*'), 'icon' => 'users-round', 'visible' => $canUsers],
+                        ['label' => 'Pendaftaran', 'href' => route('registrations.index'), 'active' => request()->routeIs('registrations.*'), 'icon' => 'user-check', 'visible' => $canUsers],
                         ['label' => 'Halaqoh', 'href' => route('halaqoh.index'), 'active' => request()->routeIs('halaqoh.*'), 'icon' => 'book-open-check', 'visible' => $canHalaqoh],
                     ],
                 ],
@@ -171,6 +172,7 @@
                     'items' => [
                         ['label' => 'Laporan', 'href' => route('laporan.index'), 'active' => request()->routeIs('laporan.*'), 'icon' => 'bar-chart-3', 'visible' => $canReports],
                         ['label' => 'User', 'href' => route('users.index'), 'active' => request()->routeIs('users.*'), 'icon' => 'users-round', 'visible' => $canUsers],
+                        ['label' => 'Pendaftaran', 'href' => route('registrations.index'), 'active' => request()->routeIs('registrations.*'), 'icon' => 'user-check', 'visible' => $canUsers],
                         ['label' => 'Role', 'href' => route('roles.index'), 'active' => request()->routeIs('roles.*'), 'icon' => 'shield-check', 'visible' => $canRoles],
                         ['label' => 'FAQ', 'href' => route('faq.index'), 'active' => request()->routeIs('faq.*'), 'icon' => 'info', 'visible' => $canFaq],
                     ],

@@ -13,63 +13,6 @@ function debounce(callback, delay = 350) {
     };
 }
 
-function groupOptions($form) {
-    const $groupSelect = $form.find('[data-jadwal-halaqoh-group-select]');
-    let options = $groupSelect.data('jadwal-group-options');
-
-    if (! options) {
-        options = $groupSelect.find('option[value!=""]').map(function () {
-            return {
-                value: String(this.value),
-                label: this.textContent,
-                teacherKey: String(this.dataset.teacherKey || ''),
-            };
-        }).get();
-        $groupSelect.data('jadwal-group-options', options);
-    }
-
-    return options;
-}
-
-function syncTeacherGroups($form, teacherKey = '', selectedGroupId = '') {
-    const $groupSelect = $form.find('[data-jadwal-halaqoh-group-select]');
-    const options = groupOptions($form).filter((option) => option.teacherKey === teacherKey);
-
-    $groupSelect.empty().append($('<option>', {
-        value: '',
-        text: teacherKey ? 'Pilih halaqoh' : 'Pilih guru terlebih dahulu',
-    }));
-
-    options.forEach((option) => {
-        $groupSelect.append($('<option>', {
-            value: option.value,
-            text: option.label,
-        }).attr('data-teacher-key', option.teacherKey));
-    });
-
-    $groupSelect.prop('disabled', ! teacherKey).val(String(selectedGroupId || ''));
-}
-
-function teacherKeyForGroup($form, groupId) {
-    return groupOptions($form).find((option) => option.value === String(groupId))?.teacherKey || '';
-}
-
-function resetTeacherGroup($form) {
-    $form.find('[data-jadwal-halaqoh-teacher-select]').val('');
-    syncTeacherGroups($form);
-}
-
-function initTeacherGroupSelectors() {
-    $('[data-jadwal-halaqoh-create-form], [data-jadwal-halaqoh-edit-form]').each(function () {
-        resetTeacherGroup($(this));
-    });
-
-    $(document).on('change', '[data-jadwal-halaqoh-teacher-select]', function () {
-        const $form = $(this).closest('form');
-        syncTeacherGroups($form, String($(this).val() || ''));
-    });
-}
-
 function initDataTable() {
     const $table = $('#jadwal-halaqoh-table');
 
@@ -82,26 +25,22 @@ function initDataTable() {
             url: $table.data('datatable-url'),
             data(data) {
                 data.group_id = $('[data-jadwal-halaqoh-group-filter]').val();
-                data.date_from = $('[data-jadwal-halaqoh-date-from]').val();
-                data.date_to = $('[data-jadwal-halaqoh-date-to]').val();
                 data.status = $('[data-jadwal-halaqoh-status-filter]').val();
             },
         },
         columns: [
             { data: 'row_number', name: 'row_number', orderable: false, searchable: false },
-            { data: 'schedule_date', name: 'schedule_date' },
             { data: 'group', name: 'group', orderable: false },
             { data: 'teacher', name: 'teacher', orderable: false },
-            { data: 'time', name: 'time' },
-            { data: 'location', name: 'location' },
-            { data: 'topic', name: 'topic' },
+            { data: 'meeting_days', name: 'meeting_days', orderable: false },
+            { data: 'meeting_time', name: 'meeting_time' },
             { data: 'status', name: 'status' },
             { data: 'created_at', name: 'created_at' },
             { data: 'actions', name: 'actions', orderable: false, searchable: false },
         ],
         order: [[1, 'asc']],
         columnDefs: [
-            { targets: [7, 9], className: 'dt-body-right' },
+            { targets: [5, 7], className: 'dt-body-right' },
         ],
         drawCallback() {
             window.refreshSimaqIcons?.();
@@ -115,12 +54,10 @@ function bindFilters() {
     });
 
     $(document).on('input', '[data-jadwal-halaqoh-search]', search);
-    $(document).on('change', '[data-jadwal-halaqoh-group-filter], [data-jadwal-halaqoh-date-from], [data-jadwal-halaqoh-date-to], [data-jadwal-halaqoh-status-filter]', () => jadwalHalaqohTable?.ajax.reload());
+    $(document).on('change', '[data-jadwal-halaqoh-group-filter], [data-jadwal-halaqoh-status-filter]', () => jadwalHalaqohTable?.ajax.reload());
     $(document).on('click', '[data-jadwal-halaqoh-reset-filter]', () => {
         $('[data-jadwal-halaqoh-search]').val('');
         $('[data-jadwal-halaqoh-group-filter]').val('');
-        $('[data-jadwal-halaqoh-date-from]').val('');
-        $('[data-jadwal-halaqoh-date-to]').val('');
         $('[data-jadwal-halaqoh-status-filter]').val('');
         jadwalHalaqohTable?.search('').ajax.reload();
     });
@@ -143,7 +80,6 @@ function bindCreate() {
             form,
             onSuccess() {
                 window.Simaq.form.reset(form);
-                resetTeacherGroup($(form));
                 window.SimaqFoundation.closeModal('jadwal-halaqoh-create-modal');
                 window.Simaq.datatable.reload(jadwalHalaqohTable);
             },
@@ -236,34 +172,28 @@ function bindDelete() {
 function fillShow(schedule) {
     $('[data-jadwal-halaqoh-show="group_label"]').text(schedule.group_label || '-');
     $('[data-jadwal-halaqoh-show="teacher_label"]').text(schedule.teacher_label || '-');
-    $('[data-jadwal-halaqoh-show="schedule_date_label"]').text(schedule.schedule_date_label || '-');
-    $('[data-jadwal-halaqoh-show="time"]').text(schedule.time || '-');
-    $('[data-jadwal-halaqoh-show="location_label"]').text(schedule.location_label || '-');
-    $('[data-jadwal-halaqoh-show="topic"]').text(schedule.topic || '-');
+    $('[data-jadwal-halaqoh-show="meeting_days_label"]').text(schedule.meeting_days_label || '-');
+    $('[data-jadwal-halaqoh-show="meeting_time"]').text(schedule.meeting_time || '-');
     $('[data-jadwal-halaqoh-show="status_label"]').text(schedule.status_label || '-');
-    $('[data-jadwal-halaqoh-show="notes"]').text(schedule.notes || '-');
     $('[data-jadwal-halaqoh-show="updated_at"]').text(schedule.updated_at || '-');
 }
 
 function fillEdit(schedule, updateUrl) {
     const $form = $('[data-jadwal-halaqoh-edit-form]');
-    const teacherKey = teacherKeyForGroup($form, schedule.group_id);
 
     $form.attr('action', updateUrl);
-    $form.find('[data-jadwal-halaqoh-teacher-select]').val(teacherKey);
-    syncTeacherGroups($form, teacherKey, schedule.group_id);
-    $form.find('[name="schedule_date"]').val(schedule.schedule_date || '');
-    $form.find('[name="start_time"]').val(schedule.start_time || '');
-    $form.find('[name="end_time"]').val(schedule.end_time || '');
-    $form.find('[name="location"]').val(schedule.location || '');
-    $form.find('[name="topic"]').val(schedule.topic || '');
-    $form.find('[name="notes"]').val(schedule.notes || '');
+    $form.find('[name="group_id"]').val(schedule.group_id || '');
+    $form.find('[name="teacher_user_id"]').val(schedule.teacher_user_id || '');
+    $form.find('[name="meeting_days[]"]').prop('checked', false);
+    (schedule.meeting_days || []).forEach((day) => {
+        $form.find(`[name="meeting_days[]"][value="${day}"]`).prop('checked', true);
+    });
+    $form.find('[name="meeting_time"]').val(schedule.meeting_time || '');
     $form.find('[name="status"]').val(schedule.status || 'active');
     window.Simaq.form.clearErrors($form);
 }
 
 $(function () {
-    initTeacherGroupSelectors();
     initDataTable();
     bindFilters();
     bindCreate();

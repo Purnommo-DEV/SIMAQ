@@ -31,10 +31,7 @@ class MemberPortalService
             'user' => $user->loadMissing('role'),
             'memberProfile' => $memberProfile,
             'memberships' => $memberships,
-            'todaySchedules' => $this->scheduleQuery($groupIds)
-                ->whereDate('schedule_date', today()->toDateString())
-                ->orderBy('start_time')
-                ->get(),
+            'todaySchedules' => $this->visibleSchedules($groupIds, todayOnly: true),
             'recentHistory' => $this->historyQuery($memberProfile)
                 ->limit(5)
                 ->get(),
@@ -66,10 +63,7 @@ class MemberPortalService
         return [
             'memberProfile' => $memberProfile,
             'memberships' => $memberships,
-            'schedules' => $this->scheduleQuery($memberships->pluck('group_id')->all())
-                ->orderByDesc('schedule_date')
-                ->orderBy('start_time')
-                ->get(),
+            'schedules' => $this->visibleSchedules($memberships->pluck('group_id')->all()),
         ];
     }
 
@@ -129,6 +123,39 @@ class MemberPortalService
             ])
             ->active()
             ->whereIn('group_id', $groupIds === [] ? [0] : $groupIds);
+    }
+
+    /**
+     * @param  array<int, int>  $groupIds
+     * @return Collection<int, Schedule>
+     */
+    private function visibleSchedules(array $groupIds, bool $todayOnly = false): Collection
+    {
+        $recurring = $this->scheduleQuery($groupIds)
+            ->recurring()
+            ->get()
+            ->when(
+                $todayOnly,
+                fn (Collection $schedules) => $schedules
+                    ->filter(fn (Schedule $schedule) => $schedule->occursOn(today()))
+                    ->values(),
+            );
+
+        $occurrences = $this->scheduleQuery($groupIds)
+            ->occurrences()
+            ->whereNotIn('group_id', $recurring->pluck('group_id'))
+            ->when(
+                $todayOnly,
+                fn (Builder $query) => $query->whereDate('schedule_date', today()->toDateString()),
+            )
+            ->orderByDesc('schedule_date')
+            ->orderBy('start_time')
+            ->get();
+
+        return $recurring
+            ->sortBy(fn (Schedule $schedule) => $schedule->group?->name ?? '')
+            ->concat($occurrences)
+            ->values();
     }
 
     /**

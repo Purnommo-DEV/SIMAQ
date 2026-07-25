@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             ProgramSeeder::class,
             TeacherSeeder::class,
             GroupSeeder::class,
+            ScheduleSeeder::class,
             MemberSeeder::class,
         ]);
 

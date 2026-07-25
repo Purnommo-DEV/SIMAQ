@@ -2,12 +2,17 @@
 
 namespace App\Services;
 
+use App\Enums\LearningDay;
+use App\Enums\ProgramCode;
+use App\Enums\ScheduleType;
 use App\Enums\UserStatus;
 use App\Models\Group;
 use App\Models\Schedule;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -29,7 +34,35 @@ class JadwalHalaqohService
                 'group.teacher:id,full_name',
                 'group.teacherUser:id,name',
             ])
-            ->select(['id', 'group_id', 'schedule_date', 'start_time', 'end_time', 'location', 'topic', 'status', 'created_at']);
+            ->select([
+                'id',
+                'group_id',
+                'schedule_type',
+                'source_schedule_id',
+                'schedule_date',
+                'meeting_days',
+                'meeting_time',
+                'start_time',
+                'end_time',
+                'location',
+                'topic',
+                'status',
+                'created_at',
+            ]);
+
+        $recurringGroupIds = Schedule::query()
+            ->recurring()
+            ->select('group_id');
+
+        $query->where(function (Builder $query) use ($recurringGroupIds) {
+            $query
+                ->where('schedule_type', ScheduleType::Recurring->value)
+                ->orWhere(function (Builder $query) use ($recurringGroupIds) {
+                    $query
+                        ->where('schedule_type', ScheduleType::Occurrence->value)
+                        ->whereNotIn('group_id', $recurringGroupIds);
+                });
+        });
 
         $this->applyVisibility($query, $user);
 
@@ -58,6 +91,8 @@ class JadwalHalaqohService
         $query = Group::query()
             ->with(['teacher:id,full_name', 'teacherUser:id,name'])
             ->active()
+            ->whereHas('program', fn (Builder $query) => $query
+                ->where('code', ProgramCode::Halaqoh->value))
             ->orderBy('name');
 
         if ($user->isTeacher()) {
@@ -70,7 +105,24 @@ class JadwalHalaqohService
             $query->whereIn('id', $groupIds);
         }
 
-        return $query->get(['id', 'teacher_id', 'teacher_user_id', 'name', 'location']);
+        return $query->get([
+            'id',
+            'teacher_id',
+            'teacher_user_id',
+            'name',
+            'location',
+            'day',
+            'start_time',
+            'end_time',
+        ]);
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    public function teacherOptions(): Collection
+    {
+        return $this->guruAssignmentService->guruUsers();
     }
 
     /**
@@ -78,6 +130,11 @@ class JadwalHalaqohService
      */
     public function store(array $data): Schedule
     {
+        if ($this->isRecurringData($data)) {
+            return $this->storeRecurring($data);
+        }
+
+        $data['schedule_type'] = ScheduleType::Occurrence->value;
         $this->ensureScheduleSlotIsUnique($data);
 
         $schedule = Schedule::query()->create($data);
@@ -96,6 +153,11 @@ class JadwalHalaqohService
      */
     public function update(Schedule $schedule, array $data): Schedule
     {
+        if ($schedule->isRecurring() || $this->isRecurringData($data)) {
+            return $this->updateRecurring($schedule, $data);
+        }
+
+        $data['schedule_type'] = ScheduleType::Occurrence->value;
         $this->ensureScheduleSlotIsUnique($data, $schedule);
 
         $schedule->update($data);
@@ -107,6 +169,109 @@ class JadwalHalaqohService
         ]);
 
         return $schedule->refresh()->loadMissing('group.teacher', 'group.teacherUser');
+    }
+
+    public function startMeeting(Schedule $schedule, User $user): Schedule
+    {
+        $schedule->loadMissing('group.teacher', 'group.teacherUser');
+        $today = today();
+
+        if ($schedule->isRecurring()) {
+            if (
+                $schedule->status !== UserStatus::Active
+                || $schedule->group?->status !== UserStatus::Active
+                || ! $schedule->occursOn($today)
+            ) {
+                throw ValidationException::withMessages([
+                    'schedule' => 'Jadwal ini tidak aktif untuk hari ini.',
+                ]);
+            }
+        } elseif (
+            $schedule->status !== UserStatus::Active
+            || ! $schedule->schedule_date?->isSameDay($today)
+        ) {
+            throw ValidationException::withMessages([
+                'schedule' => 'Pertemuan hanya dapat dimulai pada tanggal jadwal.',
+            ]);
+        }
+
+        if (! $schedule->group || ! $this->guruAssignmentService->userCanAccessGroup($user, $schedule->group)) {
+            throw new AuthorizationException('Anda tidak memiliki akses ke halaqoh ini.');
+        }
+
+        if (! $schedule->isRecurring()) {
+            return $schedule;
+        }
+
+        return DB::transaction(function () use ($schedule, $today) {
+            $master = Schedule::query()
+                ->with(['group.teacher', 'group.teacherUser'])
+                ->lockForUpdate()
+                ->findOrFail($schedule->id);
+
+            if (
+                $master->status !== UserStatus::Active
+                || $master->group?->status !== UserStatus::Active
+                || ! $master->occursOn($today)
+            ) {
+                throw ValidationException::withMessages([
+                    'schedule' => 'Jadwal ini tidak aktif untuk hari ini.',
+                ]);
+            }
+
+            $existing = Schedule::query()
+                ->occurrences()
+                ->where('group_id', $master->group_id)
+                ->whereDate('schedule_date', $today)
+                ->where('source_schedule_id', $master->id)
+                ->orderBy('id')
+                ->first();
+
+            $existing ??= Schedule::query()
+                ->occurrences()
+                ->where('group_id', $master->group_id)
+                ->whereDate('schedule_date', $today)
+                ->whereNull('source_schedule_id')
+                ->orderBy('id')
+                ->first();
+
+            if ($existing) {
+                $existing->update([
+                    'source_schedule_id' => $existing->source_schedule_id ?? $master->id,
+                    'status' => UserStatus::Active->value,
+                ]);
+
+                if ($existing->wasChanged()) {
+                    $existing->refresh();
+                }
+
+                return $existing->loadMissing('group.teacher', 'group.teacherUser');
+            }
+
+            $occurrence = Schedule::query()->create([
+                'group_id' => $master->group_id,
+                'schedule_type' => ScheduleType::Occurrence->value,
+                'source_schedule_id' => $master->id,
+                'schedule_date' => $today->toDateString(),
+                'meeting_days' => null,
+                'meeting_time' => null,
+                'start_time' => $this->formatTime($master->start_time),
+                'end_time' => $this->formatTime($master->end_time),
+                'location' => $master->location ?: $master->group?->location,
+                'topic' => null,
+                'notes' => null,
+                'status' => UserStatus::Active->value,
+            ]);
+
+            Log::info('Generate tanggal pertemuan dari jadwal mingguan.', [
+                'source_schedule_id' => $master->id,
+                'schedule_id' => $occurrence->id,
+                'group_id' => $occurrence->group_id,
+                'schedule_date' => $today->toDateString(),
+            ]);
+
+            return $occurrence->loadMissing('group.teacher', 'group.teacherUser');
+        });
     }
 
     public function destroy(Schedule $schedule): Schedule
@@ -151,6 +316,7 @@ class JadwalHalaqohService
         if (is_string($search) && $search !== '') {
             $query->where(function (Builder $query) use ($search) {
                 $query->where('topic', 'like', "%{$search}%")
+                    ->orWhere('meeting_time', 'like', "%{$search}%")
                     ->orWhere('location', 'like', "%{$search}%")
                     ->orWhereHas('group', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
                     ->orWhereHas('group.teacherUser', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
@@ -173,13 +339,19 @@ class JadwalHalaqohService
         $dateFrom = $payload['date_from'] ?? null;
 
         if (is_string($dateFrom) && $dateFrom !== '') {
-            $query->whereDate('schedule_date', '>=', $dateFrom);
+            $query->where(function (Builder $query) use ($dateFrom) {
+                $query->where('schedule_type', ScheduleType::Recurring->value)
+                    ->orWhereDate('schedule_date', '>=', $dateFrom);
+            });
         }
 
         $dateTo = $payload['date_to'] ?? null;
 
         if (is_string($dateTo) && $dateTo !== '') {
-            $query->whereDate('schedule_date', '<=', $dateTo);
+            $query->where(function (Builder $query) use ($dateTo) {
+                $query->where('schedule_type', ScheduleType::Recurring->value)
+                    ->orWhereDate('schedule_date', '<=', $dateTo);
+            });
         }
     }
 
@@ -189,17 +361,15 @@ class JadwalHalaqohService
     private function applyOrder(Builder $query, array $payload): void
     {
         $columns = [
-            1 => 'schedule_date',
-            4 => 'start_time',
-            5 => 'location',
-            6 => 'topic',
-            7 => 'status',
-            8 => 'created_at',
+            1 => 'group_id',
+            4 => 'meeting_time',
+            5 => 'status',
+            6 => 'created_at',
         ];
 
         $columnIndex = (int) ($payload['order'][0]['column'] ?? 1);
         $direction = ($payload['order'][0]['dir'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
-        $column = $columns[$columnIndex] ?? 'schedule_date';
+        $column = $columns[$columnIndex] ?? 'group_id';
 
         $query->orderBy($column, $direction)->orderBy('start_time')->orderBy('id');
     }
@@ -230,5 +400,170 @@ class JadwalHalaqohService
         throw ValidationException::withMessages([
             'schedule_date' => 'Jadwal aktif pada halaqoh, tanggal, dan jam mulai tersebut sudah ada.',
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function storeRecurring(array $data): Schedule
+    {
+        return DB::transaction(function () use ($data) {
+            $normalized = $this->normalizeRecurringData($data);
+            $this->ensureRecurringScheduleIsUnique($normalized);
+
+            $schedule = Schedule::query()->create($normalized);
+
+            Log::info('Tambah Master Jadwal Mingguan.', [
+                'schedule_id' => $schedule->id,
+                'group_id' => $schedule->group_id,
+                'meeting_days' => $schedule->meeting_days,
+            ]);
+
+            return $schedule->loadMissing('group.teacher', 'group.teacherUser');
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function updateRecurring(Schedule $schedule, array $data): Schedule
+    {
+        return DB::transaction(function () use ($schedule, $data) {
+            $normalized = $this->normalizeRecurringData($data);
+            $this->ensureRecurringScheduleIsUnique($normalized, $schedule);
+
+            $schedule->update($normalized);
+
+            Log::info('Ubah Master Jadwal Mingguan.', [
+                'schedule_id' => $schedule->id,
+                'group_id' => $schedule->group_id,
+                'meeting_days' => $schedule->meeting_days,
+            ]);
+
+            return $schedule->refresh()->loadMissing('group.teacher', 'group.teacherUser');
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeRecurringData(array $data): array
+    {
+        $group = Group::query()
+            ->active()
+            ->whereHas('program', fn (Builder $query) => $query
+                ->where('code', ProgramCode::Halaqoh->value))
+            ->lockForUpdate()
+            ->findOrFail($data['group_id']);
+        $teacher = User::query()
+            ->active()
+            ->findOrFail($data['teacher_user_id']);
+
+        if (! $teacher->isTeacher()) {
+            throw ValidationException::withMessages([
+                'teacher_user_id' => 'Guru harus menggunakan User dengan role Guru.',
+            ]);
+        }
+
+        $meetingDays = $this->normalizeMeetingDays(
+            is_array($data['meeting_days'] ?? null) ? $data['meeting_days'] : [],
+        );
+        $meetingTime = trim((string) ($data['meeting_time'] ?? ''));
+
+        if ($meetingDays === []) {
+            throw ValidationException::withMessages([
+                'meeting_days' => 'Minimal satu hari pertemuan wajib dipilih.',
+            ]);
+        }
+
+        if ($meetingTime === '') {
+            throw ValidationException::withMessages([
+                'meeting_time' => 'Waktu pertemuan wajib diisi.',
+            ]);
+        }
+
+        $teacherData = $this->guruAssignmentService->normalizeGroupTeacherData([
+            'teacher_user_id' => $teacher->id,
+        ]);
+
+        $group->update([
+            ...$teacherData,
+            'day' => $meetingDays[0],
+        ]);
+        $this->guruAssignmentService->syncGroupMembershipAssignments($group->refresh());
+
+        return [
+            'group_id' => $group->id,
+            'schedule_type' => ScheduleType::Recurring->value,
+            'source_schedule_id' => null,
+            'schedule_date' => null,
+            'meeting_days' => $meetingDays,
+            'meeting_time' => $meetingTime,
+            'start_time' => $this->formatTime($group->start_time),
+            'end_time' => $this->formatTime($group->end_time),
+            'location' => $group->location,
+            'topic' => null,
+            'notes' => null,
+            'status' => $data['status'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function ensureRecurringScheduleIsUnique(array $data, ?Schedule $currentSchedule = null): void
+    {
+        $query = Schedule::query()
+            ->recurring()
+            ->where('group_id', $data['group_id']);
+
+        if ($currentSchedule) {
+            $query->whereKeyNot($currentSchedule->id);
+        }
+
+        if (! $query->exists()) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'group_id' => 'Master jadwal untuk halaqoh tersebut sudah tersedia.',
+        ]);
+    }
+
+    /**
+     * @param  array<int, mixed>  $meetingDays
+     * @return list<string>
+     */
+    private function normalizeMeetingDays(array $meetingDays): array
+    {
+        $selected = collect($meetingDays)
+            ->filter(fn (mixed $day) => is_string($day) && LearningDay::tryFrom($day))
+            ->unique()
+            ->values();
+
+        return collect(LearningDay::ordered())
+            ->filter(fn (LearningDay $day) => $selected->contains($day->value))
+            ->map(fn (LearningDay $day) => $day->value)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function isRecurringData(array $data): bool
+    {
+        return ($data['schedule_type'] ?? null) === ScheduleType::Recurring->value
+            || is_array($data['meeting_days'] ?? null);
+    }
+
+    private function formatTime(mixed $time): string
+    {
+        if ($time instanceof \DateTimeInterface) {
+            return $time->format('H:i');
+        }
+
+        return substr((string) $time, 0, 5);
     }
 }

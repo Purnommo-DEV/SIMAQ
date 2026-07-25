@@ -3,13 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\FaqStatus;
+use App\Enums\LearningDay;
 use App\Enums\MemberGender;
-use App\Enums\RoleCode;
-use App\Enums\UserStatus;
+use App\Enums\PublicRegistrationStatus;
 use App\Models\Faq;
 use App\Models\Group;
 use App\Models\MemberProfile;
-use App\Models\Role;
 use App\Models\Schedule;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -71,10 +70,14 @@ class PublicPortalTest extends TestCase
         $activeGroup = Group::factory()->create(['name' => 'Halaqah Aktif Publik']);
         $inactiveGroup = Group::factory()->inactive()->create(['name' => 'Halaqah Nonaktif Rahasia']);
 
-        Schedule::factory()->create([
+        Schedule::factory()->recurring()->create([
             'group_id' => $activeGroup->id,
-            'schedule_date' => today()->addDay()->toDateString(),
-            'topic' => 'Jadwal Mendatang',
+            'meeting_days' => [
+                LearningDay::Sunday->value,
+                LearningDay::Tuesday->value,
+                LearningDay::Friday->value,
+            ],
+            'meeting_time' => "Ba'da Maghrib",
         ]);
         Schedule::factory()->create([
             'group_id' => $activeGroup->id,
@@ -94,6 +97,10 @@ class PublicPortalTest extends TestCase
         $this->get(route('public.schedules'))
             ->assertOk()
             ->assertSee('Halaqah Aktif Publik')
+            ->assertSee('Ahad')
+            ->assertSee('Selasa')
+            ->assertSee('Jumat')
+            ->assertSee("Ba'da Maghrib")
             ->assertDontSee('Jadwal Lama Rahasia')
             ->assertDontSee('Jadwal Nonaktif Rahasia');
 
@@ -102,55 +109,41 @@ class PublicPortalTest extends TestCase
             ->assertDontSee('FAQ Nonaktif Rahasia');
     }
 
-    public function test_public_registration_creates_user_and_assigns_it_to_halaqoh(): void
+    public function test_public_registration_is_stored_as_pending_until_admin_approval(): void
     {
-        $group = Group::factory()->create(['name' => 'Tahsin Dewasa A']);
-        Role::factory()->create([
-            'code' => RoleCode::Member->value,
-            'name' => RoleCode::Member->label(),
-            'status' => UserStatus::Active->value,
+        $group = Group::factory()->create([
+            'name' => 'Tahsin Dewasa A',
+            'audience_gender' => MemberGender::Male->value,
         ]);
 
         $response = $this->postJson(route('public.registration.store'), [
             'full_name' => 'Ahmad Pendaftar',
+            'username' => 'ahmad-pendaftar',
             'gender' => MemberGender::Male->value,
             'phone' => '081234567890',
             'address' => 'Dekat Masjid Ummuh',
+            'birth_date' => '1995-05-10',
             'group_id' => $group->id,
+            'notes' => 'Siap mengikuti halaqoh.',
             'consent' => '1',
         ]);
 
         $response
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.registration.user_name', 'Ahmad Pendaftar')
-            ->assertJsonPath('data.registration.group_name', 'Tahsin Dewasa A');
+            ->assertJsonPath('data.registration.full_name', 'Ahmad Pendaftar')
+            ->assertJsonPath('data.registration.username', 'ahmad-pendaftar')
+            ->assertJsonPath('data.registration.group_name', 'Tahsin Dewasa A')
+            ->assertJsonPath('data.registration.status', PublicRegistrationStatus::Pending->label());
 
-        $member = User::query()
-            ->where('name', 'Ahmad Pendaftar')
-            ->whereHas('role', fn ($query) => $query->where('code', RoleCode::Member->value))
-            ->firstOrFail();
-        $memberProfile = $member->memberProfiles()->firstOrFail();
-
-        $this->assertNull($response->json('data.registration.participant_code'));
-        $this->assertDatabaseHas('users', [
-            'id' => $member->id,
-            'status' => UserStatus::Active->value,
-        ]);
-        $this->assertDatabaseHas('participants', [
-            'id' => $memberProfile->id,
-            'status' => UserStatus::Active->value,
-        ]);
-        $this->assertDatabaseHas('participant_teacher_user', [
-            'participant_id' => $memberProfile->id,
-            'user_id' => $member->id,
-            'status' => UserStatus::Active->value,
-        ]);
-        $this->assertDatabaseHas('group_members', [
-            'participant_id' => $memberProfile->id,
+        $this->assertDatabaseHas('public_registrations', [
+            'full_name' => 'Ahmad Pendaftar',
+            'username' => 'ahmad-pendaftar',
             'group_id' => $group->id,
-            'status' => UserStatus::Active->value,
+            'status' => PublicRegistrationStatus::Pending->value,
         ]);
+        $this->assertDatabaseMissing('users', ['username' => 'ahmad-pendaftar']);
+        $this->assertDatabaseCount('group_members', 0);
     }
 
     public function test_public_registration_rejects_duplicate_legacy_identity_without_deleting_it(): void
@@ -165,6 +158,7 @@ class PublicPortalTest extends TestCase
 
         $this->postJson(route('public.registration.store'), [
             'full_name' => 'User Sudah Ada',
+            'username' => 'user-baru',
             'gender' => MemberGender::Male->value,
             'phone' => '081211111111',
             'group_id' => $group->id,
@@ -174,5 +168,39 @@ class PublicPortalTest extends TestCase
             ->assertJsonValidationErrors('full_name');
 
         $this->assertSame(1, MemberProfile::query()->where('phone', '081211111111')->count());
+    }
+
+    public function test_public_registration_rejects_a_gender_mismatched_halaqoh(): void
+    {
+        $group = Group::factory()->create([
+            'name' => 'Tahsin Akhwat A',
+            'audience_gender' => MemberGender::Female->value,
+        ]);
+
+        $this->postJson(route('public.registration.store'), [
+            'full_name' => 'Ahmad Salah Pilih',
+            'username' => 'ahmad-salah-pilih',
+            'gender' => MemberGender::Male->value,
+            'phone' => '081233333333',
+            'group_id' => $group->id,
+            'consent' => '1',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('group_id');
+
+        $this->assertDatabaseCount('public_registrations', 0);
+    }
+
+    public function test_public_username_availability_is_checked_against_users_and_intake_records(): void
+    {
+        User::factory()->create(['username' => 'sudah-ada']);
+
+        $this->getJson(route('public.registration.username', ['username' => 'sudah-ada']))
+            ->assertOk()
+            ->assertJsonPath('data.available', false);
+
+        $this->getJson(route('public.registration.username', ['username' => 'nama-baru']))
+            ->assertOk()
+            ->assertJsonPath('data.available', true);
     }
 }

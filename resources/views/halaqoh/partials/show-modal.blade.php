@@ -50,7 +50,11 @@
                         <dt class="text-xs font-black uppercase text-slate-500">Status</dt>
                         <dd class="mt-1 text-sm font-bold text-slate-900" data-halaqoh-show="status_label">-</dd>
                     </div>
-                    <div class="rounded-2xl bg-slate-50 p-3 sm:col-span-2">
+                    <div class="rounded-2xl bg-slate-50 p-3">
+                        <dt class="text-xs font-black uppercase text-slate-500">Kategori Jamaah</dt>
+                        <dd class="mt-1 text-sm font-bold text-slate-900" data-halaqoh-show="audience_gender_label">-</dd>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 p-3">
                         <dt class="text-xs font-black uppercase text-slate-500">Diperbarui</dt>
                         <dd class="mt-1 text-sm font-bold text-slate-900" data-halaqoh-show="updated_at">-</dd>
                     </div>

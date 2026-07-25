@@ -18,3 +18,4 @@ Scope: Halaqoh
 - [x] User Portal & User Management Enhancement
 - [x] User Architecture Refactor
 - [x] User Architecture Cleanup & Halaqoh Member Refactor
+- [x] Final Public Portal, Recurring Schedule & Registration Update

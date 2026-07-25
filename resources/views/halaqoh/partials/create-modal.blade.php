@@ -2,7 +2,7 @@
     <form id="halaqoh-create-form" action="{{ route('halaqoh.store') }}" method="POST" class="space-y-5" data-halaqoh-create-form>
         @csrf
 
-        @include('halaqoh.partials.form', ['idPrefix' => 'create-halaqoh', 'days' => $days, 'statuses' => $statuses, 'teachers' => $teachers])
+        @include('halaqoh.partials.form', ['idPrefix' => 'create-halaqoh', 'days' => $days, 'statuses' => $statuses, 'teachers' => $teachers, 'genders' => $genders])
 
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <x-button type="button" variant="secondary" data-modal-close="halaqoh-create-modal">Batal</x-button>

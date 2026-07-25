@@ -5,6 +5,7 @@ use App\Http\Controllers\Activity\JadwalHalaqohController;
 use App\Http\Controllers\Activity\JurnalPembinaanController;
 use App\Http\Controllers\Activity\LearningHistoryController;
 use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\PublicRegistrationController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Master\GuruController;
@@ -21,12 +22,16 @@ Route::controller(PublicPortalController::class)->group(function () {
     Route::get('/', 'home')->name('home');
     Route::get('jadwal', 'schedules')->name('public.schedules');
     Route::get('pendaftaran', 'registration')->name('public.registration');
+    Route::get('pendaftaran/username-available', 'usernameAvailability')->middleware('throttle:30,1')->name('public.registration.username');
     Route::post('pendaftaran', 'storeRegistration')->middleware('throttle:5,1')->name('public.registration.store');
     Route::get('faq', 'faq')->name('public.faq');
 });
 
 Route::middleware('auth')->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->middleware('permission:dashboard.view')->name('dashboard');
+    Route::post('dashboard/meetings/{schedule}/start', [DashboardController::class, 'startMeeting'])
+        ->middleware('permission:dashboard.view')
+        ->name('dashboard.meetings.start');
     Route::get('profile', [ProfileController::class, 'show'])->middleware('permission:profile.view')->name('profile.show');
     Route::put('profile', [ProfileController::class, 'update'])->middleware('permission:profile.update')->name('profile.update');
     Route::put('profile/password', [ProfileController::class, 'updatePassword'])->middleware('permission:profile.update')->name('profile.password');
@@ -110,6 +115,12 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('admin')->group(function () {
+        Route::get('registrations/datatable', [PublicRegistrationController::class, 'datatable'])->middleware('permission:user.view')->name('registrations.datatable');
+        Route::get('registrations', [PublicRegistrationController::class, 'index'])->middleware('permission:user.view')->name('registrations.index');
+        Route::get('registrations/{publicRegistration}', [PublicRegistrationController::class, 'show'])->middleware('permission:user.view')->name('registrations.show');
+        Route::put('registrations/{publicRegistration}/approve', [PublicRegistrationController::class, 'approve'])->middleware(['permission:user.create', 'permission:user.activate'])->name('registrations.approve');
+        Route::put('registrations/{publicRegistration}/reject', [PublicRegistrationController::class, 'reject'])->middleware('permission:user.update')->name('registrations.reject');
+
         Route::get('users/datatable', [UserController::class, 'datatable'])->middleware('permission:user.view')->name('users.datatable');
         Route::get('users', [UserController::class, 'index'])->middleware('permission:user.view')->name('users.index');
         Route::post('users', [UserController::class, 'store'])->middleware('permission:user.create')->name('users.store');

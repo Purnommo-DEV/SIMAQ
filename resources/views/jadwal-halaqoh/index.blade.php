@@ -5,8 +5,8 @@
 
 @section('content')
     <x-page-header
-        title="Jadwal Halaqoh"
-        subtitle="Kelola jadwal pertemuan halaqoh berdasarkan tanggal, waktu, lokasi, dan materi."
+        title="Master Jadwal Halaqoh"
+        subtitle="Atur pola pertemuan mingguan. Tanggal pertemuan dibuat otomatis ketika guru memulai pertemuan."
     >
         <x-slot:actions>
             @can('create', \App\Models\Schedule::class)
@@ -19,10 +19,10 @@
     </x-page-header>
 
     <x-card>
-        <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_240px_160px_160px_160px_auto] xl:items-end">
+        <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_280px_180px_auto] xl:items-end">
             <div>
                 <x-label for="jadwal-halaqoh-search" value="Pencarian" />
-                <x-input id="jadwal-halaqoh-search" class="mt-2" type="search" placeholder="Cari halaqoh, guru, lokasi, atau materi" data-jadwal-halaqoh-search />
+                <x-input id="jadwal-halaqoh-search" class="mt-2" type="search" placeholder="Cari halaqoh, guru, atau waktu" data-jadwal-halaqoh-search />
             </div>
 
             <div>
@@ -33,16 +33,6 @@
                         <option value="{{ $group->id }}">{{ $group->name }} - {{ $group->teacherLabel() }}</option>
                     @endforeach
                 </select>
-            </div>
-
-            <div>
-                <x-label for="jadwal-halaqoh-date-from" value="Dari Tanggal" />
-                <x-input id="jadwal-halaqoh-date-from" class="mt-2" type="date" data-jadwal-halaqoh-date-from />
-            </div>
-
-            <div>
-                <x-label for="jadwal-halaqoh-date-to" value="Sampai Tanggal" />
-                <x-input id="jadwal-halaqoh-date-to" class="mt-2" type="date" data-jadwal-halaqoh-date-to />
             </div>
 
             <div>
@@ -73,12 +63,10 @@
                 <thead>
                     <tr>
                         <th>No</th>
-                        <th>Tanggal</th>
                         <th>Halaqoh</th>
                         <th>Guru</th>
-                        <th>Jam</th>
-                        <th>Lokasi</th>
-                        <th>Materi</th>
+                        <th>Hari Pertemuan</th>
+                        <th>Waktu</th>
                         <th>Status</th>
                         <th>Dibuat</th>
                         <th>Aksi</th>

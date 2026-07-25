@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\LearningDay;
+use App\Enums\MemberGender;
 use App\Enums\UserStatus;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,6 +39,7 @@ class UpdateHalaqohRequest extends FormRequest
                     ->where('status', UserStatus::Active->value),
             ],
             'name' => ['required', 'string', 'max:150'],
+            'audience_gender' => ['nullable', Rule::enum(MemberGender::class)],
             'location' => ['nullable', 'string', 'max:150'],
             'day' => ['required', Rule::enum(LearningDay::class)],
             'start_time' => ['required', 'date_format:H:i'],
@@ -78,6 +80,7 @@ class UpdateHalaqohRequest extends FormRequest
             'teacher_id.exists' => 'Guru pengampu tidak valid atau tidak aktif.',
             'name.required' => 'Nama halaqoh wajib diisi.',
             'name.max' => 'Nama halaqoh maksimal 150 karakter.',
+            'audience_gender.enum' => 'Kategori jamaah halaqoh tidak valid.',
             'location.max' => 'Lokasi maksimal 150 karakter.',
             'day.required' => 'Hari halaqoh wajib dipilih.',
             'start_time.required' => 'Jam mulai wajib diisi.',
@@ -98,6 +101,7 @@ class UpdateHalaqohRequest extends FormRequest
             'teacher_user_id' => 'Guru Pengampu',
             'teacher_id' => 'Guru Pengampu',
             'name' => 'Nama Halaqoh',
+            'audience_gender' => 'Kategori Jamaah',
             'location' => 'Lokasi',
             'day' => 'Hari',
             'start_time' => 'Jam Mulai',

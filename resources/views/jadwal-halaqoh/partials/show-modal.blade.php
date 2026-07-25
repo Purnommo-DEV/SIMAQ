@@ -12,33 +12,18 @@
             </div>
 
             <div>
-                <dt class="text-sm font-medium text-slate-500">Tanggal</dt>
-                <dd class="mt-1 text-sm font-semibold text-slate-900" data-jadwal-halaqoh-show="schedule_date_label">-</dd>
+                <dt class="text-sm font-medium text-slate-500">Hari Pertemuan</dt>
+                <dd class="mt-1 text-sm font-semibold text-slate-900" data-jadwal-halaqoh-show="meeting_days_label">-</dd>
             </div>
 
             <div>
-                <dt class="text-sm font-medium text-slate-500">Jam</dt>
-                <dd class="mt-1 text-sm font-semibold text-slate-900" data-jadwal-halaqoh-show="time">-</dd>
-            </div>
-
-            <div>
-                <dt class="text-sm font-medium text-slate-500">Lokasi</dt>
-                <dd class="mt-1 text-sm font-semibold text-slate-900" data-jadwal-halaqoh-show="location_label">-</dd>
-            </div>
-
-            <div>
-                <dt class="text-sm font-medium text-slate-500">Materi</dt>
-                <dd class="mt-1 text-sm font-semibold text-slate-900" data-jadwal-halaqoh-show="topic">-</dd>
+                <dt class="text-sm font-medium text-slate-500">Waktu Pertemuan</dt>
+                <dd class="mt-1 text-sm font-semibold text-slate-900" data-jadwal-halaqoh-show="meeting_time">-</dd>
             </div>
 
             <div>
                 <dt class="text-sm font-medium text-slate-500">Status</dt>
                 <dd class="mt-1 text-sm font-semibold text-slate-900" data-jadwal-halaqoh-show="status_label">-</dd>
-            </div>
-
-            <div class="sm:col-span-2">
-                <dt class="text-sm font-medium text-slate-500">Catatan</dt>
-                <dd class="mt-1 whitespace-pre-line text-sm font-semibold text-slate-900" data-jadwal-halaqoh-show="notes">-</dd>
             </div>
 
             <div>

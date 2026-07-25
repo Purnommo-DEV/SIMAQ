@@ -52,6 +52,10 @@ Jenis program seperti Halaqoh, TPA, atau Tahfidz.
 
 Kelompok belajar di dalam program.
 
+`audience_gender` menyimpan kategori Ikhwan atau Akhwat untuk
+penyaringan pendaftaran publik. Data lama boleh bernilai null dan
+menggunakan fallback nama sampai administrator melengkapinya.
+
 ### group_members
 
 Assignment User sebagai anggota Group. Kolom `participant_id` menunjuk
@@ -59,7 +63,22 @@ profil kompatibilitas milik User.
 
 ### schedules
 
-Jadwal Group.
+Jadwal Group. Satu row `schedule_type=recurring` adalah master mingguan
+tanpa tanggal kalender dan menyimpan `meeting_days` serta
+`meeting_time`. Guru menghasilkan row `schedule_type=occurrence` dengan
+`schedule_date` ketika memulai pertemuan. `source_schedule_id`
+menghubungkan occurrence ke master.
+
+Row jadwal legacy diperlakukan sebagai occurrence agar attendance,
+laporan, dan histori tetap terbaca.
+
+### public_registrations
+
+Intake pendaftaran publik dan audit keputusan administrator. Row
+berstatus `pending` tidak membuat akun. Approval membuat atau
+mengaktifkan User Role User, menyinkronkan profil kompatibilitas, dan
+membuat membership dalam satu transaksi. Row intake tidak dihapus
+setelah diproses.
 
 ### attendance_sessions
 
@@ -103,6 +122,10 @@ User (Role Guru)
   `attendance_session_id` dan `participant_id`.
 - DR-006: Nama tabel dan FK legacy tidak boleh diubah tanpa migration
   plan yang membuktikan seluruh histori tetap utuh.
+- DR-007: Satu Halaqoh hanya memiliki satu master jadwal mingguan aktif
+  untuk payload recurring.
+- DR-008: Pendaftaran publik selalu melewati status intake sebelum
+  User dan membership diaktifkan.
 
 ## Naming And Index Convention
 
@@ -115,6 +138,7 @@ Compatibility foreign keys:
 - `teacher_id`
 - `program_id`
 - `attendance_session_id`
+- `source_schedule_id`
 
 Index wajib tersedia pada foreign key dan kolom tanggal/filter yang
 sering digunakan.

@@ -450,6 +450,22 @@ function escapeAttribute(value) {
     return escapeHtml(value).replaceAll('`', '&#096;');
 }
 
+function applyMeetingContext() {
+    const query = new URLSearchParams(window.location.search);
+    const groupId = query.get('group_id');
+    const meetingDate = query.get('meeting_date');
+    const $form = $('[data-absensi-create-form]');
+
+    if (!groupId || !meetingDate || !$form.length) {
+        return;
+    }
+
+    $form.find('[name="group_id"]').val(groupId);
+    $form.find('[name="meeting_date"]').val(meetingDate);
+    loadMembersForForm($form);
+    window.SimaqFoundation.openModal('absensi-create-modal');
+}
+
 $(function () {
     initDataTable();
     bindFilters();
@@ -459,4 +475,5 @@ $(function () {
     bindShow();
     bindEdit();
     bindDelete();
+    applyMeetingContext();
 });

@@ -187,9 +187,10 @@
                                             data-focus-group="{{ $schedule['group'] }}"
                                             data-focus-time="{{ $schedule['time'] }}"
                                             data-focus-topic="{{ $schedule['topic'] }}"
-                                            data-focus-absensi-url="{{ $focusAbsensiUrl }}"
+                                            data-focus-start-url="{{ $schedule['start_url'] }}"
+                                            data-focus-absensi-url="{{ $schedule['absensi_url'] }}"
                                             data-focus-learning-notes-url="{{ $focusLearningNotesUrl }}"
-                                            data-focus-next-url="{{ $focusAbsensiUrl }}"
+                                            data-focus-next-url="{{ $schedule['absensi_url'] }}"
                                         >
                                             <i data-lucide="clipboard-check" class="h-4 w-4"></i>
                                             Mulai Pertemuan

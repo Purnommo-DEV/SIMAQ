@@ -64,8 +64,11 @@ Master jenis program. Contoh: Halaqoh, TPA, dan Tahfidz.
 Kelompok belajar.
 
 Kolom utama: `program_id`, compatibility `teacher_id`,
-`teacher_user_id`, `name`, `location`, `day`, `start_time`, `end_time`,
-dan `status`.
+`teacher_user_id`, `name`, `audience_gender`, `location`, `day`,
+`start_time`, `end_time`, dan `status`.
+
+`audience_gender` menggunakan `L` untuk Ikhwan dan `P` untuk Akhwat.
+Nilai null hanya dipertahankan untuk data legacy yang belum dilengkapi.
 
 ## Table: group_members
 
@@ -80,6 +83,50 @@ Assignment User sebagai anggota Group.
 | status | Active / Inactive |
 
 Satu User dapat memiliki lebih dari satu membership aktif.
+
+## Table: schedules
+
+| Column | Description |
+| --- | --- |
+| group_id | Halaqoh |
+| schedule_type | `recurring` untuk master mingguan atau `occurrence` untuk tanggal pertemuan |
+| source_schedule_id | Master sumber untuk occurrence, nullable |
+| schedule_date | Tanggal occurrence; null pada master recurring |
+| meeting_days | JSON daftar hari mingguan pada master |
+| meeting_time | Waktu pertemuan yang ditampilkan, nullable pada occurrence |
+| start_time | Jam teknis kompatibilitas |
+| end_time | Jam teknis kompatibilitas |
+| location | Lokasi pertemuan |
+| topic | Materi pertemuan, terutama pada occurrence |
+| notes | Catatan jadwal |
+| status | Active / Inactive |
+
+Satu Halaqoh hanya memiliki satu master recurring. Guru membuat
+occurrence untuk tanggal berjalan saat memulai pertemuan; operasi itu
+idempotent untuk pasangan master dan tanggal.
+
+## Table: public_registrations
+
+Intake publik yang menyimpan identitas calon User dan audit keputusan.
+
+| Column | Description |
+| --- | --- |
+| full_name | Nama calon User |
+| username | Username unik lintas User dan intake |
+| gender | L / P |
+| phone | Nomor kontak |
+| address | Alamat opsional |
+| birth_date | Tanggal lahir opsional |
+| group_id | Halaqoh pilihan |
+| notes | Catatan pendaftar |
+| status | pending / approved / rejected |
+| reviewed_by | User administrator yang memproses |
+| reviewed_at | Waktu keputusan |
+| user_id | User hasil approval, nullable |
+| decision_notes | Catatan keputusan |
+
+Row intake tidak dihapus. User dan membership hanya dibuat atau
+diaktifkan ketika administrator menyetujui pendaftaran.
 
 ## Table: attendance_sessions
 
@@ -116,4 +163,5 @@ Business rules:
 ## Index Recommendation
 
 Berikan index pada foreign key, `journal_date`, `meeting_date`,
-`schedule_date`, serta kolom pencarian/filter yang digunakan service.
+`schedule_date`, `source_schedule_id`, status, username, serta kolom
+pencarian/filter yang digunakan service.

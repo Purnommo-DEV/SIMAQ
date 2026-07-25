@@ -9,6 +9,6 @@ Urutan membaca:
 
 Dokumen milestone terbaru:
 
-- `34-HAQU-V2-PUBLIC-PORTAL.md` - kontrak portal publik, pendaftaran, adaptive UI, dan batas route publik.
+- `34-HAQU-V2-PUBLIC-PORTAL.md` - kontrak portal publik, recurring schedule, intake pendaftaran, PWA, dan batas route publik.
 - `35-HAQU-V2-PARTICIPANT-PORTAL.md` - nama file historis untuk kontrak portal User terautentikasi; isi sudah mengikuti terminologi User.
-- `36-HAQU-V2-USER-ARCHITECTURE-REFACTOR.md` - kontrak terbaru `users` sebagai satu-satunya master orang, assignment anggota berbasis User, dan batas kompatibilitas database legacy.
+- `36-HAQU-V2-USER-ARCHITECTURE-REFACTOR.md` - kontrak terbaru `users` sebagai satu-satunya master orang, assignment anggota berbasis User, approval pendaftaran, dan batas kompatibilitas database legacy.

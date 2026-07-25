@@ -176,6 +176,7 @@ function fillShow(group) {
     $('[data-halaqoh-show="name"]').text(group.name || '-');
     $('[data-halaqoh-show="program_label"]').text(group.program_label || '-');
     $('[data-halaqoh-show="teacher_label"]').text(group.teacher_label || '-');
+    $('[data-halaqoh-show="audience_gender_label"]').text(group.audience_gender_label || '-');
     $('[data-halaqoh-show="location"]').text(group.location || '-');
     $('[data-halaqoh-show="status_label"]').text(group.status_label || '-');
     $('[data-halaqoh-show="day_label"]').text(group.day_label || '-');
@@ -189,6 +190,7 @@ function fillEdit(group, updateUrl) {
     $form.attr('action', updateUrl);
     $form.find('[name="name"]').val(group.name || '');
     $form.find('[name="teacher_user_id"]').val(group.teacher_user_id || '');
+    $form.find('[name="audience_gender"]').val(group.audience_gender || '');
     $form.find('[name="location"]').val(group.location || '');
     $form.find('[name="day"]').val(group.day || '');
     $form.find('[name="start_time"]').val(group.start_time || '');

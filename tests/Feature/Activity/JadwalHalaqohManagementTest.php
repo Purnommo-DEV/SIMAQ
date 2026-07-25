@@ -4,12 +4,14 @@ namespace Tests\Feature\Activity;
 
 use App\Enums\LearningDay;
 use App\Enums\RoleCode;
+use App\Enums\ScheduleType;
 use App\Enums\UserStatus;
 use App\Models\Group;
 use App\Models\Schedule;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -57,6 +59,10 @@ class JadwalHalaqohManagementTest extends TestCase
     {
         $this->assertTrue(Schema::hasColumn('schedules', 'group_id'));
         $this->assertTrue(Schema::hasColumn('schedules', 'schedule_date'));
+        $this->assertTrue(Schema::hasColumn('schedules', 'schedule_type'));
+        $this->assertTrue(Schema::hasColumn('schedules', 'source_schedule_id'));
+        $this->assertTrue(Schema::hasColumn('schedules', 'meeting_days'));
+        $this->assertTrue(Schema::hasColumn('schedules', 'meeting_time'));
         $this->assertTrue(Schema::hasColumn('schedules', 'start_time'));
         $this->assertTrue(Schema::hasColumn('schedules', 'end_time'));
         $this->assertTrue(Schema::hasColumn('users', 'teacher_id'));
@@ -306,5 +312,100 @@ class JadwalHalaqohManagementTest extends TestCase
                 'status' => UserStatus::Active->value,
             ])
             ->assertForbidden();
+    }
+
+    public function test_recurring_master_schedule_can_be_created_without_a_calendar_date(): void
+    {
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+        $teacherUser = User::factory()->withRole(RoleCode::Teacher)->create([
+            'name' => 'Ustadz Jadwal Mingguan',
+        ]);
+        $group = Group::factory()->create([
+            'name' => 'Tahsin Ikhwan Mingguan',
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson(route('jadwal-halaqoh.store'), [
+                'schedule_type' => ScheduleType::Recurring->value,
+                'group_id' => $group->id,
+                'teacher_user_id' => $teacherUser->id,
+                'meeting_days' => [
+                    LearningDay::Sunday->value,
+                    LearningDay::Tuesday->value,
+                    LearningDay::Friday->value,
+                ],
+                'meeting_time' => "Ba'da Maghrib",
+                'status' => UserStatus::Active->value,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.schedule.schedule_type', ScheduleType::Recurring->value)
+            ->assertJsonPath('data.schedule.group_label', 'Tahsin Ikhwan Mingguan')
+            ->assertJsonPath('data.schedule.teacher_user_id', $teacherUser->id);
+
+        $master = Schedule::query()
+            ->where('group_id', $group->id)
+            ->where('schedule_type', ScheduleType::Recurring->value)
+            ->firstOrFail();
+
+        $this->assertNull($master->schedule_date);
+        $this->assertSame([
+            LearningDay::Sunday->value,
+            LearningDay::Tuesday->value,
+            LearningDay::Friday->value,
+        ], $master->meeting_days);
+        $this->assertSame("Ba'da Maghrib", $master->meeting_time);
+        $this->assertDatabaseHas('groups', [
+            'id' => $group->id,
+            'teacher_user_id' => $teacherUser->id,
+        ]);
+    }
+
+    public function test_teacher_start_generates_one_occurrence_for_the_current_day(): void
+    {
+        Carbon::setTestNow('2026-07-05 19:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        $teacherUser = User::factory()->withRole(RoleCode::Teacher)->create([
+            'name' => 'Ustadz Mulai Pertemuan',
+        ]);
+        $group = Group::factory()->create([
+            'teacher_user_id' => $teacherUser->id,
+            'name' => 'Tahsin Ahad',
+        ]);
+        $master = Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [LearningDay::Sunday->value],
+            'meeting_time' => "Ba'da Maghrib",
+            'status' => UserStatus::Active->value,
+        ]);
+
+        $this->assertNull($master->schedule_date);
+
+        $first = $this->actingAs($teacherUser)
+            ->postJson(route('dashboard.meetings.start', $master))
+            ->assertOk()
+            ->assertJsonPath('data.meeting.group_id', $group->id)
+            ->assertJsonPath('data.meeting.meeting_date', '2026-07-05');
+
+        $second = $this->actingAs($teacherUser)
+            ->postJson(route('dashboard.meetings.start', $master))
+            ->assertOk()
+            ->assertJsonPath('data.meeting.meeting_date', '2026-07-05');
+
+        $this->assertSame(
+            $first->json('data.meeting.schedule_id'),
+            $second->json('data.meeting.schedule_id'),
+        );
+        $this->assertDatabaseCount('schedules', 2);
+        $this->assertDatabaseHas('schedules', [
+            'id' => $master->id,
+            'schedule_type' => ScheduleType::Recurring->value,
+            'schedule_date' => null,
+        ]);
+        $this->assertDatabaseHas('schedules', [
+            'source_schedule_id' => $master->id,
+            'schedule_type' => ScheduleType::Occurrence->value,
+            'schedule_date' => '2026-07-05',
+        ]);
     }
 }

@@ -90,9 +90,9 @@
                             <div class="flex min-w-0 flex-col gap-2 min-[420px]:flex-row min-[420px]:items-start min-[420px]:justify-between">
                                 <div class="min-w-0">
                                     <h3 class="break-words font-black text-slate-950">{{ $schedule->group?->name ?? '-' }}</h3>
-                                    <p class="mt-1 break-words text-sm font-semibold text-slate-600">{{ $schedule->topic ?: 'Pertemuan Halaqoh' }}</p>
+                                    <p class="mt-1 break-words text-sm font-semibold text-slate-600">{{ $schedule->isRecurring() ? 'Jadwal mingguan hari ini' : ($schedule->topic ?: 'Pertemuan Halaqoh') }}</p>
                                 </div>
-                                <x-badge variant="gold">{{ $schedule->start_time?->format('H:i') ?? '-' }}</x-badge>
+                                <x-badge variant="gold">{{ $schedule->meeting_time ?: ($schedule->start_time?->format('H:i') ?? '-') }}</x-badge>
                             </div>
                         </article>
                     @endforeach

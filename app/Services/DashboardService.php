@@ -9,6 +9,7 @@ use App\Models\LearningJournal;
 use App\Models\Schedule;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class DashboardService
@@ -32,7 +33,7 @@ class DashboardService
     {
         return [
             'user' => $user->loadMissing('role'),
-            'stats' => $user->isTeacher() ? $this->teacherStats($user) : $this->adminStats(),
+            'stats' => $user->isTeacher() ? $this->teacherStats($user) : $this->adminStats($user),
             'todaySchedules' => $this->todaySchedules($user),
             'recentActivities' => $this->recentActivities($user),
         ];
@@ -41,7 +42,7 @@ class DashboardService
     /**
      * @return array<int, array<string, string>>
      */
-    private function adminStats(): array
+    private function adminStats(User $user): array
     {
         return [
             [
@@ -68,7 +69,7 @@ class DashboardService
             ],
             [
                 'label' => 'Jadwal Hari Ini',
-                'value' => (string) Schedule::query()->active()->whereDate('schedule_date', now()->toDateString())->count(),
+                'value' => (string) $this->todayScheduleRecords($user)->count(),
                 'description' => 'Pertemuan terjadwal',
                 'icon' => 'calendar-days',
             ],
@@ -105,7 +106,7 @@ class DashboardService
             ],
             [
                 'label' => 'Jadwal Hari Ini',
-                'value' => (string) Schedule::query()->active()->whereIn('group_id', $groupIds)->whereDate('schedule_date', now()->toDateString())->count(),
+                'value' => (string) $this->todayScheduleRecords($user)->count(),
                 'description' => 'Pertemuan terjadwal',
                 'icon' => 'calendar-days',
             ],
@@ -123,24 +124,79 @@ class DashboardService
      */
     private function todaySchedules(User $user): Collection
     {
-        $query = Schedule::query()
-            ->with(['group:id,teacher_id,teacher_user_id,name,location', 'group.teacher:id,full_name', 'group.teacherUser:id,name'])
-            ->active()
-            ->whereDate('schedule_date', now()->toDateString())
-            ->orderBy('start_time')
-            ->limit(6);
+        $today = today();
 
-        if ($user->isTeacher()) {
-            $query->whereIn('group_id', $this->guruAssignmentService->visibleGroupIds($user));
-        }
-
-        return $query->get()->map(fn (Schedule $schedule) => [
+        return $this->todayScheduleRecords($user, $today)
+            ->take(6)
+            ->map(fn (Schedule $schedule) => [
+            'id' => $schedule->id,
+            'group_id' => $schedule->group_id,
             'group' => $schedule->group?->name ?? '-',
             'teacher' => $schedule->group?->teacherLabel() ?? '-',
-            'time' => $this->timeRange($schedule->start_time, $schedule->end_time),
+            'time' => $schedule->meeting_time ?: $this->timeRange($schedule->start_time, $schedule->end_time),
             'topic' => $schedule->topic ?: 'Pertemuan Halaqoh',
             'location' => $schedule->location ?: $schedule->group?->location,
+            'start_url' => route('dashboard.meetings.start', $schedule),
+            'absensi_url' => route('absensi.index', [
+                'group_id' => $schedule->group_id,
+                'meeting_date' => $today->toDateString(),
+            ]),
         ]);
+    }
+
+    /**
+     * @return Collection<int, Schedule>
+     */
+    private function todayScheduleRecords(User $user, ?Carbon $today = null): Collection
+    {
+        $today ??= today();
+        $relations = [
+            'group:id,teacher_id,teacher_user_id,name,location,status',
+            'group.teacher:id,full_name',
+            'group.teacherUser:id,name',
+        ];
+        $visibleGroupIds = $user->isTeacher()
+            ? $this->guruAssignmentService->visibleGroupIds($user)
+            : null;
+
+        $recurringQuery = Schedule::query()
+            ->with($relations)
+            ->recurring()
+            ->active()
+            ->whereHas('group', fn (Builder $query) => $query->active());
+
+        if ($visibleGroupIds !== null) {
+            $recurringQuery->whereIn('group_id', $visibleGroupIds === [] ? [0] : $visibleGroupIds);
+        }
+
+        $recurring = $recurringQuery
+            ->get()
+            ->filter(fn (Schedule $schedule) => $schedule->occursOn($today))
+            ->sort(function (Schedule $left, Schedule $right) {
+                $timeComparison = strcmp(
+                    $this->formatTime($left->start_time),
+                    $this->formatTime($right->start_time),
+                );
+
+                return $timeComparison !== 0 ? $timeComparison : $left->id <=> $right->id;
+            })
+            ->values();
+
+        $occurrenceQuery = Schedule::query()
+            ->with($relations)
+            ->occurrences()
+            ->active()
+            ->whereDate('schedule_date', $today->toDateString())
+            ->whereHas('group', fn (Builder $query) => $query->active())
+            ->whereNotIn('group_id', $recurring->pluck('group_id')->all());
+
+        if ($visibleGroupIds !== null) {
+            $occurrenceQuery->whereIn('group_id', $visibleGroupIds === [] ? [0] : $visibleGroupIds);
+        }
+
+        return $recurring
+            ->concat($occurrenceQuery->orderBy('start_time')->orderBy('id')->get())
+            ->values();
     }
 
     /**

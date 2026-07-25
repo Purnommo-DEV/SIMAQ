@@ -9,7 +9,7 @@
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <meta name="apple-mobile-web-app-title" content="HAQU">
-        <meta name="description" content="HAQU adalah platform pembelajaran Al-Qur'an Masjid Ummuh untuk halaqah, tahsin, tahfizh, dan program belajar Al-Qur'an.">
+        <meta name="description" content="HAQU adalah platform pembelajaran Al-Qur'an Masjid Ummuh untuk halaqoh rutin.">
 
         <title>@yield('title', 'HAQU - Platform Pembelajaran Al-Qur\'an')</title>
 
@@ -121,7 +121,12 @@
             </div>
         </nav>
 
-        <section data-pwa-install-prompt aria-hidden="true" class="fixed inset-x-3 bottom-[5.5rem] z-[55] hidden rounded-2xl border border-emerald-100 bg-white/96 p-4 shadow-2xl backdrop-blur-xl sm:left-auto sm:right-6 sm:w-96 lg:bottom-6">
+        <button type="button" data-pwa-install-trigger class="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-[54] hidden min-h-12 items-center gap-2 rounded-full bg-amber-300 px-4 text-sm font-black text-emerald-950 shadow-xl shadow-emerald-950/20 transition hover:bg-amber-200 focus:outline-none focus:ring-4 focus:ring-amber-200/50 sm:right-6 lg:bottom-6" aria-label="Install HAQU">
+            <i data-lucide="download" class="h-4 w-4"></i>
+            Install HAQU
+        </button>
+
+        <section data-pwa-install-prompt aria-hidden="true" class="fixed inset-x-3 bottom-[5.5rem] z-[55] hidden max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl border border-emerald-100 bg-white/96 p-4 shadow-2xl backdrop-blur-xl sm:left-auto sm:right-6 sm:w-96 lg:bottom-6">
             <div class="flex gap-3">
                 <x-application-logo class="h-11 w-11 shrink-0" />
                 <div class="min-w-0 flex-1">
@@ -132,15 +137,22 @@
                     <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </div>
-            <div class="mt-3 grid grid-cols-2 gap-2">
-                <button type="button" data-pwa-install-accept class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <div data-pwa-native-action class="mt-3">
+                <button type="button" data-pwa-install-accept class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                     <i data-lucide="download" class="h-4 w-4"></i>
                     Install
                 </button>
-                <button type="button" data-pwa-install-dismiss class="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    Nanti saja
-                </button>
             </div>
+            <div data-pwa-fallback class="mt-4 hidden border-t border-slate-200 pt-4">
+                <p class="text-xs font-black uppercase text-slate-500">Install dari browser</p>
+                <div class="mt-3 space-y-3 text-sm font-semibold leading-6 text-slate-600">
+                    <p data-pwa-android-guide><strong class="text-slate-900">Android:</strong> buka menu <span aria-hidden="true">⋮</span>, pilih <strong class="text-slate-900">Add to Home screen</strong> atau <strong class="text-slate-900">Install app</strong>, lalu ikuti langkahnya.</p>
+                    <p data-pwa-ios-guide><strong class="text-slate-900">iPhone:</strong> tekan tombol <strong class="text-slate-900">Share</strong>, pilih <strong class="text-slate-900">Add to Home Screen</strong>, lalu tekan Add.</p>
+                </div>
+            </div>
+            <button type="button" data-pwa-install-dismiss class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                Nanti saja
+            </button>
         </section>
 
         @stack('scripts')

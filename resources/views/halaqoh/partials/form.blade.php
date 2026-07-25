@@ -3,12 +3,23 @@
     'days',
     'statuses',
     'teachers',
+    'genders',
 ])
 
 <div class="grid gap-4 sm:grid-cols-2">
     <div class="sm:col-span-2">
         <x-label for="{{ $idPrefix }}-name" value="Nama Halaqoh" required />
         <x-input id="{{ $idPrefix }}-name" class="mt-2" type="text" name="name" required maxlength="150" placeholder="Contoh: Halaqoh Ikhwan A" />
+    </div>
+
+    <div>
+        <x-label for="{{ $idPrefix }}-audience-gender" value="Kategori Jamaah" required />
+        <select id="{{ $idPrefix }}-audience-gender" name="audience_gender" required class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+            <option value="">Pilih kategori</option>
+            @foreach ($genders as $gender)
+                <option value="{{ $gender->value }}">{{ $gender === \App\Enums\MemberGender::Male ? 'Ikhwan' : 'Akhwat' }}</option>
+            @endforeach
+        </select>
     </div>
 
     <div>

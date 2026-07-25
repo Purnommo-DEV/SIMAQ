@@ -3,7 +3,7 @@
         @csrf
         @method('PUT')
 
-        @include('jadwal-halaqoh.partials.form', ['idPrefix' => 'edit-jadwal-halaqoh', 'groups' => $groups, 'statuses' => $statuses])
+        @include('jadwal-halaqoh.partials.form', ['idPrefix' => 'edit-jadwal-halaqoh', 'groups' => $groups, 'statuses' => $statuses, 'days' => $days, 'teachers' => $teachers])
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <x-button type="button" variant="secondary" data-modal-close="jadwal-halaqoh-edit-modal">Batal</x-button>

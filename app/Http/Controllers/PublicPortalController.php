@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Enums\MemberGender;
 use App\Helpers\AjaxResponse;
+use App\Http\Requests\CheckPublicUsernameRequest;
 use App\Http\Requests\StorePublicRegistrationRequest;
 use App\Services\PublicPortalService;
+use App\Services\PublicRegistrationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
 
@@ -13,6 +15,7 @@ class PublicPortalController extends Controller
 {
     public function __construct(
         private readonly PublicPortalService $publicPortalService,
+        private readonly PublicRegistrationService $publicRegistrationService,
     ) {}
 
     public function home(): View
@@ -23,7 +26,7 @@ class PublicPortalController extends Controller
     public function schedules(): View
     {
         return view('public.schedules', [
-            'scheduleGroups' => $this->publicPortalService->scheduleGroups(),
+            'halaqohSchedules' => $this->publicPortalService->halaqohSchedules(),
         ]);
     }
 
@@ -37,11 +40,29 @@ class PublicPortalController extends Controller
 
     public function storeRegistration(StorePublicRegistrationRequest $request): JsonResponse
     {
-        $registration = $this->publicPortalService->register($request->validated());
+        $registration = $this->publicRegistrationService->store($request->validated());
 
         return AjaxResponse::success('Pendaftaran berhasil disimpan.', [
-            'registration' => $registration,
+            'registration' => [
+                'id' => $registration->id,
+                'full_name' => $registration->full_name,
+                'username' => $registration->username,
+                'group_name' => $registration->group?->name,
+                'status' => $registration->status?->label(),
+            ],
         ]);
+    }
+
+    public function usernameAvailability(CheckPublicUsernameRequest $request): JsonResponse
+    {
+        $available = $this->publicRegistrationService->usernameAvailable(
+            (string) $request->validated('username'),
+        );
+
+        return AjaxResponse::success(
+            $available ? 'Username tersedia.' : 'Username sudah digunakan.',
+            ['available' => $available],
+        );
     }
 
     public function faq(): View

@@ -678,6 +678,28 @@ HAQU V2 User Architecture Cleanup verification:
 - Regression defects found and fixed: payload-specific validation keys for new `user_id` versus legacy `participant_id`, stale route/test contracts, learning-note presentation terminology, membership-card selectors, and app-shell role-label leakage.
 - Remaining task for this milestone: none.
 
+HAQU V2 Final Public Portal, Recurring Schedule & Registration Update implemented:
+- Recurring weekly master schedules now store one or more meeting days and a display meeting time without requiring a calendar date.
+- Starting a meeting from the teacher dashboard generates or reuses one current-date occurrence linked through `source_schedule_id`; legacy occurrence rows remain readable for attendance and reports.
+- Schedule queries use the recurring-master path first and retain a fallback for groups that still have only legacy occurrence rows.
+- Active Halaqoh public cards are rendered once per Halaqoh and include Guru, all meeting days, meeting time, and status. Public history, internal statistics, internal dashboard content, and the old public program section are not exposed.
+- Public registration now stores a pending intake row before any account or membership is created. The administrator queue can approve or reject the intake with policy checks and audit fields.
+- Approval uses the existing User Management, compatibility-profile, and membership services inside one transaction; User remains the single identity master and no participant CRUD was reintroduced.
+- Public username checks are normalized, throttled, debounced in the browser, and revalidated server-side against Users and intake rows.
+- Halaqoh choices are filtered by Ikhwan/Akhwat and validated against the active Halaqoh program on both request and service layers.
+- PWA install entry points, native prompt handling, standalone detection, Android/iPhone fallback instructions, safe-area layout, and public offline caching remain available.
+- Database migrations add recurring schedule fields, explicit Halaqoh audience gender, and the `public_registrations` audit table. Existing schedule and compatibility data is preserved.
+- Documentation 07-09, 34, 36, and the documentation index now describe the current schema and approval contract.
+
+HAQU V2 Final Public Portal verification:
+- `git diff --check`: passed.
+- Production Vite build with bundled Node runtime: passed, 1844 modules transformed.
+- JavaScript syntax check: passed for all source modules and `public/sw.js`.
+- Static PHP AST parse: passed, 173 application, database, route, and test files.
+- `php artisan test --stop-on-failure`: blocked before bootstrap because the available PHP is 7.4.33 while the Laravel dependencies require PHP >= 8.3.
+- `php artisan migrate`, route listing, view cache, and browser visual QA remain pending in a PHP 8.3/runtime-enabled environment. The in-app browser origin was also unavailable during this session.
+- No business-module data was deleted; no destructive migration was introduced.
+
 ## Current
 - [x] HAQU Halaqoh complete
 - [x] Safe architecture refactor Guru-as-User complete
@@ -698,6 +720,8 @@ HAQU V2 User Architecture Cleanup verification:
 - [x] HAQU V2 Participant Portal & User Management Enhancement complete
 - [x] HAQU V2 User Architecture Refactor complete
 - [x] HAQU V2 User Architecture Cleanup & Halaqoh Member Refactor complete
+- [x] HAQU V2 Final Public Portal, Recurring Schedule & Registration implementation complete
 
 ## Next
-- [ ] Maintenance hardening only: deployment preparation, production environment configuration, and final UAT.
+- [ ] Run Laravel migrations, targeted/full regression, and browser UAT under PHP 8.3+.
+- [ ] Production deployment preparation and environment configuration.
