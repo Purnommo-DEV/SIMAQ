@@ -23,5 +23,12 @@
                 Hapus
             </button>
         @endif
+
+        @if (! $canUpdate && ! $canDelete)
+            <span class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-bold text-slate-400" aria-label="Read Only">
+                <i data-lucide="lock-keyhole" class="h-4 w-4"></i>
+                Read Only
+            </span>
+        @endif
     </div>
 </div>

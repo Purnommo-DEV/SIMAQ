@@ -75,10 +75,12 @@ class MemberPortalService
     public function historyData(User $user, ?MemberProfile $memberProfile = null): array
     {
         $memberProfile ??= $this->profileFor($user);
+        $history = $this->historyQuery($memberProfile)->paginate(20);
+        $this->annotateHistoryPage($history);
 
         return [
             'memberProfile' => $memberProfile,
-            'history' => $this->historyQuery($memberProfile)->paginate(20),
+            'history' => $history,
         ];
     }
 
@@ -176,5 +178,16 @@ class MemberPortalService
             ->where('participant_id', $memberProfile->id)
             ->orderByDesc('journal_date')
             ->orderByDesc('id');
+    }
+
+    private function annotateHistoryPage(LengthAwarePaginator $history): void
+    {
+        $history->getCollection()->values()->each(function (LearningJournal $journal, int $index) use ($history): void {
+            $isLatestRecord = $history->firstItem() === 1 && $index === 0;
+
+            $journal->setAttribute('timeline_status', $isLatestRecord ? 'current' : 'previous');
+            $journal->setAttribute('timeline_status_label', $isLatestRecord ? 'Guru Saat Ini' : 'Riwayat Guru Sebelumnya');
+            $journal->setAttribute('is_latest_record', $isLatestRecord);
+        });
     }
 }

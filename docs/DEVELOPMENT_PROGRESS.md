@@ -889,6 +889,57 @@ Remaining issue:
 - [x] HAQU V2 Final Public Portal, Recurring Schedule & Registration implementation complete
 - [x] HAQU V2 Teacher Experience Simplification runtime regression complete
 - [ ] HAQU V2 Hotfix & Architecture Cleanup pending standalone PWA smoke test
+- [ ] HAQU V2 Learning History Ownership architecture and UX refinement pending live browser delta QA
+
+## HAQU V2 Learning History Ownership verification (28 Juli 2026)
+
+Completed:
+- Learning History dikonfirmasi sebagai satu riwayat permanen milik User
+  melalui `participant_journals.participant_id`; tidak ada migration atau
+  storage baru.
+- Service history mengembalikan seluruh catatan User terbaru lebih dahulu dan
+  memberi anotasi presentation `Guru Saat Ini` pada record terbaru serta
+  `Riwayat Guru Sebelumnya` pada record lama tanpa menyimpan state UI ke DB.
+- Payload history menambahkan status timeline, latest-record flag, ownership
+  action, dan read-only state.
+- Guru tetap dapat melihat history lintas Guru untuk User yang diassign, tetapi
+  Policy dan UI hanya menyediakan Edit untuk catatan milik Guru yang sedang
+  login. Hapus tetap disabled karena history permanen.
+- Guided Meeting, modal Learning History, portal User, dan alur catatan belajar
+  menampilkan indikator current/previous yang konsisten.
+- Deep-link Edit dari timeline mengarah ke CRUD catatan belajar existing tanpa
+  mengubah route, request, service write flow, atau database.
+
+Files created:
+- `docs/39-HAQU-V2-LEARNING-HISTORY-OWNERSHIP.md`
+
+Files changed:
+- `app/Services/LearningHistoryService.php`
+- `app/Services/MemberPortalService.php`
+- `app/Http/Controllers/Activity/LearningHistoryController.php`
+- `resources/js/modules/learning-history.js`
+- `resources/js/modules/guided-meeting.js`
+- `resources/js/modules/jurnal-pembinaan.js`
+- `resources/views/learning-history/index.blade.php`
+- `resources/views/member/history.blade.php`
+- `resources/views/jurnal-pembinaan/partials/actions.blade.php`
+- `tests/Feature/Activity/LearningHistoryTest.php`
+- `tests/Feature/Member/MemberPortalTest.php`
+- `docs/README.md`
+- `docs/DEVELOPMENT_PROGRESS.md`
+
+Regression:
+- Targeted Learning History, Member Portal, and Jurnal: 24 tests, 151
+  assertions, passed.
+- Full Laravel regression: 148 tests, 862 assertions, passed.
+- Production Vite build: 1,846 modules transformed, passed.
+- Blade cache, PHP/JavaScript/service-worker syntax, and diff check passed.
+
+Next:
+- Standalone PWA smoke test remains environment-only and requires a real
+  installed PWA browser mode. Production deployment preparation follows.
+- Re-run live browser QA for Guided Meeting, Learning History, and User
+  history timeline after the HTTPS QA origin is available again.
 
 ## Next
 - [ ] Jalankan smoke test PWA standalone setelah aplikasi di-install pada

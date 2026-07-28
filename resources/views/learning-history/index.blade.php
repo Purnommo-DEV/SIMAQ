@@ -50,6 +50,7 @@
                 class="w-full"
                 data-datatable-url="{{ route('learning-history.datatable') }}"
                 data-show-url-template="{{ route('learning-history.show', ['member' => '__ID__']) }}"
+                data-journal-edit-url="{{ route('jurnal-pembinaan.index') }}"
             >
                 <thead>
                     <tr>

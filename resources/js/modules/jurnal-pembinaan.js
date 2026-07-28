@@ -353,18 +353,7 @@ function bindShow() {
 
 function bindEdit() {
     $(document).on('click', '[data-jurnal-pembinaan-action="edit"]', function () {
-        const id = $(this).data('id');
-        const showUrl = routeFromTemplate($('#jurnal-pembinaan-table').data('show-url-template'), id);
-        const updateUrl = routeFromTemplate($('#jurnal-pembinaan-table').data('update-url-template'), id);
-
-        window.Simaq.ajax.request({
-            url: showUrl,
-            notify: false,
-            onSuccess(response) {
-                fillEdit(response.data.journal, updateUrl);
-                window.SimaqFoundation.openModal('jurnal-pembinaan-edit-modal');
-            },
-        });
+        openJournalEdit($(this).data('id'));
     });
 
     $(document).on('submit', '[data-jurnal-pembinaan-edit-form]', function (event) {
@@ -392,6 +381,26 @@ function bindEdit() {
                 window.Simaq.loading.setButtonLoading(submitButton, false);
             },
         });
+    });
+}
+
+function openJournalEdit(id) {
+    const $table = $('#jurnal-pembinaan-table');
+
+    if (! $table.length || ! /^\d+$/.test(String(id))) {
+        return;
+    }
+
+    const showUrl = routeFromTemplate($table.data('show-url-template'), id);
+    const updateUrl = routeFromTemplate($table.data('update-url-template'), id);
+
+    window.Simaq.ajax.request({
+        url: showUrl,
+        notify: false,
+        onSuccess(response) {
+            fillEdit(response.data.journal, updateUrl);
+            window.SimaqFoundation.openModal('jurnal-pembinaan-edit-modal');
+        },
     });
 }
 
@@ -468,6 +477,14 @@ function bindLearningHistoryAccordion() {
 
         window.refreshSimaqIcons?.();
     });
+}
+
+function openJournalEditFromQuery() {
+    const id = new URLSearchParams(window.location.search).get('edit_journal_id');
+
+    if (id) {
+        openJournalEdit(id);
+    }
 }
 
 function loadMembersForForm($form, selectedId = null, selectedLabel = null) {
@@ -688,9 +705,26 @@ function learningHistoryTimeline(journals) {
 
 function learningHistoryRecord(journal) {
     const date = journalDateParts(journal);
+    const timelineStatus = journal.timeline_status_label || (journal.is_latest_record ? 'Guru Saat Ini' : 'Riwayat Guru Sebelumnya');
+    const statusClass = journal.is_latest_record
+        ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/15'
+        : 'bg-slate-100 text-slate-600 ring-slate-400/20';
+    const action = journal.can_update
+        ? `<button type="button" data-jurnal-pembinaan-action="edit" data-id="${escapeHtml(journal.id)}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-black text-emerald-700 shadow-sm transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                Edit Catatan
+            </button>`
+        : '<span class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-500 ring-1 ring-slate-300/40"><i data-lucide="lock-keyhole" class="h-3.5 w-3.5"></i>Read Only</span>';
 
     return `
         <article class="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div class="mb-4 flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <span class="inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-xs font-black ring-1 ${statusClass}">
+                    <i data-lucide="badge-check" class="h-3.5 w-3.5"></i>
+                    ${escapeHtml(timelineStatus)}
+                </span>
+                ${action}
+            </div>
             <dl class="divide-y divide-slate-100">
                 ${learningHistoryItem('Hari & Tanggal', date.fullDate, 'calendar-days')}
                 ${learningHistoryItem('Nama Guru', journal.teacher_label || 'Guru tidak diketahui', 'graduation-cap')}
@@ -800,4 +834,5 @@ $(function () {
     bindDelete();
     bindActionMenus();
     bindLearningHistoryAccordion();
+    openJournalEditFromQuery();
 });

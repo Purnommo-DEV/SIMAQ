@@ -156,6 +156,14 @@ class LearningHistoryTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.member.name', 'Ahmad Riwayat')
             ->assertJsonCount(2, 'data.journals')
+            ->assertJsonPath('data.journals.0.timeline_status', 'current')
+            ->assertJsonPath('data.journals.0.timeline_status_label', 'Guru Saat Ini')
+            ->assertJsonPath('data.journals.0.can_update', false)
+            ->assertJsonPath('data.journals.0.is_read_only', true)
+            ->assertJsonPath('data.journals.1.timeline_status', 'previous')
+            ->assertJsonPath('data.journals.1.timeline_status_label', 'Riwayat Guru Sebelumnya')
+            ->assertJsonPath('data.journals.1.can_update', true)
+            ->assertJsonPath('data.journals.1.is_read_only', false)
             ->assertJsonFragment(['topic' => 'Jurnal Sendiri'])
             ->assertJsonFragment(['topic' => 'Jurnal Guru Lain']);
     }

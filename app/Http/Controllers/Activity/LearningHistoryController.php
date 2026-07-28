@@ -41,7 +41,7 @@ class LearningHistoryController extends Controller
         ]);
     }
 
-    public function show(User $member): JsonResponse
+    public function show(Request $request, User $member): JsonResponse
     {
         Gate::authorize('viewLearningHistory', $member);
 
@@ -50,7 +50,7 @@ class LearningHistoryController extends Controller
 
         return AjaxResponse::success('Riwayat belajar anggota berhasil dimuat.', [
             'member' => $this->memberPayload($member, $memberProfile),
-            'journals' => $journals->map(fn (LearningJournal $journal) => $this->journalPayload($journal))->values(),
+            'journals' => $journals->map(fn (LearningJournal $journal) => $this->journalPayload($journal, $request->user()))->values(),
         ]);
     }
 
@@ -100,14 +100,23 @@ class LearningHistoryController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function journalPayload(LearningJournal $journal): array
+    private function journalPayload(LearningJournal $journal, User $viewer): array
     {
+        $canUpdate = Gate::forUser($viewer)->allows('update', $journal);
+        $canDelete = Gate::forUser($viewer)->allows('delete', $journal);
+
         return [
             'id' => $journal->id,
             'journal_date' => $journal->journal_date?->toDateString(),
             'journal_date_label' => $journal->journal_date?->format('d/m/Y'),
             'group_label' => $journal->group?->name,
             'teacher_label' => $journal->teacherLabel(),
+            'timeline_status' => $journal->timeline_status,
+            'timeline_status_label' => $journal->timeline_status_label,
+            'is_latest_record' => (bool) $journal->is_latest_record,
+            'can_update' => $canUpdate,
+            'can_delete' => $canDelete,
+            'is_read_only' => ! $canUpdate,
             'topic' => $journal->topic,
             'note' => $journal->note,
             'next_target' => $journal->next_target,

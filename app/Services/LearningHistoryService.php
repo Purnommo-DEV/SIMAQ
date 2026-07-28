@@ -64,11 +64,33 @@ class LearningHistoryService
      */
     public function journalsForMember(User $member): Collection
     {
-        return $this->profileFor($member)->journals()
+        $journals = $this->profileFor($member)->journals()
             ->with(['group:id,teacher_id,teacher_user_id,name', 'group.teacherUser:id,name', 'teacher:id,full_name', 'teacherUser:id,name'])
             ->orderByDesc('journal_date')
             ->orderByDesc('id')
             ->get();
+
+        return $this->annotateTimeline($journals);
+    }
+
+    /**
+     * Annotate an already sorted history collection without persisting any
+     * presentation state to the permanent learning record.
+     *
+     * @param  Collection<int, LearningJournal>  $journals
+     * @return Collection<int, LearningJournal>
+     */
+    public function annotateTimeline(Collection $journals): Collection
+    {
+        return $journals->values()->map(function (LearningJournal $journal, int $index): LearningJournal {
+            $isLatestRecord = $index === 0;
+
+            $journal->setAttribute('timeline_status', $isLatestRecord ? 'current' : 'previous');
+            $journal->setAttribute('timeline_status_label', $isLatestRecord ? 'Guru Saat Ini' : 'Riwayat Guru Sebelumnya');
+            $journal->setAttribute('is_latest_record', $isLatestRecord);
+
+            return $journal;
+        });
     }
 
     public function profileFor(User $member): MemberProfile
