@@ -700,6 +700,172 @@ HAQU V2 Final Public Portal verification:
 - `php artisan migrate`, route listing, view cache, and browser visual QA remain pending in a PHP 8.3/runtime-enabled environment. The in-app browser origin was also unavailable during this session.
 - No business-module data was deleted; no destructive migration was introduced.
 
+HAQU V2 Teacher Experience Simplification implementation:
+- Guru Dashboard now has a dedicated teacher workspace with an Islamic greeting, today's assigned meetings, Halaqoh/day/time/member totals, derived status, derived progress, start action, and a friendly empty state.
+- Guided Meeting Workspace combines attendance and learning notes on one participant detail surface while retaining the existing AbsensiService, JurnalPembinaanService, policies, tables, reports, and permanent history.
+- A participant is not written as present before the Guru processes that participant. Present participants require Materi Hari Ini and Catatan Guru; non-present participants require Alasan Tidak Hadir.
+- One AJAX save advances to the next incomplete participant; the final action is Selesaikan Pertemuan. Completion is derived from current-day attendance plus the current Guru's note or a non-empty absence reason.
+- Guided history loads all permitted participant history, sorts newest first, groups by Guru, and remains read-only. An ISO date field was added to the existing response for local day/date presentation.
+- Daily quotes use the existing FAQ CRUD as a database-backed `Kutipan Harian` category. Administrator can manage status and content; active quotes are excluded from operational FAQ and public FAQ lists; Guru sees only the active daily quote.
+- The Guru attendance page now renders only the Guided Meeting Workspace; the legacy attendance DataTable, filters, and CRUD modals remain available to Administrator.
+- The Lucide registry was audited against all literal application icon usage; all 68 detected icon names are registered, including the guided workflow and existing portal icons.
+- Guided updates preserve hidden legacy note metadata and untouched attendance rows whose User account is no longer active; regression coverage guards both history-retention paths.
+- Dashboard progress uses both current Guru assignment rows and the documented legacy Halaqoh teacher fallback, keeping its totals aligned with the Guided Meeting member list.
+- View-only non-Guru accounts no longer receive the attendance create button/modal, and direct guided requests reject inactive Halaqoh before writing attendance or notes.
+- No migration, table, column, permanent history row, report contract, or legacy route was removed. The old CRUD/DataTable surfaces remain available for administrative/audit use.
+- Architecture contract is recorded in `docs/37-HAQU-V2-TEACHER-EXPERIENCE.md`.
+
+HAQU V2 Teacher Experience verification status:
+- Production Vite build: passed with 1,845 modules transformed.
+- JavaScript syntax check: passed for 25 source/service-worker files.
+- Lucide registry audit: passed, 68 used icon names and 0 missing registry entries.
+- Static PHP AST parse: passed for all 176 application, database, route, and feature-test files.
+- `git diff --check`: passed.
+- Final Blade directive-balance heuristic: passed for the changed application views.
+- Full workspace PHP AST recheck: passed for 295 non-vendor PHP files.
+- Laravel migration, view cache, route listing, targeted/full PHPUnit regression, and browser QA are pending because the available local PHP is 7.4.33 while the installed Laravel dependencies require PHP >= 8.3; no compatible PHP binary or running local application server was available.
+
+## HAQU V2 Hotfix & Architecture Cleanup verification (26-27 Juli 2026)
+
+Hotfix ini menyelesaikan stabilisasi Daily Quote, recurring schedule,
+dan konsistensi arsitektur User tanpa menghapus tabel kompatibilitas,
+history permanen, route bisnis, atau workflow pertemuan.
+
+Completed fixes:
+- Daily Quote dipindahkan dari FAQ menjadi Master Data independen
+  `Kutipan Islami` dengan storage `islamic_quotes` dan
+  `islamic_quote_settings`.
+- CRUD Kutipan Islami memakai Policy, Form Request, Service, route model
+  binding, AJAX, server-side DataTable, filter kategori/status, preview,
+  toggle status, soft delete, display order, published date, dan mode
+  random/display order.
+- FAQ kini hanya memproses pertanyaan/jawaban. Row legacy `Kutipan Harian`
+  dimigrasikan ke storage baru dan di-soft-delete, bukan dihapus permanen.
+- Satu kutipan aktif tampil pada Dashboard Guru dan Dashboard User dengan
+  filter `published_at` dan fallback tepat `Belum ada kutipan yang tersedia.`;
+  landing page tetap tidak menampilkan kutipan.
+- Root cause SQL `group_id is ambiguous` diperbaiki dengan prefix
+  `schedules.*` pada scope, relation `ofMany`, eager-load select, filter,
+  ordering, subquery, dan query recurring schedule terkait.
+- `Group::recurringSchedule()` kini memilih master recurring terbaru,
+  sehingga occurrence yang lebih baru tidak menyembunyikan jadwal mingguan.
+- Eager-load closure Dashboard tidak lagi memaksakan tipe `Builder` pada
+  relation Eloquent, sehingga Dashboard tidak menghasilkan HTTP 500.
+- Kontrak recurring ditegakkan sebagai jadwal mingguan: admin memilih
+  Halaqoh, Guru User, hari, waktu, dan status; tanggal occurrence dibuat
+  ketika Guru memulai pertemuan.
+- Audit arsitektur User selesai. Tidak ada Master Peserta, Participant CRUD,
+  route, DataTable, menu, atau navigation aktif. Halaqoh membership,
+  attendance, learning history, dashboard, report, registration, dan login
+  memakai User sebagai identitas aktif.
+- `participant_*`, `participants`, dan adapter `Member*` dipertahankan hanya
+  sebagai kontrak storage/payload kompatibilitas agar history dan foreign key
+  lama tidak hilang. Model/table Teacher juga tetap menjadi bridge operasional
+  legacy; assignment baru memvalidasi User dengan Role Guru.
+- Reverse proxy HTTPS diperbaiki melalui konfigurasi trusted proxy yang
+  eksplisit. Form login dan URL internal kini mempertahankan skema HTTPS saat
+  request datang dari proxy yang terdaftar.
+- Permission runtime di-backfill melalui `PermissionSeeder`; role Super Admin
+  terverifikasi memiliki 47 permission termasuk seluruh `quote.*` setelah
+  halaman Kutipan Islami sempat menghasilkan `403` karena role lama belum
+  tersinkron.
+
+Files created in this hotfix:
+- `app/Enums/IslamicQuoteCategory.php`
+- `app/Enums/IslamicQuoteDisplayMode.php`
+- `app/Enums/IslamicQuoteStatus.php`
+- `app/Models/IslamicQuote.php`
+- `app/Models/IslamicQuoteSetting.php`
+- `app/Policies/IslamicQuotePolicy.php`
+- `app/Http/Controllers/Master/IslamicQuoteController.php`
+- `app/Http/Requests/StoreIslamicQuoteRequest.php`
+- `app/Http/Requests/UpdateIslamicQuoteRequest.php`
+- `app/Http/Requests/UpdateIslamicQuoteDisplayModeRequest.php`
+- `app/Services/IslamicQuoteService.php`
+- `database/migrations/2026_07_26_000021_create_islamic_quotes_table.php`
+- `database/migrations/2026_07_26_000022_create_islamic_quote_settings_table.php`
+- `database/factories/IslamicQuoteFactory.php`
+- `database/seeders/IslamicQuoteSeeder.php`
+- `resources/js/modules/islamic-quotes.js`
+- `resources/views/components/islamic-quote-card.blade.php`
+- `resources/views/master/islamic-quotes/**`
+- `tests/Feature/Master/IslamicQuoteManagementTest.php`
+- `tests/Feature/Activity/GuidedMeetingTest.php`
+- `config/trustedproxy.php`
+
+Files changed include:
+- `app/Models/Group.php`, `app/Models/Schedule.php`
+- `app/Services/DashboardService.php`, `JadwalHalaqohService.php`,
+  `MemberPortalService.php`, dan `GuidedMeetingService.php`
+- `app/Models/Faq.php`, `app/Services/FaqService.php`,
+  `StoreFaqRequest.php`, `UpdateFaqRequest.php`
+- `routes/web.php`, `app/Providers/AppServiceProvider.php`,
+  `app/Support/PermissionCatalog.php`, `database/seeders/DatabaseSeeder.php`
+- Dashboard, member portal, FAQ, app shell, guided meeting, and quote
+  Blade/JavaScript surfaces
+- Dashboard, FAQ, schedule, registration, guided meeting, dan quote tests
+- `.env.example` dan `tests/Feature/Auth/AuthenticationTest.php`
+- `TASKS.md` dan dokumen hotfix ini
+
+Verification:
+- PHP AST parse: 192 file, 0 syntax error.
+- JavaScript syntax check: 26 file, 0 syntax error.
+- Vite production build: berhasil, 1.846 module transformed.
+- Targeted hotfix regression: 45 test, 309 assertion, 0 failure.
+- Full Laravel regression: 148 test, 853 assertion, 0 error, 0 failure.
+- Authentication/trusted proxy regression: 6 test, 22 assertion, 0 failure.
+- Migration status MySQL runtime: migration `000021` dan `000022` sudah
+  berjalan pada batch 3.
+- Route audit: 99 route; endpoint Master Peserta dan CRUD-nya tidak ada.
+- Migration status: seluruh 22 migration berstatus `Ran`.
+- HTTP smoke public/protected dan authorization boundary 403 berhasil.
+- Tidak ada error baru pada `laravel.log` setelah perbaikan runtime terakhir.
+- `git diff --check`: berhasil.
+- Blade cache, production Vite build (1.846 module), PWA service-worker
+  syntax, dan Pint untuk file proxy/test: berhasil.
+- Origin HTTPS Cloudflare aktif sementara dan visual QA Guru lulus pada
+  Dashboard, Absensi, Catatan Belajar, Riwayat Belajar, dan FAQ.
+- Portal publik `/`, `/jadwal`, `/pendaftaran`, dan `/faq` lulus; Kutipan
+  Islami tidak bocor ke portal publik.
+- Responsive matrix `320x800`, `360x800`, `390x844`, `414x896`,
+  `768x1024`, `1024x768`, dan `1440x900` lulus tanpa horizontal overflow
+  atau console error pada Dashboard dan Catatan Belajar.
+- Mobile navigation lulus: desktop sidebar/toggle tersembunyi, bottom
+  navigation aktif, Menu/Aksi Cepat membuka bottom sheet, body scroll
+  terkunci, dan close button/backdrop/ESC mengembalikan state bersih.
+- Desktop navigation lulus: sidebar expand 288px, collapse 88px, offset
+  header sinkron, dan tidak ada overflow.
+- PWA offline fallback `HAQU Offline` serta tombol `Coba Lagi` terverifikasi
+  pada 390px tanpa overflow atau console error.
+- In-app browser QA Administrator lulus pada User, Registration, Halaqoh,
+  Membership, Kutipan Islami, Jadwal, Laporan, Role, dan FAQ pada desktop dan
+  mobile; form Kutipan Islami, filter, dan DataTable berhasil dibuka tanpa
+  menyimpan data.
+- In-app browser QA User lulus pada Dashboard, Halaqoh Saya, Jadwal Saya,
+  Riwayat Belajar, dan Profile pada desktop dan mobile. Boundary `403` User
+  Management tetap berlaku untuk akun User.
+
+Errors found and fixed:
+- `SQLSTATE[23000]` akibat `group_id` ambigu pada recurring eager load.
+- HTTP 500 akibat closure eager load bertipe `Builder` padahal menerima
+  relation Eloquent.
+- HTTP 500 akibat tabel setting quote belum dimigrasikan pada runtime MySQL.
+- Jadwal publik hilang ketika occurrence memiliki ID lebih baru daripada
+  master recurring.
+- Assertion test yang bergantung pada format raw datetime SQLite.
+- Assertion registration yang mencampur status value dan status label.
+- Form login menghasilkan action HTTP ketika aplikasi diakses melalui reverse
+  proxy HTTPS karena forwarded headers belum dipercaya.
+- Feature test proxy awal memakai host hard-coded; diperbaiki agar mengikuti
+  host `APP_URL` sambil tetap mengharuskan skema HTTPS.
+
+Remaining issue:
+- Display mode PWA standalone belum dapat diemulasikan oleh in-app browser.
+  Manifest, `display: standalone`, start URL, scope, icon, dan offline
+  fallback sudah terverifikasi; `matchMedia('(display-mode: standalone)')`
+  bernilai false karena QA berjalan di tab browser biasa. Verifikasi terakhir
+  memerlukan instalasi PWA pada browser/device yang mendukung standalone.
+
 ## Current
 - [x] HAQU Halaqoh complete
 - [x] Safe architecture refactor Guru-as-User complete
@@ -721,7 +887,10 @@ HAQU V2 Final Public Portal verification:
 - [x] HAQU V2 User Architecture Refactor complete
 - [x] HAQU V2 User Architecture Cleanup & Halaqoh Member Refactor complete
 - [x] HAQU V2 Final Public Portal, Recurring Schedule & Registration implementation complete
+- [x] HAQU V2 Teacher Experience Simplification runtime regression complete
+- [ ] HAQU V2 Hotfix & Architecture Cleanup pending standalone PWA smoke test
 
 ## Next
-- [ ] Run Laravel migrations, targeted/full regression, and browser UAT under PHP 8.3+.
+- [ ] Jalankan smoke test PWA standalone setelah aplikasi di-install pada
+  browser/device yang mendukung display mode standalone.
 - [ ] Production deployment preparation and environment configuration.

@@ -16,6 +16,8 @@ class DashboardService
 {
     public function __construct(
         private readonly GuruAssignmentService $guruAssignmentService,
+        private readonly GuidedMeetingService $guidedMeetingService,
+        private readonly IslamicQuoteService $islamicQuoteService,
     ) {}
 
     /**
@@ -31,11 +33,18 @@ class DashboardService
      */
     public function dashboardData(User $user): array
     {
+        $today = today();
+        $todayRecords = $this->todayScheduleRecords($user, $today);
+        $guidedSummaries = $user->isTeacher()
+            ? $this->guidedMeetingService->summariesFor($todayRecords, $user, $today)
+            : collect();
+
         return [
             'user' => $user->loadMissing('role'),
             'stats' => $user->isTeacher() ? $this->teacherStats($user) : $this->adminStats($user),
-            'todaySchedules' => $this->todaySchedules($user),
+            'todaySchedules' => $this->todaySchedules($user, $todayRecords, $guidedSummaries, $today),
             'recentActivities' => $this->recentActivities($user),
+            'dailyQuote' => $this->islamicQuoteService->currentQuote($today),
         ];
     }
 
@@ -122,26 +131,58 @@ class DashboardService
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    private function todaySchedules(User $user): Collection
+    private function todaySchedules(
+        User $user,
+        Collection $todayRecords,
+        Collection $guidedSummaries,
+        Carbon $today,
+    ): Collection
     {
-        $today = today();
-
-        return $this->todayScheduleRecords($user, $today)
+        return $todayRecords
             ->take(6)
-            ->map(fn (Schedule $schedule) => [
-            'id' => $schedule->id,
-            'group_id' => $schedule->group_id,
-            'group' => $schedule->group?->name ?? '-',
-            'teacher' => $schedule->group?->teacherLabel() ?? '-',
-            'time' => $schedule->meeting_time ?: $this->timeRange($schedule->start_time, $schedule->end_time),
-            'topic' => $schedule->topic ?: 'Pertemuan Halaqoh',
-            'location' => $schedule->location ?: $schedule->group?->location,
-            'start_url' => route('dashboard.meetings.start', $schedule),
-            'absensi_url' => route('absensi.index', [
-                'group_id' => $schedule->group_id,
-                'meeting_date' => $today->toDateString(),
-            ]),
-        ]);
+            ->map(function (Schedule $schedule) use ($user, $guidedSummaries, $today) {
+                $source = $schedule->isRecurring()
+                    ? $schedule
+                    : ($schedule->sourceSchedule ?: $schedule->group?->recurringSchedule);
+                $summary = $guidedSummaries->get($schedule->group_id, [
+                    'total' => 0,
+                    'completed' => 0,
+                    'remaining' => 0,
+                    'percent' => 0,
+                    'status' => 'not_started',
+                    'status_label' => 'Terjadwal',
+                ]);
+                $time = $schedule->meeting_time
+                    ?: $source?->meeting_time
+                    ?: $this->timeRange(
+                        $schedule->start_time ?: $source?->start_time ?: $schedule->group?->start_time,
+                        $schedule->end_time ?: $source?->end_time ?: $schedule->group?->end_time,
+                    );
+                $days = $source?->meetingDayLabels()
+                    ?: array_values(array_filter([$schedule->group?->day?->label()]));
+
+                return [
+                    'id' => $schedule->id,
+                    'group_id' => $schedule->group_id,
+                    'group' => $schedule->group?->name ?? '-',
+                    'teacher' => $schedule->group?->teacherLabel() ?? '-',
+                    'meeting_days' => $days,
+                    'time' => $time,
+                    'topic' => $schedule->topic ?: $source?->topic ?: 'Pertemuan Halaqoh',
+                    'location' => $schedule->location ?: $source?->location ?: $schedule->group?->location,
+                    'total_members' => (int) ($summary['total'] ?? 0),
+                    'completed_members' => (int) ($summary['completed'] ?? 0),
+                    'remaining_members' => (int) ($summary['remaining'] ?? 0),
+                    'progress_percent' => (int) ($summary['percent'] ?? 0),
+                    'status' => $summary['status'] ?? 'not_started',
+                    'status_label' => $summary['status_label'] ?? ($user->isTeacher() ? 'Belum dimulai' : 'Terjadwal'),
+                    'start_url' => route('dashboard.meetings.start', $schedule),
+                    'absensi_url' => route('absensi.index', [
+                        'group_id' => $schedule->group_id,
+                        'meeting_date' => $today->toDateString(),
+                    ]),
+                ];
+            });
     }
 
     /**
@@ -151,9 +192,11 @@ class DashboardService
     {
         $today ??= today();
         $relations = [
-            'group:id,teacher_id,teacher_user_id,name,location,status',
+            'group:id,teacher_id,teacher_user_id,name,location,day,start_time,end_time,status',
             'group.teacher:id,full_name',
             'group.teacherUser:id,name',
+            'group.recurringSchedule' => fn ($query) => $query->select($this->scheduleColumns()),
+            'sourceSchedule' => fn ($query) => $query->select($this->scheduleColumns()),
         ];
         $visibleGroupIds = $user->isTeacher()
             ? $this->guruAssignmentService->visibleGroupIds($user)
@@ -166,7 +209,7 @@ class DashboardService
             ->whereHas('group', fn (Builder $query) => $query->active());
 
         if ($visibleGroupIds !== null) {
-            $recurringQuery->whereIn('group_id', $visibleGroupIds === [] ? [0] : $visibleGroupIds);
+            $recurringQuery->whereIn('schedules.group_id', $visibleGroupIds === [] ? [0] : $visibleGroupIds);
         }
 
         $recurring = $recurringQuery
@@ -186,17 +229,42 @@ class DashboardService
             ->with($relations)
             ->occurrences()
             ->active()
-            ->whereDate('schedule_date', $today->toDateString())
+            ->whereDate('schedules.schedule_date', $today->toDateString())
             ->whereHas('group', fn (Builder $query) => $query->active())
-            ->whereNotIn('group_id', $recurring->pluck('group_id')->all());
+            ->whereNotIn('schedules.group_id', $recurring->pluck('group_id')->all());
 
         if ($visibleGroupIds !== null) {
-            $occurrenceQuery->whereIn('group_id', $visibleGroupIds === [] ? [0] : $visibleGroupIds);
+            $occurrenceQuery->whereIn('schedules.group_id', $visibleGroupIds === [] ? [0] : $visibleGroupIds);
         }
 
         return $recurring
-            ->concat($occurrenceQuery->orderBy('start_time')->orderBy('id')->get())
+            ->concat($occurrenceQuery
+                ->orderBy('schedules.start_time')
+                ->orderBy('schedules.id')
+                ->get())
             ->values();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function scheduleColumns(): array
+    {
+        return [
+            'schedules.id',
+            'schedules.group_id',
+            'schedules.schedule_type',
+            'schedules.source_schedule_id',
+            'schedules.schedule_date',
+            'schedules.meeting_days',
+            'schedules.meeting_time',
+            'schedules.start_time',
+            'schedules.end_time',
+            'schedules.location',
+            'schedules.topic',
+            'schedules.notes',
+            'schedules.status',
+        ];
     }
 
     /**

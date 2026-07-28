@@ -47,6 +47,9 @@
         ];
     @endphp
 
+    @if ($isTeacherDashboard)
+        @include('dashboard.partials.teacher-workspace')
+    @else
     <section class="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-teal-700 to-slate-950 p-4 text-white shadow-2xl shadow-emerald-900/20 sm:rounded-[2rem] sm:p-7">
         <div class="simaq-pattern pointer-events-none absolute inset-0 opacity-25"></div>
         <div class="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-amber-300/20 blur-3xl"></div>
@@ -333,19 +336,7 @@
     </div>
 
     <div class="mt-6 grid min-w-0 gap-6 lg:grid-cols-2">
-        <x-card>
-            <div class="flex gap-4">
-                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-                    <i data-lucide="quote" class="h-6 w-6"></i>
-                </div>
-                <div>
-                    <h2 class="text-lg font-black text-slate-950">Pengingat Hari Ini</h2>
-                    <p class="mt-2 text-sm font-medium leading-6 text-slate-600">Sebaik-baik kalian adalah yang belajar Al-Qur'an dan mengajarkannya.</p>
-                    <p class="mt-3 text-xs font-bold uppercase text-emerald-700">Motivasi Belajar</p>
-                </div>
-            </div>
-        </x-card>
-
+        <x-islamic-quote-card :quote="$dailyQuote" />
         <x-card>
             <div class="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
                 <div class="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xl shadow-emerald-700/20">
@@ -358,4 +349,5 @@
             </div>
         </x-card>
     </div>
+    @endif
 @endsection

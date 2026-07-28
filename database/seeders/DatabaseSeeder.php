@@ -40,6 +40,9 @@ class DatabaseSeeder extends Seeder
             'status' => UserStatus::Active->value,
         ])->syncRoles([$superAdminRole]);
 
-        $this->call(FaqSeeder::class);
+        $this->call([
+            FaqSeeder::class,
+            IslamicQuoteSeeder::class,
+        ]);
     }
 }

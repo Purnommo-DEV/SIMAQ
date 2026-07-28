@@ -38,6 +38,7 @@
             $canUsers = $currentUser?->can('user.view') ?? false;
             $canRoles = $currentUser?->can('role.view') ?? false;
             $canFaq = $currentUser?->can('viewAny', \App\Models\Faq::class) ?? false;
+            $canIslamicQuotes = $currentUser?->can('viewAny', \App\Models\IslamicQuote::class) ?? false;
             $canProfile = $currentUser?->can('profile.view') ?? false;
             $isTeacher = $currentUser?->isTeacher() ?? false;
             $isMember = $currentUser?->isMember() ?? false;
@@ -45,6 +46,7 @@
             $userInitial = strtoupper(mb_substr($currentUser?->name ?? 'S', 0, 1));
             $teacherPertemuanHref = $canAbsensi ? route('absensi.index') : ($canJadwal ? route('jadwal-halaqoh.index') : '#');
             $meetingActive = request()->routeIs('absensi.*') || request()->routeIs('jurnal-pembinaan.*') || request()->routeIs('learning-history.*');
+            $isGuidedMeetingPage = $isTeacher && request()->routeIs('absensi.index');
 
             $navSections = [
                 [
@@ -59,6 +61,7 @@
                         ['label' => 'User', 'href' => route('users.index'), 'active' => request()->routeIs('users.*'), 'icon' => 'users-round', 'visible' => $canUsers],
                         ['label' => 'Pendaftaran', 'href' => route('registrations.index'), 'active' => request()->routeIs('registrations.*'), 'icon' => 'user-check', 'visible' => $canUsers],
                         ['label' => 'Halaqoh', 'href' => route('halaqoh.index'), 'active' => request()->routeIs('halaqoh.*'), 'icon' => 'book-open-check', 'visible' => $canHalaqoh],
+                        ['label' => 'Kutipan Islami', 'href' => route('islamic-quotes.index'), 'active' => request()->routeIs('islamic-quotes.*'), 'icon' => 'quote', 'visible' => $canIslamicQuotes],
                     ],
                 ],
                 [
@@ -175,6 +178,7 @@
                         ['label' => 'Pendaftaran', 'href' => route('registrations.index'), 'active' => request()->routeIs('registrations.*'), 'icon' => 'user-check', 'visible' => $canUsers],
                         ['label' => 'Role', 'href' => route('roles.index'), 'active' => request()->routeIs('roles.*'), 'icon' => 'shield-check', 'visible' => $canRoles],
                         ['label' => 'FAQ', 'href' => route('faq.index'), 'active' => request()->routeIs('faq.*'), 'icon' => 'info', 'visible' => $canFaq],
+                        ['label' => 'Kutipan Islami', 'href' => route('islamic-quotes.index'), 'active' => request()->routeIs('islamic-quotes.*'), 'icon' => 'quote', 'visible' => $canIslamicQuotes],
                     ],
                 ],
                 [
@@ -416,7 +420,13 @@
                             </div>
                             <p class="mt-1 hidden truncate text-xs font-semibold text-emerald-50/70 sm:block" data-focus-topic>Pandu absensi, catatan belajar anggota, lalu selesaikan pertemuan.</p>
                         </div>
-                        <div class="grid grid-cols-3 gap-1.5 text-[0.68rem] font-black sm:flex sm:text-xs">
+                        <div class="grid {{ $isGuidedMeetingPage ? 'grid-cols-2' : 'grid-cols-3' }} gap-1.5 text-[0.68rem] font-black sm:flex sm:text-xs">
+                            @if ($isGuidedMeetingPage)
+                                <a href="{{ url()->full() }}" data-focus-link="absensi" class="inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl bg-white/10 px-2 text-emerald-50 ring-1 ring-white/10 transition hover:bg-white/15 sm:px-3">
+                                    <i data-lucide="clipboard-check" class="h-3.5 w-3.5"></i>
+                                    Pertemuan
+                                </a>
+                            @else
                             <a href="{{ route('absensi.index') }}" data-focus-link="absensi" class="inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl bg-white/10 px-2 text-emerald-50 ring-1 ring-white/10 transition hover:bg-white/15 sm:px-3">
                                 <i data-lucide="clipboard-check" class="h-3.5 w-3.5"></i>
                                 Absensi
@@ -425,9 +435,10 @@
                                 <i data-lucide="notebook-pen" class="h-3.5 w-3.5"></i>
                                 Catatan
                             </a>
+                            @endif
                             <button type="button" data-focus-end class="inline-flex min-h-10 items-center justify-center gap-1 rounded-2xl bg-amber-300 px-2 text-emerald-950 transition hover:bg-amber-200 sm:px-3">
                                 <i data-lucide="x" class="h-3.5 w-3.5"></i>
-                                Selesai
+                                {{ $isGuidedMeetingPage ? 'Keluar' : 'Selesai' }}
                             </button>
                         </div>
                     </div>

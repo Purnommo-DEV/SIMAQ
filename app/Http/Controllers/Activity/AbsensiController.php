@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Activity;
 use App\Enums\AttendanceStatus;
 use App\Helpers\AjaxResponse;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SaveGuidedMeetingRequest;
 use App\Http\Requests\StoreAbsensiRequest;
 use App\Http\Requests\UpdateAbsensiRequest;
 use App\Models\AttendanceDetail;
 use App\Models\AttendanceSession;
 use App\Models\Group;
+use App\Models\LearningJournal;
 use App\Models\User;
 use App\Services\AbsensiService;
+use App\Services\GuidedMeetingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -21,15 +24,27 @@ class AbsensiController extends Controller
 {
     public function __construct(
         private readonly AbsensiService $absensiService,
+        private readonly GuidedMeetingService $guidedMeetingService,
     ) {}
 
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', AttendanceSession::class);
+        $canOpenGuidedMeeting = $request->user()->isTeacher()
+            && Gate::allows('create', AttendanceSession::class)
+            && Gate::allows('create', LearningJournal::class);
 
         return view('absensi.index', [
             'groups' => $this->absensiService->groupsForFilter($request->user()),
             'statuses' => AttendanceStatus::cases(),
+            'guidedContext' => $canOpenGuidedMeeting
+                ? $this->guidedMeetingService->contextForQuery(
+                    $request->user(),
+                    $request->input('group_id'),
+                    $request->input('meeting_date'),
+                )
+                : null,
+            'guidedSaveUrlTemplate' => route('absensi.guided.save', ['group' => '__ID__']),
         ]);
     }
 
@@ -61,6 +76,19 @@ class AbsensiController extends Controller
                 'member_profile_id' => $member->memberProfiles->first()?->id,
             ])->values(),
         ]);
+    }
+
+    public function saveGuidedMeeting(SaveGuidedMeetingRequest $request, Group $group): JsonResponse
+    {
+        Gate::authorize('create', AttendanceSession::class);
+        Gate::authorize('create', LearningJournal::class);
+
+        $result = $this->guidedMeetingService->saveMember($group, $request->validated(), $request->user());
+
+        return AjaxResponse::success(
+            $result['meeting_completed'] ? 'Pertemuan selesai.' : 'Simpan berhasil.',
+            ['guided' => $result],
+        );
     }
 
     public function store(StoreAbsensiRequest $request): JsonResponse

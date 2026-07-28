@@ -16,6 +16,7 @@ class PermissionCatalog
             'Master Guru' => self::crud('guru', 'guru'),
             'Master Halaqoh' => self::crud('halaqoh', 'halaqoh'),
             'Keanggotaan Halaqoh' => self::crud('keanggotaan', 'keanggotaan halaqoh'),
+            'Kutipan Islami' => self::crud('quote', 'kutipan islami'),
             'Jadwal Halaqoh' => self::crud('jadwal', 'jadwal halaqoh'),
             'Absensi' => self::crud('absensi', 'absensi'),
             'Catatan Belajar' => [

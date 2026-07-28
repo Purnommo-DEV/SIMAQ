@@ -50,9 +50,10 @@ class AbsensiManagementTest extends TestCase
         $this->actingAs($teacherUser)
             ->get(route('absensi.index'))
             ->assertOk()
-            ->assertSee('Halaqoh Sendiri')
-            ->assertDontSee('Halaqoh Lain')
-            ->assertSee('Input Absensi');
+            ->assertSee('Pilih pertemuan dari Dashboard')
+            ->assertDontSee('Input Absensi')
+            ->assertDontSee('absensi-table')
+            ->assertDontSee('Halaqoh Lain');
     }
 
     public function test_attendance_tables_have_required_columns(): void

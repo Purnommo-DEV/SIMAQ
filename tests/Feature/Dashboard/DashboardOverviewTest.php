@@ -3,12 +3,12 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Enums\AttendanceStatus;
+use App\Enums\LearningDay;
 use App\Enums\RoleCode;
 use App\Models\AttendanceDetail;
 use App\Models\AttendanceSession;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\MemberProfile;
 use App\Models\LearningJournal;
 use App\Models\Schedule;
 use App\Models\Teacher;
@@ -81,6 +81,7 @@ class DashboardOverviewTest extends TestCase
         $teacherUser = User::factory()->forTeacher($teacher)->create();
         $ownGroup = Group::factory()->create([
             'teacher_id' => $teacher->id,
+            'teacher_user_id' => $teacherUser->id,
             'name' => 'Halaqoh Sendiri',
         ]);
         $otherGroup = Group::factory()->create([
@@ -92,6 +93,7 @@ class DashboardOverviewTest extends TestCase
         GroupMember::factory()->create([
             'group_id' => $ownGroup->id,
             'participant_id' => $participant->id,
+            'joined_at' => '2026-07-01',
         ]);
         Schedule::factory()->create([
             'group_id' => $ownGroup->id,
@@ -114,15 +116,18 @@ class DashboardOverviewTest extends TestCase
         $this->actingAs($teacherUser)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Halaqoh Diampu')
-            ->assertSee('Anggota Aktif')
+            ->assertSee("Assalamu'alaikum", false)
+            ->assertSee('Sabtu, 04 Juli 2026')
             ->assertSee('Pertemuan Hari Ini')
             ->assertSee('Jadwal Sendiri')
-            ->assertSee('Jurnal Sendiri')
+            ->assertSee('Progress Pertemuan')
+            ->assertSee('1')
             ->assertDontSee('Jadwal Hari Ini')
             ->assertDontSee('Catatan Belajar Saya')
             ->assertDontSee('Pengingat Shalat')
-            ->assertDontSee('Jadwal Lain');
+            ->assertDontSee('Jadwal Lain')
+            ->assertDontSee('Halaqoh Diampu')
+            ->assertDontSee('Jurnal Sendiri');
     }
 
     public function test_teacher_dashboard_uses_local_timezone_for_today_meeting(): void
@@ -151,5 +156,32 @@ class DashboardOverviewTest extends TestCase
             ->assertSee('Pertemuan Hari Ini')
             ->assertSee('Halaqoh Tengah Malam')
             ->assertSee('Pertemuan Zona Lokal');
+    }
+
+    public function test_dashboard_eager_loads_weekly_recurring_schedule_without_ambiguous_columns(): void
+    {
+        Carbon::setTestNow('2026-07-04 08:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+        $group = Group::factory()->create([
+            'name' => 'Halaqoh Jadwal Mingguan',
+        ]);
+
+        Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [LearningDay::Saturday->value],
+            'meeting_time' => '08:00 - 09:30',
+            'start_time' => '08:00',
+            'end_time' => '09:30',
+            'topic' => 'Materi Mingguan',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Pertemuan Hari Ini')
+            ->assertSee('Halaqoh Jadwal Mingguan')
+            ->assertSee('Materi Mingguan');
     }
 }

@@ -120,6 +120,15 @@ function bindTableFilters() {
 }
 
 function bindCreate() {
+    $(document).on('click', '[data-modal-open="faq-create-modal"]', function () {
+        const category = $(this).attr('data-faq-preset-category') || '';
+        const $form = $('[data-faq-create-form]');
+
+        window.Simaq.form.reset($form[0]);
+        $form.find('[name="category"]').val(category || '');
+        $form.find('[name="question"]').trigger('focus');
+    });
+
     $(document).on('submit', '[data-faq-create-form]', function (event) {
         event.preventDefault();
 

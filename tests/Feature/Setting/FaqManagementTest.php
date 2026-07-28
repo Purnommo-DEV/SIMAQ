@@ -211,5 +211,34 @@ class FaqManagementTest extends TestCase
             'category' => 'Tahfidz',
             'status' => FaqStatus::Active->value,
         ]);
+        $this->assertDatabaseMissing('faqs', [
+            'category' => 'Kutipan Harian',
+        ]);
+    }
+
+    public function test_legacy_daily_quote_category_is_rejected_and_hidden_from_faq_datatable(): void
+    {
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+
+        $this->actingAs($admin)
+            ->postJson(route('faq.store'), [
+                'question' => 'Kutipan yang salah tempat?',
+                'answer' => 'Konten ini harus masuk master kutipan.',
+                'category' => Faq::LEGACY_QUOTE_CATEGORY,
+                'status' => FaqStatus::Active->value,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['category']);
+
+        Faq::factory()->create([
+            'category' => Faq::LEGACY_QUOTE_CATEGORY,
+            'status' => FaqStatus::Active->value,
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson(route('faq.datatable').'?draw=1&start=0&length=10')
+            ->assertOk()
+            ->assertJsonPath('recordsTotal', 0)
+            ->assertJsonPath('recordsFiltered', 0);
     }
 }

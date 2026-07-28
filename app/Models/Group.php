@@ -75,8 +75,11 @@ class Group extends Model
     public function recurringSchedule(): HasOne
     {
         return $this->hasOne(Schedule::class)
-            ->where('schedule_type', ScheduleType::Recurring->value)
-            ->ofMany('id', 'max');
+            ->ofMany(
+                ['id' => 'max'],
+                fn (Builder $query) => $query
+                    ->where('schedules.schedule_type', ScheduleType::Recurring->value),
+            );
     }
 
     public function attendanceSessions(): HasMany

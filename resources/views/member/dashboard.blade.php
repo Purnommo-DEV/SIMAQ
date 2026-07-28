@@ -153,4 +153,6 @@
             </div>
         </x-card>
     </section>
+
+    <x-islamic-quote-card class="mt-6" :quote="$dailyQuote" />
 @endsection

@@ -35,32 +35,32 @@ class JadwalHalaqohService
                 'group.teacherUser:id,name',
             ])
             ->select([
-                'id',
-                'group_id',
-                'schedule_type',
-                'source_schedule_id',
-                'schedule_date',
-                'meeting_days',
-                'meeting_time',
-                'start_time',
-                'end_time',
-                'location',
-                'topic',
-                'status',
-                'created_at',
+                'schedules.id',
+                'schedules.group_id',
+                'schedules.schedule_type',
+                'schedules.source_schedule_id',
+                'schedules.schedule_date',
+                'schedules.meeting_days',
+                'schedules.meeting_time',
+                'schedules.start_time',
+                'schedules.end_time',
+                'schedules.location',
+                'schedules.topic',
+                'schedules.status',
+                'schedules.created_at',
             ]);
 
         $recurringGroupIds = Schedule::query()
             ->recurring()
-            ->select('group_id');
+            ->select('schedules.group_id');
 
         $query->where(function (Builder $query) use ($recurringGroupIds) {
             $query
-                ->where('schedule_type', ScheduleType::Recurring->value)
+                ->where('schedules.schedule_type', ScheduleType::Recurring->value)
                 ->orWhere(function (Builder $query) use ($recurringGroupIds) {
                     $query
-                        ->where('schedule_type', ScheduleType::Occurrence->value)
-                        ->whereNotIn('group_id', $recurringGroupIds);
+                        ->where('schedules.schedule_type', ScheduleType::Occurrence->value)
+                        ->whereNotIn('schedules.group_id', $recurringGroupIds);
                 });
         });
 
@@ -221,18 +221,18 @@ class JadwalHalaqohService
 
             $existing = Schedule::query()
                 ->occurrences()
-                ->where('group_id', $master->group_id)
-                ->whereDate('schedule_date', $today)
-                ->where('source_schedule_id', $master->id)
-                ->orderBy('id')
+                ->where('schedules.group_id', $master->group_id)
+                ->whereDate('schedules.schedule_date', $today)
+                ->where('schedules.source_schedule_id', $master->id)
+                ->orderBy('schedules.id')
                 ->first();
 
             $existing ??= Schedule::query()
                 ->occurrences()
-                ->where('group_id', $master->group_id)
-                ->whereDate('schedule_date', $today)
-                ->whereNull('source_schedule_id')
-                ->orderBy('id')
+                ->where('schedules.group_id', $master->group_id)
+                ->whereDate('schedules.schedule_date', $today)
+                ->whereNull('schedules.source_schedule_id')
+                ->orderBy('schedules.id')
                 ->first();
 
             if ($existing) {
@@ -303,7 +303,7 @@ class JadwalHalaqohService
             return;
         }
 
-        $query->whereIn('group_id', $groupIds);
+        $query->whereIn('schedules.group_id', $groupIds);
     }
 
     /**
@@ -315,33 +315,33 @@ class JadwalHalaqohService
 
         if (is_string($search) && $search !== '') {
             $query->where(function (Builder $query) use ($search) {
-                $query->where('topic', 'like', "%{$search}%")
-                    ->orWhere('meeting_time', 'like', "%{$search}%")
-                    ->orWhere('location', 'like', "%{$search}%")
-                    ->orWhereHas('group', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
-                    ->orWhereHas('group.teacherUser', fn (Builder $query) => $query->where('name', 'like', "%{$search}%"))
-                    ->orWhereHas('group.teacher', fn (Builder $query) => $query->where('full_name', 'like', "%{$search}%"));
+                $query->where('schedules.topic', 'like', "%{$search}%")
+                    ->orWhere('schedules.meeting_time', 'like', "%{$search}%")
+                    ->orWhere('schedules.location', 'like', "%{$search}%")
+                    ->orWhereHas('group', fn (Builder $query) => $query->where('groups.name', 'like', "%{$search}%"))
+                    ->orWhereHas('group.teacherUser', fn (Builder $query) => $query->where('users.name', 'like', "%{$search}%"))
+                    ->orWhereHas('group.teacher', fn (Builder $query) => $query->where('teachers.full_name', 'like', "%{$search}%"));
             });
         }
 
         $groupId = $payload['group_id'] ?? null;
 
         if (is_numeric($groupId)) {
-            $query->where('group_id', (int) $groupId);
+            $query->where('schedules.group_id', (int) $groupId);
         }
 
         $status = $payload['status'] ?? null;
 
         if (is_string($status) && in_array($status, array_column(UserStatus::cases(), 'value'), true)) {
-            $query->where('status', $status);
+            $query->where('schedules.status', $status);
         }
 
         $dateFrom = $payload['date_from'] ?? null;
 
         if (is_string($dateFrom) && $dateFrom !== '') {
             $query->where(function (Builder $query) use ($dateFrom) {
-                $query->where('schedule_type', ScheduleType::Recurring->value)
-                    ->orWhereDate('schedule_date', '>=', $dateFrom);
+                $query->where('schedules.schedule_type', ScheduleType::Recurring->value)
+                    ->orWhereDate('schedules.schedule_date', '>=', $dateFrom);
             });
         }
 
@@ -349,8 +349,8 @@ class JadwalHalaqohService
 
         if (is_string($dateTo) && $dateTo !== '') {
             $query->where(function (Builder $query) use ($dateTo) {
-                $query->where('schedule_type', ScheduleType::Recurring->value)
-                    ->orWhereDate('schedule_date', '<=', $dateTo);
+                $query->where('schedules.schedule_type', ScheduleType::Recurring->value)
+                    ->orWhereDate('schedules.schedule_date', '<=', $dateTo);
             });
         }
     }
@@ -361,17 +361,20 @@ class JadwalHalaqohService
     private function applyOrder(Builder $query, array $payload): void
     {
         $columns = [
-            1 => 'group_id',
-            4 => 'meeting_time',
-            5 => 'status',
-            6 => 'created_at',
+            1 => 'schedules.group_id',
+            4 => 'schedules.meeting_time',
+            5 => 'schedules.status',
+            6 => 'schedules.created_at',
         ];
 
         $columnIndex = (int) ($payload['order'][0]['column'] ?? 1);
         $direction = ($payload['order'][0]['dir'] ?? 'asc') === 'desc' ? 'desc' : 'asc';
-        $column = $columns[$columnIndex] ?? 'group_id';
+        $column = $columns[$columnIndex] ?? 'schedules.group_id';
 
-        $query->orderBy($column, $direction)->orderBy('start_time')->orderBy('id');
+        $query
+            ->orderBy($column, $direction)
+            ->orderBy('schedules.start_time')
+            ->orderBy('schedules.id');
     }
 
     /**
@@ -385,9 +388,9 @@ class JadwalHalaqohService
 
         $query = Schedule::query()
             ->active()
-            ->where('group_id', $data['group_id'])
-            ->whereDate('schedule_date', $data['schedule_date'])
-            ->where('start_time', $data['start_time']);
+            ->where('schedules.group_id', $data['group_id'])
+            ->whereDate('schedules.schedule_date', $data['schedule_date'])
+            ->where('schedules.start_time', $data['start_time']);
 
         if ($currentSchedule) {
             $query->whereKeyNot($currentSchedule->id);
@@ -516,7 +519,7 @@ class JadwalHalaqohService
     {
         $query = Schedule::query()
             ->recurring()
-            ->where('group_id', $data['group_id']);
+            ->where('schedules.group_id', $data['group_id']);
 
         if ($currentSchedule) {
             $query->whereKeyNot($currentSchedule->id);

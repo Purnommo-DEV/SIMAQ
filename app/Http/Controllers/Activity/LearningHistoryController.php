@@ -104,6 +104,7 @@ class LearningHistoryController extends Controller
     {
         return [
             'id' => $journal->id,
+            'journal_date' => $journal->journal_date?->toDateString(),
             'journal_date_label' => $journal->journal_date?->format('d/m/Y'),
             'group_label' => $journal->group?->name,
             'teacher_label' => $journal->teacherLabel(),

@@ -4,8 +4,8 @@ Scope: Halaqoh
 
 - [x] Authentication
 - [x] Dashboard
-- [x] Master Guru
-- [x] Master Peserta (milestone historis, seluruh surface sudah dihapus)
+- [x] User Management (Guru sebagai Role User)
+- [x] Surface master orang lama telah dipensiunkan; identitas aktif dikelola melalui User
 - [x] Master Halaqoh
 - [x] Keanggotaan Halaqoh
 - [x] Jadwal Halaqoh
@@ -19,3 +19,4 @@ Scope: Halaqoh
 - [x] User Architecture Refactor
 - [x] User Architecture Cleanup & Halaqoh Member Refactor
 - [x] Final Public Portal, Recurring Schedule & Registration Update
+- [ ] Teacher Experience Simplification & Guided Meeting Workspace (runtime regression complete; visual browser QA pending)

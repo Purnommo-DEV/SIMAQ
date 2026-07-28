@@ -62,22 +62,34 @@ class Schedule extends Model
 
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('status', UserStatus::Active->value);
+        return $query->where(
+            $query->qualifyColumn('status'),
+            UserStatus::Active->value,
+        );
     }
 
     public function scopeInactive(Builder $query): Builder
     {
-        return $query->where('status', UserStatus::Inactive->value);
+        return $query->where(
+            $query->qualifyColumn('status'),
+            UserStatus::Inactive->value,
+        );
     }
 
     public function scopeRecurring(Builder $query): Builder
     {
-        return $query->where('schedule_type', ScheduleType::Recurring->value);
+        return $query->where(
+            $query->qualifyColumn('schedule_type'),
+            ScheduleType::Recurring->value,
+        );
     }
 
     public function scopeOccurrences(Builder $query): Builder
     {
-        return $query->where('schedule_type', ScheduleType::Occurrence->value);
+        return $query->where(
+            $query->qualifyColumn('schedule_type'),
+            ScheduleType::Occurrence->value,
+        );
     }
 
     public function isRecurring(): bool

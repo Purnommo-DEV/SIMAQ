@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class FaqService
 {
@@ -27,7 +28,7 @@ class FaqService
     public function categories(): Collection
     {
         return collect(self::DEFAULT_CATEGORIES)
-            ->merge(Faq::query()->distinct()->orderBy('category')->pluck('category'))
+            ->merge(Faq::query()->questionsOnly()->distinct()->orderBy('category')->pluck('category'))
             ->filter()
             ->unique()
             ->values();
@@ -52,6 +53,7 @@ class FaqService
     public function datatable(array $payload): array
     {
         $query = Faq::query()
+            ->questionsOnly()
             ->with(['creator:id,name', 'updater:id,name'])
             ->select(['id', 'question', 'answer', 'category', 'sort_order', 'status', 'created_by', 'updated_by', 'created_at', 'updated_at']);
 
@@ -77,6 +79,7 @@ class FaqService
      */
     public function store(array $data, User $user): Faq
     {
+        $this->ensureQuestionCategory($data);
         $data['sort_order'] = $this->normalizedSortOrder($data);
         $data['created_by'] = $user->id;
         $data['updated_by'] = $user->id;
@@ -96,6 +99,7 @@ class FaqService
      */
     public function update(Faq $faq, array $data, User $user): Faq
     {
+        $this->ensureQuestionCategory($data);
         $data['sort_order'] = $this->normalizedSortOrder($data);
         $data['updated_by'] = $user->id;
 
@@ -141,6 +145,7 @@ class FaqService
     public function move(Faq $faq, string $direction, User $user): Faq
     {
         $neighbor = Faq::query()
+            ->questionsOnly()
             ->where('category', $faq->category)
             ->where('id', '!=', $faq->id)
             ->when(
@@ -243,5 +248,24 @@ class FaqService
             ->max('sort_order');
 
         return $lastOrder + 10;
+    }
+
+    /**
+     * FAQ is intentionally restricted to question-and-answer content.
+     * Legacy quote rows are migrated to the dedicated Islamic Quote master.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function ensureQuestionCategory(array $data): void
+    {
+        $category = trim((string) ($data['category'] ?? ''));
+
+        if (strcasecmp($category, Faq::LEGACY_QUOTE_CATEGORY) !== 0) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'category' => 'Kategori kutipan harus dikelola melalui Master Kutipan Islami.',
+        ]);
     }
 }

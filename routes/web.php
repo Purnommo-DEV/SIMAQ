@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Master\GuruController;
 use App\Http\Controllers\Master\HalaqohController;
+use App\Http\Controllers\Master\IslamicQuoteController;
 use App\Http\Controllers\Master\KeanggotaanHalaqohController;
 use App\Http\Controllers\MemberPortalController;
 use App\Http\Controllers\ProfileController;
@@ -63,6 +64,15 @@ Route::middleware('auth')->group(function () {
         Route::get('keanggotaan-halaqoh/{groupMember}', [KeanggotaanHalaqohController::class, 'show'])->middleware('permission:keanggotaan.view')->name('keanggotaan-halaqoh.show');
         Route::put('keanggotaan-halaqoh/{groupMember}', [KeanggotaanHalaqohController::class, 'update'])->middleware('permission:keanggotaan.update')->name('keanggotaan-halaqoh.update');
         Route::delete('keanggotaan-halaqoh/{groupMember}', [KeanggotaanHalaqohController::class, 'destroy'])->middleware('permission:keanggotaan.delete')->name('keanggotaan-halaqoh.destroy');
+
+        Route::get('kutipan-islami/datatable', [IslamicQuoteController::class, 'datatable'])->middleware('permission:quote.view')->name('islamic-quotes.datatable');
+        Route::get('kutipan-islami', [IslamicQuoteController::class, 'index'])->middleware('permission:quote.view')->name('islamic-quotes.index');
+        Route::post('kutipan-islami', [IslamicQuoteController::class, 'store'])->middleware('permission:quote.create')->name('islamic-quotes.store');
+        Route::put('kutipan-islami/display-mode', [IslamicQuoteController::class, 'updateDisplayMode'])->middleware('permission:quote.update')->name('islamic-quotes.display-mode');
+        Route::get('kutipan-islami/{islamicQuote}', [IslamicQuoteController::class, 'show'])->middleware('permission:quote.view')->name('islamic-quotes.show');
+        Route::put('kutipan-islami/{islamicQuote}', [IslamicQuoteController::class, 'update'])->middleware('permission:quote.update')->name('islamic-quotes.update');
+        Route::delete('kutipan-islami/{islamicQuote}', [IslamicQuoteController::class, 'destroy'])->middleware('permission:quote.delete')->name('islamic-quotes.destroy');
+        Route::put('kutipan-islami/{islamicQuote}/toggle-status', [IslamicQuoteController::class, 'toggleStatus'])->middleware('permission:quote.update')->name('islamic-quotes.toggle-status');
     });
 
     Route::prefix('activity')->group(function () {
@@ -76,6 +86,9 @@ Route::middleware('auth')->group(function () {
         Route::get('absensi/datatable', [AbsensiController::class, 'datatable'])->middleware('permission:absensi.view')->name('absensi.datatable');
         Route::get('absensi/groups/{group}/members', [AbsensiController::class, 'members'])->middleware('permission:absensi.view')->name('absensi.members');
         Route::get('absensi', [AbsensiController::class, 'index'])->middleware('permission:absensi.view')->name('absensi.index');
+        Route::post('absensi/guided/{group}/participant', [AbsensiController::class, 'saveGuidedMeeting'])
+            ->middleware('permission:absensi.create')
+            ->name('absensi.guided.save');
         Route::post('absensi', [AbsensiController::class, 'store'])->middleware('permission:absensi.create')->name('absensi.store');
         Route::get('absensi/{attendanceSession}', [AbsensiController::class, 'show'])->middleware('permission:absensi.view')->name('absensi.show');
         Route::put('absensi/{attendanceSession}', [AbsensiController::class, 'update'])->middleware('permission:absensi.update')->name('absensi.update');

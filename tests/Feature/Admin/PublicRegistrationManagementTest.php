@@ -81,7 +81,8 @@ class PublicRegistrationManagementTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.registration.status', PublicRegistrationStatus::Approved->label());
+            ->assertJsonPath('data.registration.status', PublicRegistrationStatus::Approved->value)
+            ->assertJsonPath('data.registration.status_label', PublicRegistrationStatus::Approved->label());
 
         $user = User::query()
             ->where('username', 'ahmad-approved')
@@ -136,7 +137,8 @@ class PublicRegistrationManagementTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.registration.status', PublicRegistrationStatus::Rejected->label());
+            ->assertJsonPath('data.registration.status', PublicRegistrationStatus::Rejected->value)
+            ->assertJsonPath('data.registration.status_label', PublicRegistrationStatus::Rejected->label());
 
         $this->assertDatabaseHas('public_registrations', [
             'id' => $registration->id,

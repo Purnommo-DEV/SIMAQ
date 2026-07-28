@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Faq extends Model
 {
+    public const LEGACY_QUOTE_CATEGORY = 'Kutipan Harian';
+
     /** @use HasFactory<FaqFactory> */
     use HasFactory, SoftDeletes;
 
@@ -44,9 +46,20 @@ class Faq extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    public function scopeQuestionsOnly(Builder $query): Builder
+    {
+        return $query->where(
+            $query->qualifyColumn('category'),
+            '!=',
+            self::LEGACY_QUOTE_CATEGORY,
+        );
+    }
+
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('status', FaqStatus::Active->value);
+        return $query
+            ->questionsOnly()
+            ->where($query->qualifyColumn('status'), FaqStatus::Active->value);
     }
 
     public function scopeOrdered(Builder $query): Builder

@@ -9,6 +9,8 @@ import './modules/foundation';
 import './modules/faq';
 import './modules/guru';
 import './modules/halaqoh';
+import './modules/islamic-quotes';
+import './modules/guided-meeting';
 import './modules/jadwal-halaqoh';
 import './modules/jurnal-pembinaan';
 import './modules/keanggotaan-halaqoh';

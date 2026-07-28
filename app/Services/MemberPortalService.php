@@ -16,6 +16,7 @@ class MemberPortalService
 {
     public function __construct(
         private readonly MemberAccountService $memberAccountService,
+        private readonly IslamicQuoteService $islamicQuoteService,
     ) {}
 
     /**
@@ -36,6 +37,7 @@ class MemberPortalService
                 ->limit(5)
                 ->get(),
             'historyCount' => $this->historyQuery($memberProfile)->count(),
+            'dailyQuote' => $this->islamicQuoteService->currentQuote(),
         ];
     }
 
@@ -122,7 +124,7 @@ class MemberPortalService
                 'group.teacherUser:id,name',
             ])
             ->active()
-            ->whereIn('group_id', $groupIds === [] ? [0] : $groupIds);
+            ->whereIn('schedules.group_id', $groupIds === [] ? [0] : $groupIds);
     }
 
     /**
@@ -143,13 +145,13 @@ class MemberPortalService
 
         $occurrences = $this->scheduleQuery($groupIds)
             ->occurrences()
-            ->whereNotIn('group_id', $recurring->pluck('group_id'))
+            ->whereNotIn('schedules.group_id', $recurring->pluck('group_id'))
             ->when(
                 $todayOnly,
-                fn (Builder $query) => $query->whereDate('schedule_date', today()->toDateString()),
+                fn (Builder $query) => $query->whereDate('schedules.schedule_date', today()->toDateString()),
             )
-            ->orderByDesc('schedule_date')
-            ->orderBy('start_time')
+            ->orderByDesc('schedules.schedule_date')
+            ->orderBy('schedules.start_time')
             ->get();
 
         return $recurring

@@ -18,6 +18,20 @@ class AuthenticationTest extends TestCase
             ->assertSee('Masuk');
     }
 
+    public function test_login_form_uses_https_when_request_comes_from_a_trusted_proxy(): void
+    {
+        config()->set('trustedproxy.proxies', ['127.0.0.1']);
+        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        $this->withServerVariables([
+            'HTTP_HOST' => 'haqu.test',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'REMOTE_ADDR' => '127.0.0.1',
+        ])->get(route('login', absolute: false))
+            ->assertOk()
+            ->assertSee(sprintf('action="https://%s/login"', $appHost), false);
+    }
+
     public function test_active_user_can_authenticate(): void
     {
         $user = User::factory()

@@ -22,7 +22,7 @@ class StoreFaqRequest extends FormRequest
         return [
             'question' => ['required', 'string', 'max:255'],
             'answer' => ['required', 'string', 'max:5000'],
-            'category' => ['required', 'string', 'max:100'],
+            'category' => ['required', 'string', 'max:100', Rule::notIn([Faq::LEGACY_QUOTE_CATEGORY])],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:999999'],
             'status' => ['required', Rule::in(array_column(FaqStatus::cases(), 'value'))],
         ];
@@ -37,6 +37,7 @@ class StoreFaqRequest extends FormRequest
             'question.required' => 'Pertanyaan wajib diisi.',
             'answer.required' => 'Jawaban wajib diisi.',
             'category.required' => 'Kategori wajib diisi.',
+            'category.not_in' => 'Kategori kutipan harus dikelola melalui Master Kutipan Islami.',
             'status.required' => 'Status wajib dipilih.',
         ];
     }

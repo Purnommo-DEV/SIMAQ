@@ -402,10 +402,10 @@ class JadwalHalaqohManagementTest extends TestCase
             'schedule_type' => ScheduleType::Recurring->value,
             'schedule_date' => null,
         ]);
-        $this->assertDatabaseHas('schedules', [
-            'source_schedule_id' => $master->id,
-            'schedule_type' => ScheduleType::Occurrence->value,
-            'schedule_date' => '2026-07-05',
-        ]);
+        $occurrence = Schedule::query()
+            ->where('source_schedule_id', $master->id)
+            ->where('schedule_type', ScheduleType::Occurrence->value)
+            ->firstOrFail();
+        $this->assertSame('2026-07-05', $occurrence->schedule_date?->format('Y-m-d'));
     }
 }

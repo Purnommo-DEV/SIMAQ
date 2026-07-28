@@ -1,0 +1,401 @@
+const GUIDED_STATUS_CLASSES = {
+    present: {
+        active: 'border-emerald-600 bg-emerald-600 text-white shadow-lg shadow-emerald-700/18',
+        label: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
+        text: 'Hadir',
+    },
+    permission: {
+        active: 'border-amber-500 bg-amber-500 text-white shadow-lg shadow-amber-700/16',
+        label: 'bg-amber-50 text-amber-700 ring-amber-600/15',
+        text: 'Izin',
+    },
+    sick: {
+        active: 'border-sky-500 bg-sky-500 text-white shadow-lg shadow-sky-700/16',
+        label: 'bg-sky-50 text-sky-700 ring-sky-600/15',
+        text: 'Sakit',
+    },
+    absent: {
+        active: 'border-red-500 bg-red-500 text-white shadow-lg shadow-red-700/16',
+        label: 'bg-red-50 text-red-700 ring-red-600/15',
+        text: 'Alpha',
+    },
+};
+
+const GUIDED_STATUS_BASE = 'inline-flex min-h-11 items-center justify-center rounded-2xl border px-2 text-xs font-black transition focus:outline-none focus:ring-2 focus:ring-emerald-500';
+const GUIDED_STATUS_INACTIVE = {
+    present: 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
+    permission: 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100',
+    sick: 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100',
+    absent: 'border-red-200 bg-red-50 text-red-800 hover:bg-red-100',
+};
+
+const INDONESIAN_DAYS = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const INDONESIAN_MONTHS = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+];
+
+function escapeGuidedHtml(value) {
+    return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+}
+
+function replaceGuidedId(template, id) {
+    return String(template || '').replace('__ID__', id);
+}
+
+function guidedRoot() {
+    return $('[data-guided-meeting][data-guided-group-id]');
+}
+
+function guidedStatus(value) {
+    return GUIDED_STATUS_CLASSES[value] || GUIDED_STATUS_CLASSES.present;
+}
+
+function guidedStatusButtonClass(value, active) {
+    const status = guidedStatus(value);
+
+    return `${GUIDED_STATUS_BASE} ${active ? status.active : GUIDED_STATUS_INACTIVE[value] || GUIDED_STATUS_INACTIVE.present}`;
+}
+
+function bindGuidedMembers() {
+    $(document)
+        .off('click.guidedMeeting', '[data-guided-member]')
+        .on('click.guidedMeeting', '[data-guided-member]', function () {
+            selectGuidedMember($(this));
+        })
+        .off('click.guidedMeeting', '[data-guided-detail-close]')
+        .on('click.guidedMeeting', '[data-guided-detail-close]', function () {
+            $('[data-guided-detail-panel]').addClass('hidden');
+            $('[data-guided-member]').removeClass('ring-2 ring-emerald-500 bg-emerald-50/60');
+        });
+}
+
+function bindGuidedStatus() {
+    $(document)
+        .off('click.guidedMeeting', '[data-guided-status-option]')
+        .on('click.guidedMeeting', '[data-guided-status-option]', function () {
+            const $button = $(this);
+            const $form = $button.closest('[data-guided-form]');
+            const value = String($button.data('value') || 'present');
+
+            $form.find('[data-guided-status-input]').val(value);
+            syncGuidedStatus($form, value);
+        });
+}
+
+function bindGuidedSubmit() {
+    $(document)
+        .off('submit.guidedMeeting', '[data-guided-form]')
+        .on('submit.guidedMeeting', '[data-guided-form]', function (event) {
+            event.preventDefault();
+
+            const form = this;
+            const $form = $(form);
+            const $root = guidedRoot();
+            const $submit = $form.find('[data-guided-submit]');
+            const groupId = $root.data('guided-group-id');
+            const status = String($form.find('[data-guided-status-input]').val() || 'present');
+            const currentId = String($form.find('[data-guided-user-input]').val() || '');
+            const action = isLastGuidedMember(currentId) ? 'finish' : 'continue';
+
+            if (! groupId || ! currentId) {
+                return;
+            }
+
+            $form.find('[data-guided-action-input]').val(action);
+            window.Simaq.form.clearErrors(form);
+            window.Simaq.loading.setButtonLoading($submit, true);
+
+            const url = replaceGuidedId($root.data('guided-save-url-template'), groupId);
+
+            window.Simaq.ajax.request({
+                url,
+                method: 'POST',
+                data: window.Simaq.form.formData(form),
+                form,
+                notify: false,
+                onSuccess(response) {
+                    const guided = response.data?.guided || {};
+
+                    updateGuidedProgress(guided.progress || {});
+                    updateGuidedMember(guided.member || guided.participant || {}, status);
+
+                    if (guided.meeting_completed) {
+                        window.SimaqFoundation?.endFocusMode?.();
+                        window.setTimeout(() => {
+                            window.location.href = $root.data('guided-dashboard-url');
+                        }, 350);
+
+                        return;
+                    }
+
+                    const nextId = guided.next_member_id || currentId;
+                    const $next = $(`[data-guided-member][data-guided-member-id="${nextId}"]`);
+
+                    if ($next.length) {
+                        window.Simaq.alert.success('Simpan berhasil. Anggota berikutnya siap dicatat.');
+                        selectGuidedMember($next, { focusDetail: true });
+                    }
+                },
+                onFinish() {
+                    window.Simaq.loading.setButtonLoading($submit, false);
+                },
+            });
+        });
+}
+
+function selectGuidedMember($card, options = {}) {
+    const $root = guidedRoot();
+    const $panel = $('[data-guided-detail-panel]');
+    const $form = $('[data-guided-form]');
+    const memberId = String($card.data('guided-member-id') || '');
+    const status = String($card.attr('data-guided-member-status') || 'present') || 'present';
+    const memberName = String($card.attr('data-guided-member-name') || '-');
+    const initial = String($card.attr('data-guided-member-initial') || '?');
+
+    if (! memberId || ! $panel.length || ! $form.length) {
+        return;
+    }
+
+    $('[data-guided-member]').removeClass('ring-2 ring-emerald-500 bg-emerald-50/60');
+    $card.addClass('ring-2 ring-emerald-500 bg-emerald-50/60');
+    $panel.removeClass('hidden');
+
+    $form.attr('action', replaceGuidedId($root.data('guided-save-url-template'), $root.data('guided-group-id')));
+    $form.find('[data-guided-user-input]').val(memberId);
+    $form.find('[name="topic"]').val($card.attr('data-guided-member-topic') || '');
+    $form.find('[name="note"]').val($card.attr('data-guided-member-note') || '');
+    $form.find('[name="absence_reason"]').val($card.attr('data-guided-member-reason') || '');
+    $form.find('[data-guided-status-input]').val(status);
+    window.Simaq.form.clearErrors($form[0]);
+
+    $('[data-guided-detail-avatar]').text(initial);
+    $('[data-guided-detail-name]').text(memberName);
+    syncGuidedStatus($form, status);
+    loadGuidedHistory(memberId);
+    updateGuidedSubmitLabel(memberId);
+
+    if (options.focusDetail) {
+        window.setTimeout(() => {
+            $panel[0]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 80);
+    }
+}
+
+function syncGuidedStatus($form, value) {
+    const status = guidedStatus(value);
+    const isPresent = value === 'present';
+
+    $form.find('[data-guided-status-option]').each(function () {
+        const $button = $(this);
+        const buttonValue = String($button.data('value') || '');
+        const active = buttonValue === value;
+
+        $button
+            .attr('aria-pressed', active ? 'true' : 'false')
+            .attr('class', guidedStatusButtonClass(buttonValue, active));
+    });
+
+    $form.find('[data-guided-current-status]')
+        .attr('class', `inline-flex min-h-8 items-center rounded-full px-3 text-xs font-black ring-1 ${status.label}`)
+        .text(status.text);
+    $form.find('[data-guided-present-fields]').toggleClass('hidden', ! isPresent);
+    $form.find('[data-guided-absence-fields]').toggleClass('hidden', isPresent);
+    updateGuidedSubmitLabel(String($form.find('[data-guided-user-input]').val() || ''));
+}
+
+function isLastGuidedMember(currentId) {
+    return $('[data-guided-member][data-guided-member-completed="0"]').filter(function () {
+        return String($(this).data('guided-member-id')) !== String(currentId);
+    }).length === 0;
+}
+
+function updateGuidedSubmitLabel(currentId) {
+    const $submit = $('[data-guided-submit]');
+
+    if (! $submit.length) {
+        return;
+    }
+
+    const last = isLastGuidedMember(currentId);
+    $submit.html(`
+        <i data-lucide="${last ? 'check-check' : 'arrow-right'}" class="h-4 w-4"></i>
+        ${last ? 'Selesaikan Pertemuan' : 'Simpan &amp; Lanjut ke Anggota Berikutnya'}
+    `);
+    window.refreshSimaqIcons?.();
+}
+
+function updateGuidedMember(member, fallbackStatus) {
+    const memberId = String(member.id || $('[data-guided-user-input]').val() || '');
+    const $card = $(`[data-guided-member][data-guided-member-id="${memberId}"]`);
+    const completed = Boolean(member.completed);
+    const status = String(member.status || fallbackStatus || 'present');
+    const statusLabel = completed ? 'Sudah Selesai' : 'Belum Selesai';
+
+    if (! $card.length) {
+        return;
+    }
+
+    $card
+        .attr('data-guided-member-status', status)
+        .attr('data-guided-member-reason', member.absence_reason || '')
+        .attr('data-guided-member-topic', member.topic || '')
+        .attr('data-guided-member-note', member.note || '')
+        .attr('data-guided-member-completed', completed ? '1' : '0');
+    $card.find('[data-guided-member-status-label]')
+        .attr('class', `inline-flex min-h-8 w-fit shrink-0 items-center rounded-full px-2.5 text-[11px] font-black ring-1 ${completed ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/15' : 'bg-amber-50 text-amber-700 ring-amber-600/15'}`)
+        .text(statusLabel);
+    updateGuidedSubmitLabel(memberId);
+}
+
+function updateGuidedProgress(progress) {
+    $('[data-guided-progress-total]').text(progress.total ?? 0);
+    $('[data-guided-progress-completed]').text(progress.completed ?? 0);
+    $('[data-guided-progress-remaining]').text(progress.remaining ?? 0);
+    $('[data-guided-progress-percent]').text(`${progress.percent ?? 0}%`);
+    $('[data-guided-progress-bar]').css('width', `${progress.percent ?? 0}%`);
+    $('[data-guided-meeting-status]').text(progress.status_label || 'Belum dimulai');
+}
+
+function loadGuidedHistory(memberId) {
+    const $root = guidedRoot();
+    const $history = $('[data-guided-history]');
+    const url = replaceGuidedId($root.data('guided-history-url-template'), memberId);
+
+    $history.html(`
+        <div class="rounded-2xl border border-sky-100 bg-sky-50/60 p-4 text-sm font-semibold text-sky-700">
+            <span class="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-sky-600 border-r-transparent align-[-2px]" aria-hidden="true"></span>
+            Memuat riwayat belajar...
+        </div>
+    `);
+
+    window.Simaq.ajax.request({
+        url,
+        notify: false,
+        onSuccess(response) {
+            renderGuidedHistory(response.data?.journals || []);
+        },
+        onError() {
+            $history.html('<div class="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700">Riwayat belajar belum dapat dimuat.</div>');
+        },
+    });
+}
+
+function renderGuidedHistory(journals) {
+    const $history = $('[data-guided-history]');
+
+    if (! journals.length) {
+        $history.html('<div class="rounded-2xl border border-dashed border-sky-200 bg-sky-50/60 p-4 text-center text-sm font-semibold text-sky-700">Belum ada riwayat belajar untuk anggota ini.</div>');
+        return;
+    }
+
+    const groups = new Map();
+
+    [...journals]
+        .sort((first, second) => guidedDateValue(second) - guidedDateValue(first))
+        .forEach((journal) => {
+            const teacher = journal.teacher_label || 'Guru tidak diketahui';
+
+            if (! groups.has(teacher)) {
+                groups.set(teacher, []);
+            }
+
+            groups.get(teacher).push(journal);
+        });
+
+    $history.html(`
+        <div class="space-y-4">
+            ${[...groups.entries()].map(([teacher, records]) => `
+                <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                            <i data-lucide="graduation-cap" class="h-4 w-4"></i>
+                        </span>
+                        <h4 class="text-sm font-black text-slate-950">${escapeGuidedHtml(teacher)}</h4>
+                    </div>
+                    <div class="mt-3 space-y-3">
+                        ${records.map((journal) => guidedHistoryRecord(journal)).join('')}
+                    </div>
+                </section>
+            `).join('')}
+        </div>
+    `);
+    window.refreshSimaqIcons?.();
+}
+
+function guidedHistoryRecord(journal) {
+    return `
+        <article class="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="flex items-center gap-2 text-xs font-black text-emerald-700">
+                <i data-lucide="calendar-days" class="h-3.5 w-3.5"></i>
+                ${escapeGuidedHtml(guidedDateLabel(journal))}
+            </p>
+            <dl class="mt-3 grid gap-2">
+                <div>
+                    <dt class="text-[11px] font-black uppercase text-slate-400">Materi</dt>
+                    <dd class="mt-1 whitespace-pre-line break-words text-sm font-bold leading-6 text-slate-900">${escapeGuidedHtml(journal.topic || '-')}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-black uppercase text-slate-400">Catatan Guru</dt>
+                    <dd class="mt-1 whitespace-pre-line break-words text-sm font-semibold leading-6 text-slate-700">${escapeGuidedHtml(journal.note || '-')}</dd>
+                </div>
+            </dl>
+        </article>
+    `;
+}
+
+function guidedDateValue(journal) {
+    const value = journal.journal_date || journal.journal_date_label || '';
+    const iso = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+    if (iso) {
+        return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])).getTime();
+    }
+
+    return 0;
+}
+
+function guidedDateLabel(journal) {
+    const value = String(journal.journal_date || journal.journal_date_label || '');
+    const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+    if (iso) {
+        const date = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+
+        return `${INDONESIAN_DAYS[date.getDay()]}, ${date.getDate()} ${INDONESIAN_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+    }
+
+    return journal.journal_date_label || '-';
+}
+
+$(function () {
+    if (! guidedRoot().length) {
+        return;
+    }
+
+    bindGuidedMembers();
+    bindGuidedStatus();
+    bindGuidedSubmit();
+
+    const $firstIncomplete = $('[data-guided-member][data-guided-member-completed="0"]').first();
+    const $firstMember = $firstIncomplete.length ? $firstIncomplete : $('[data-guided-member]').first();
+
+    if ($firstMember.length) {
+        selectGuidedMember($firstMember);
+    }
+});
