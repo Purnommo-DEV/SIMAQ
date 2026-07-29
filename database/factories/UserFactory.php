@@ -148,6 +148,7 @@ class UserFactory extends Factory
                 'jurnal.view',
                 'jurnal.create',
                 'jurnal.update',
+                'jurnal.delete',
                 'timeline.view',
                 'faq.view',
                 'profile.view',

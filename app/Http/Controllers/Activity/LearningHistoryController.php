@@ -60,17 +60,28 @@ class LearningHistoryController extends Controller
     private function datatableRow(User $member, Request $request, int $index): array
     {
         $memberProfile = $member->memberProfiles->first();
+        $groupLabels = $memberProfile?->memberships
+            ?->map(fn ($membership) => $membership->group?->name)
+            ->filter()
+            ->unique()
+            ->values()
+            ?? collect();
+        $participantName = e($member->name);
+        $participantInitial = e(mb_strtoupper(mb_substr($member->name, 0, 1)));
 
         return [
             'row_number' => (int) $request->input('start', 0) + $index + 1,
             'name' => e($member->name),
             'full_name' => e($member->name),
+            'participant' => '<span class="inline-flex min-w-0 items-center gap-2"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-xs font-black text-emerald-800">'.$participantInitial.'</span><span class="min-w-0 break-words font-black">'.$participantName.'</span></span>',
             'username' => e($member->username ?? '-'),
+            'group_label' => e($groupLabels->isNotEmpty() ? $groupLabels->implode(', ') : '-'),
             'gender' => e($memberProfile?->gender?->label() ?? '-'),
             'phone' => e($memberProfile?->phone ?? '-'),
             'joined_at' => $memberProfile?->joined_at?->format('d/m/Y') ?? '-',
             'status' => view('admin.users.partials.status-badge', ['status' => $member->status])->render(),
             'journals_count' => (int) ($memberProfile?->journals_count ?? 0),
+            'latest_topic' => e($memberProfile?->latestJournal?->topic ?? '-'),
             'latest_journal' => $memberProfile?->journals_max_journal_date
                 ? Carbon::parse($memberProfile->journals_max_journal_date)->format('d/m/Y')
                 : '-',

@@ -235,7 +235,7 @@
                             @can('create', \App\Models\LearningJournal::class)
                                 <x-button type="button" class="w-full" data-member-learning-start>
                                     <i data-lucide="notebook-pen" class="h-4 w-4"></i>
-                                    Mulai Catatan
+                                    {{ $isTeacherWorkflow ? 'Lihat Riwayat & Catat' : 'Mulai Catatan' }}
                                 </x-button>
                             @else
                                 <x-button type="button" variant="secondary" class="w-full" data-member-learning-start>

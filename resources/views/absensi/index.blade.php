@@ -1,16 +1,16 @@
 @extends('layouts.app')
 
-@section('title', 'Absensi - HAQU')
-@section('page-title', 'Absensi')
+@php
+    $isTeacherWorkflow = auth()->user()?->isTeacher() ?? false;
+@endphp
+
+@section('title', $isTeacherWorkflow ? 'Pertemuan - HAQU' : 'Absensi - HAQU')
+@section('page-title', $isTeacherWorkflow ? 'Pertemuan' : 'Absensi')
 
 @section('content')
-    @php
-        $isTeacherWorkflow = auth()->user()?->isTeacher() ?? false;
-    @endphp
-
     <x-page-header
         title="{{ $isTeacherWorkflow ? 'Pertemuan Halaqoh' : 'Absensi' }}"
-        subtitle="{{ $isTeacherWorkflow ? 'Absensi, catatan belajar, dan riwayat anggota berada dalam satu alur pertemuan.' : 'Catat kehadiran anggota per pertemuan halaqoh.' }}"
+        subtitle="{{ $isTeacherWorkflow ? 'Kehadiran, catatan belajar, dan riwayat anggota berada dalam satu alur pertemuan.' : 'Catat kehadiran anggota per pertemuan halaqoh.' }}"
     >
         <x-slot:actions>
             @if (! $isTeacherWorkflow)

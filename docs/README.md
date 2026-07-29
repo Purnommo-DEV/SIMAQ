@@ -15,3 +15,6 @@ Dokumen milestone terbaru:
 - `37-HAQU-V2-TEACHER-EXPERIENCE.md` - kontrak guided meeting Guru, progress derived, history read-only, dan integrasi Kutipan Islami.
 - `38-HAQU-V2-HOTFIX-ARCHITECTURE-CLEANUP.md` - kontrak terbaru dedicated Kutipan Islami, qualified recurring schedule query, dan batas arsitektur User/storage kompatibilitas.
 - `39-HAQU-V2-LEARNING-HISTORY-OWNERSHIP.md` - kontrak ownership User, visibility lintas Guru, timeline current/previous, dan batas history permanen.
+- `40-HAQU-V2-LEARNING-HISTORY-CONTINUITY.md` - kontrak terbaru continuity lintas Guru, assignment aktif, ownership action, dan timeline Progress Terbaru.
+- `41-HAQU-V2-HOTFIX-TEACHER-NAVIGATION-LEARNING-HISTORY.md` - kontrak hotfix navigasi Guru, label Pertemuan, dan kartu peserta Learning History.
+- `42-HAQU-V2-HOTFIX-TEACHER-HISTORY-BACKDATED-LEARNING-RECORD.md` - kontrak penyederhanaan navigasi Guru dan tanggal pertemuan historis.

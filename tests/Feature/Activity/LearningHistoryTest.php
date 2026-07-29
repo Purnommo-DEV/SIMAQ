@@ -6,8 +6,10 @@ use App\Enums\RoleCode;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\LearningJournal;
+use App\Models\MemberTeacherAssignment;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Enums\UserStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -32,7 +34,14 @@ class LearningHistoryTest extends TestCase
         $this->actingAs($teacherUser)
             ->get(route('learning-history.index'))
             ->assertOk()
-            ->assertSee('Riwayat Belajar');
+            ->assertSee('Riwayat Belajar')
+            ->assertSee('Dashboard')
+            ->assertSee('Pertemuan')
+            ->assertSee('Jadwal Saya')
+            ->assertSee('Halaqoh Saya')
+            ->assertDontSee('href="'.route('learning-history.index').'"', false)
+            ->assertSee(route('jadwal-halaqoh.index'), false)
+            ->assertSee(route('jurnal-pembinaan.index'), false);
 
         $this->actingAs($teacherUser)
             ->get('/master/peserta')
@@ -89,7 +98,10 @@ class LearningHistoryTest extends TestCase
         $teacher = Teacher::factory()->create();
         $otherTeacher = Teacher::factory()->create();
         $teacherUser = User::factory()->forTeacher($teacher)->create();
-        $ownGroup = Group::factory()->create(['teacher_id' => $teacher->id]);
+        $ownGroup = Group::factory()->create([
+            'teacher_id' => $teacher->id,
+            'name' => 'Halaqoh Sendiri',
+        ]);
         $otherGroup = Group::factory()->create(['teacher_id' => $otherTeacher->id]);
         [, $ownMemberProfile] = $this->createMember([], ['name' => 'Anggota Sendiri']);
         [, $otherMemberProfile] = $this->createMember([], ['name' => 'Anggota Lain']);
@@ -101,6 +113,13 @@ class LearningHistoryTest extends TestCase
         GroupMember::factory()->create([
             'group_id' => $otherGroup->id,
             'participant_id' => $otherMemberProfile->id,
+        ]);
+
+        LearningJournal::factory()->create([
+            'participant_id' => $ownMemberProfile->id,
+            'group_id' => $ownGroup->id,
+            'journal_date' => now()->toDateString(),
+            'topic' => 'Iqra 5 Halaman 12',
         ]);
 
         $query = http_build_query([
@@ -118,6 +137,8 @@ class LearningHistoryTest extends TestCase
             ->assertJsonPath('recordsTotal', 1)
             ->assertJsonPath('recordsFiltered', 1)
             ->assertJsonFragment(['full_name' => 'Anggota Sendiri'])
+            ->assertJsonFragment(['group_label' => 'Halaqoh Sendiri'])
+            ->assertJsonFragment(['latest_topic' => 'Iqra 5 Halaman 12'])
             ->assertJsonMissing(['full_name' => 'Anggota Lain']);
     }
 
@@ -176,5 +197,113 @@ class LearningHistoryTest extends TestCase
         $this->actingAs($teacherUser)
             ->getJson(route('learning-history.show', $member))
             ->assertForbidden();
+    }
+
+    public function test_history_continuity_follows_current_teacher_after_reassignment(): void
+    {
+        $assignmentService = app(\App\Services\GuruAssignmentService::class);
+        $previousTeacher = User::factory()->withRole(RoleCode::Teacher)->create([
+            'name' => 'Ustadz Ahmad',
+            'teacher_id' => null,
+        ]);
+        $currentTeacher = User::factory()->withRole(RoleCode::Teacher)->create([
+            'name' => 'Ustadz Yusuf',
+            'teacher_id' => null,
+        ]);
+        $previousTeacherId = $assignmentService->ensureLegacyTeacherForUser($previousTeacher);
+        $currentTeacherId = $assignmentService->ensureLegacyTeacherForUser($currentTeacher);
+        $previousGroup = Group::factory()->create([
+            'teacher_id' => $previousTeacherId,
+            'teacher_user_id' => $previousTeacher->id,
+            'name' => 'Halaqoh Ahmad',
+        ]);
+        $currentGroup = Group::factory()->create([
+            'teacher_id' => $currentTeacherId,
+            'teacher_user_id' => $currentTeacher->id,
+            'name' => 'Halaqoh Yusuf',
+        ]);
+        [$member, $memberProfile] = $this->createMember([], ['name' => 'Rudi Continuity']);
+
+        GroupMember::factory()->create([
+            'group_id' => $previousGroup->id,
+            'participant_id' => $memberProfile->id,
+            'joined_at' => '2026-07-01',
+            'left_at' => '2026-07-27',
+            'status' => UserStatus::Inactive->value,
+        ]);
+        GroupMember::factory()->create([
+            'group_id' => $currentGroup->id,
+            'participant_id' => $memberProfile->id,
+            'joined_at' => '2026-07-28',
+            'status' => UserStatus::Active->value,
+        ]);
+        MemberTeacherAssignment::query()->create([
+            'participant_id' => $memberProfile->id,
+            'user_id' => $previousTeacher->id,
+            'assigned_at' => '2026-07-01',
+            'ended_at' => '2026-07-27',
+            'status' => UserStatus::Inactive->value,
+        ]);
+        MemberTeacherAssignment::query()->create([
+            'participant_id' => $memberProfile->id,
+            'user_id' => $currentTeacher->id,
+            'assigned_at' => '2026-07-28',
+            'status' => UserStatus::Active->value,
+        ]);
+
+        $previousJournal = LearningJournal::factory()->create([
+            'participant_id' => $memberProfile->id,
+            'group_id' => $previousGroup->id,
+            'teacher_id' => $previousTeacherId,
+            'teacher_user_id' => $previousTeacher->id,
+            'journal_date' => '2026-07-04',
+            'topic' => 'Iqra 3 Halaman 10',
+        ]);
+        $currentJournal = LearningJournal::factory()->create([
+            'participant_id' => $memberProfile->id,
+            'group_id' => $currentGroup->id,
+            'teacher_id' => $currentTeacherId,
+            'teacher_user_id' => $currentTeacher->id,
+            'journal_date' => '2026-07-28',
+            'topic' => 'Iqra 3 Halaman 20',
+        ]);
+
+        $this->actingAs($currentTeacher)
+            ->getJson(route('learning-history.show', $member))
+            ->assertOk()
+            ->assertJsonCount(2, 'data.journals')
+            ->assertJsonPath('data.journals.0.id', $currentJournal->id)
+            ->assertJsonPath('data.journals.0.can_update', true)
+            ->assertJsonPath('data.journals.0.can_delete', true)
+            ->assertJsonPath('data.journals.1.id', $previousJournal->id)
+            ->assertJsonPath('data.journals.1.can_update', false)
+            ->assertJsonPath('data.journals.1.can_delete', false)
+            ->assertJsonFragment(['topic' => 'Iqra 3 Halaman 10'])
+            ->assertJsonFragment(['topic' => 'Iqra 3 Halaman 20']);
+
+        $this->actingAs($previousTeacher)
+            ->getJson(route('learning-history.show', $member))
+            ->assertForbidden();
+
+        $this->actingAs($previousTeacher)
+            ->putJson(route('jurnal-pembinaan.update', $previousJournal), [
+                'group_id' => $previousGroup->id,
+                'participant_id' => $memberProfile->id,
+                'journal_date' => '2026-07-04',
+                'topic' => 'Tidak boleh diubah setelah reassignment',
+                'note' => 'Akses Guru lama harus ditutup.',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($previousTeacher)
+            ->deleteJson(route('jurnal-pembinaan.destroy', $previousJournal))
+            ->assertForbidden();
+
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+
+        $this->actingAs($admin)
+            ->getJson(route('learning-history.show', $member))
+            ->assertOk()
+            ->assertJsonCount(2, 'data.journals');
     }
 }

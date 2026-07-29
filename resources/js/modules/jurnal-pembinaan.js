@@ -410,7 +410,7 @@ function bindDelete() {
 
         window.Simaq.alert.confirmDelete({
             title: 'Hapus catatan belajar?',
-            text: 'Catatan belajar anggota merupakan riwayat permanen.',
+            text: 'Hanya catatan milik Guru yang sedang login yang dapat dihapus.',
         }).then((result) => {
             if (! result.isConfirmed) {
                 return;
@@ -705,15 +705,30 @@ function learningHistoryTimeline(journals) {
 
 function learningHistoryRecord(journal) {
     const date = journalDateParts(journal);
-    const timelineStatus = journal.timeline_status_label || (journal.is_latest_record ? 'Guru Saat Ini' : 'Riwayat Guru Sebelumnya');
+    const timelineStatus = journal.is_latest_record
+        ? 'Progress Terbaru'
+        : (journal.timeline_status_label || 'Riwayat Guru Sebelumnya');
     const statusClass = journal.is_latest_record
         ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/15'
         : 'bg-slate-100 text-slate-600 ring-slate-400/20';
-    const action = journal.can_update
-        ? `<button type="button" data-jurnal-pembinaan-action="edit" data-id="${escapeHtml(journal.id)}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-black text-emerald-700 shadow-sm transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-600">
+    const actions = [];
+
+    if (journal.can_update) {
+        actions.push(`<button type="button" data-jurnal-pembinaan-action="edit" data-id="${escapeHtml(journal.id)}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-black text-emerald-700 shadow-sm transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-600">
                 <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
                 Edit Catatan
-            </button>`
+            </button>`);
+    }
+
+    if (journal.can_delete) {
+        actions.push(`<button type="button" data-jurnal-pembinaan-action="delete" data-id="${escapeHtml(journal.id)}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-black text-red-700 shadow-sm transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600">
+                <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                Hapus
+            </button>`);
+    }
+
+    const action = actions.length
+        ? `<div class="flex flex-wrap gap-2">${actions.join('')}</div>`
         : '<span class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-500 ring-1 ring-slate-300/40"><i data-lucide="lock-keyhole" class="h-3.5 w-3.5"></i>Read Only</span>';
 
     return `

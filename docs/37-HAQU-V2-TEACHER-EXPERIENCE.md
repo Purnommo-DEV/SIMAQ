@@ -39,7 +39,7 @@ Guru membuka satu workspace dari jadwal hari ini. Workspace menyediakan:
 
 Satu aksi simpan memanggil service orchestration yang memakai `AbsensiService` dan `JurnalPembinaanService` di dalam transaksi. Anggota yang belum diproses tidak ditulis sebagai hadir secara otomatis. Setelah berhasil, UI memilih anggota berikutnya; anggota terakhir menampilkan `Selesaikan Pertemuan`.
 
-Catatan belajar Guru yang sudah ada pada tanggal dan anggota yang sama dapat diperbarui oleh Guru pemiliknya sesuai policy yang sudah berjalan. Field historis yang tidak ditampilkan, termasuk `next_target`, tetap dipertahankan. Catatan Guru lain tetap read-only. Tidak ada operasi delete atau penghapusan history.
+Catatan belajar Guru yang sudah ada pada tanggal dan anggota yang sama dapat diperbarui oleh Guru pemiliknya sesuai policy yang sudah berjalan. Field historis yang tidak ditampilkan, termasuk `next_target`, tetap dipertahankan. Catatan Guru lain tetap read-only. Penghapusan hanya tersedia untuk record milik Guru yang sedang login dan permission yang sesuai; history tidak dihapus saat assignment berubah.
 
 View Guru tidak merender DataTable, filter, dan modal CRUD absensi lama. Seluruh komponen tersebut tetap tersedia pada view Administrator agar kontrak operasional dan audit lama tidak berubah.
 

@@ -18,6 +18,12 @@ class UpdateJurnalPembinaanRequest extends FormRequest
      */
     public function rules(): array
     {
+        $journalDateRules = ['required', 'date'];
+
+        if ($this->user()?->isTeacher()) {
+            $journalDateRules[] = 'before_or_equal:today';
+        }
+
         return [
             'group_id' => [
                 'required',
@@ -39,7 +45,7 @@ class UpdateJurnalPembinaanRequest extends FormRequest
                     ->whereNull('deleted_at')
                     ->where('status', UserStatus::Active->value),
             ],
-            'journal_date' => ['required', 'date'],
+            'journal_date' => $journalDateRules,
             'topic' => ['required', 'string', 'max:150'],
             'note' => ['required', 'string', 'max:2000'],
             'next_target' => ['nullable', 'string', 'max:1000'],
@@ -60,11 +66,22 @@ class UpdateJurnalPembinaanRequest extends FormRequest
             'participant_id.exists' => 'Profil operasional anggota tidak valid.',
             'journal_date.required' => 'Tanggal jurnal wajib diisi.',
             'journal_date.date' => 'Tanggal jurnal tidak valid.',
+            'journal_date.before_or_equal' => 'Tanggal pertemuan tidak boleh melebihi hari ini.',
             'topic.required' => 'Materi belajar wajib diisi.',
             'topic.max' => 'Materi belajar maksimal 150 karakter.',
             'note.required' => 'Catatan belajar wajib diisi.',
             'note.max' => 'Catatan belajar maksimal 2000 karakter.',
             'next_target.max' => 'Target berikutnya maksimal 1000 karakter.',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'journal_date' => 'Tanggal Pertemuan',
         ];
     }
 }

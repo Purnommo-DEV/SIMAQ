@@ -2,9 +2,8 @@
 
 ## Status
 
-Implemented and regression-tested on 2026-07-28. Live browser delta QA is
-pending because the configured HTTPS tunnel is currently offline and the
-browser policy does not allow using the loopback QA origin.
+Implemented and regression-tested on 2026-07-28. The continuity action
+clarification is recorded in `40-HAQU-V2-LEARNING-HISTORY-CONTINUITY.md`.
 
 Dokumen ini menjadi kontrak arsitektur terbaru untuk riwayat belajar.
 
@@ -28,8 +27,9 @@ Dokumen ini menjadi kontrak arsitektur terbaru untuk riwayat belajar.
 - User hanya dapat membuka portal miliknya sendiri; portal history bersifat
   read-only.
 - Administrator dapat melihat dan mengubah seluruh catatan sesuai permission.
-- Hapus tetap tidak diaktifkan karena `participant_journals` adalah history
-  permanen dan aturan operasional existing melarang penghapusan history.
+- Penghapusan record mengikuti kontrak continuity terbaru: Guru hanya dapat
+  menghapus record miliknya sendiri dengan permission `jurnal.delete`,
+  sementara Administrator dapat mengelola seluruh record sesuai permission.
 
 ## Timeline Presentation
 
@@ -62,6 +62,6 @@ Dokumen ini menjadi kontrak arsitektur terbaru untuk riwayat belajar.
   `git diff --check`: passed.
 - Responsive and PWA checks remain covered by the previous hotfix contract;
   standalone PWA installation still requires a real installed browser mode.
-- Live browser verification of the new timeline markers is pending until the
-  HTTPS QA origin is available again. No workaround or alternate browser
-  surface was used.
+- Live browser verification on the HTTPS QA origin passed for the history
+  page at desktop and 390px mobile viewport without console errors or
+  horizontal overflow.

@@ -51,6 +51,8 @@ class AbsensiManagementTest extends TestCase
             ->get(route('absensi.index'))
             ->assertOk()
             ->assertSee('Pilih pertemuan dari Dashboard')
+            ->assertSee('Pertemuan Halaqoh')
+            ->assertSee('<title>Pertemuan - HAQU</title>', false)
             ->assertDontSee('Input Absensi')
             ->assertDontSee('absensi-table')
             ->assertDontSee('Halaqoh Lain');

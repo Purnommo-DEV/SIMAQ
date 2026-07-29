@@ -26,7 +26,10 @@ bersamaan. Relasi tidak boleh disimpan langsung pada `users`.
 
 ## BR-003 - Riwayat Belajar Permanen
 
-Seluruh catatan belajar merupakan histori permanen milik User.
+Seluruh catatan belajar merupakan histori milik User yang berkelanjutan
+lintas perpindahan Guru dan Halaqoh. Record tidak boleh hilang secara
+otomatis saat assignment berubah. Penghapusan eksplisit hanya boleh
+dilakukan oleh pemilik record atau Administrator melalui Policy.
 
 Riwayat tidak boleh hilang ketika User keluar dari Halaqoh, pindah
 Halaqoh, berganti Guru, atau saat akun dinonaktifkan.
@@ -38,7 +41,8 @@ Guru hanya boleh mengubah catatan yang dibuatnya sendiri.
 - Lihat catatan sendiri: Ya.
 - Lihat catatan Guru lain untuk anggota yang di-assign: Ya.
 - Ubah catatan Guru lain: Tidak.
-- Hapus histori: Tidak.
+- Hapus catatan Guru lain: Tidak.
+- Hapus catatan sendiri dengan permission: Ya.
 
 ## BR-005 - Kehadiran
 
@@ -75,7 +79,8 @@ Semua CRUD menggunakan AJAX dengan response konsisten:
 
 Master data menggunakan soft delete sesuai kebutuhan. Kehadiran,
 keanggotaan historis, dan catatan belajar tidak boleh dihapus
-sembarangan.
+sembarangan; catatan belajar hanya dapat dihapus oleh owner atau
+Administrator sesuai Policy dan permission.
 
 ## BR-010 - Audit Ready
 

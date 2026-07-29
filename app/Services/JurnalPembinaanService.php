@@ -198,6 +198,7 @@ class JurnalPembinaanService
      */
     public function store(array $data, User $user): LearningJournal
     {
+        $this->ensureJournalDateIsAllowed((string) $data['journal_date'], $user);
         $memberReferenceField = $this->memberReferenceField($data);
         $data = $this->normalizeMemberReference($data);
         $group = Group::query()->with(['teacher', 'teacherUser'])->findOrFail($data['group_id']);
@@ -232,6 +233,7 @@ class JurnalPembinaanService
      */
     public function update(LearningJournal $journal, array $data, User $user): LearningJournal
     {
+        $this->ensureJournalDateIsAllowed((string) $data['journal_date'], $user);
         $memberReferenceField = $this->memberReferenceField($data);
         $data = $this->normalizeMemberReference($data);
         $group = Group::query()->with(['teacher', 'teacherUser'])->findOrFail($data['group_id']);
@@ -265,6 +267,20 @@ class JurnalPembinaanService
         ]);
 
         return $journal->refresh()->loadMissing('memberProfile.accountUsers', 'group.teacher', 'group.teacherUser', 'teacher', 'teacherUser');
+    }
+
+    public function destroy(LearningJournal $journal, User $user): void
+    {
+        Log::info('Hapus Catatan Belajar milik Guru.', [
+            'participant_journal_id' => $journal->id,
+            'participant_id' => $journal->participant_id,
+            'group_id' => $journal->group_id,
+            'teacher_id' => $journal->teacher_id,
+            'teacher_user_id' => $journal->teacher_user_id,
+            'deleted_by' => $user->id,
+        ]);
+
+        $journal->delete();
     }
 
     private function applyVisibility(Builder $query, User $user): void
@@ -360,6 +376,29 @@ class JurnalPembinaanService
 
         if (! $this->guruAssignmentService->userCanAccessGroup($user, $group)) {
             throw new AuthorizationException;
+        }
+    }
+
+    private function ensureJournalDateIsAllowed(string $journalDate, User $user): void
+    {
+        if (! $user->isTeacher()) {
+            return;
+        }
+
+        try {
+            $date = Carbon::createFromFormat('Y-m-d', $journalDate);
+
+            if ($date instanceof Carbon) {
+                $date->startOfDay();
+            }
+        } catch (\Throwable) {
+            $date = false;
+        }
+
+        if (! $date || $date->format('Y-m-d') !== $journalDate || $date->isAfter(today())) {
+            throw ValidationException::withMessages([
+                'journal_date' => 'Tanggal pertemuan tidak boleh melebihi hari ini.',
+            ]);
         }
     }
 

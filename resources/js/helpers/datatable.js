@@ -186,8 +186,8 @@ function mobileCard(row, columns, headers) {
         .filter((field) => field.key !== 'row_number' && field.key !== 'actions' && hasValue(field.value));
 
     const titleField = pickField(fields, ['name', 'full_name', 'participant', 'group', 'meeting_date', 'journal_date', 'schedule_date', 'title', 'topic', 'email']) || fields[0];
-    const subtitleField = pickField(fields, ['teacher', 'role', 'email', 'phone', 'topic', 'group', 'participant'], titleField?.key);
-    const badgeField = pickField(fields, ['status', 'role', 'day'], titleField?.key);
+    const subtitleField = pickField(fields, ['teacher', 'role', 'email', 'phone', 'topic', 'group', 'group_label', 'participant'], titleField?.key);
+    const badgeField = pickField(fields, ['status', 'role', 'day', 'gender'], titleField?.key);
     const actions = valueForColumn(row, 'actions');
     const detailFields = fields
         .filter((field) => field.key !== titleField?.key && field.key !== subtitleField?.key && field.key !== badgeField?.key)

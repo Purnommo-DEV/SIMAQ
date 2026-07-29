@@ -30,13 +30,30 @@ class LearningJournalPolicy
 
     public function update(User $user, LearningJournal $learningJournal): bool
     {
-        return $user->can('jurnal.update')
-            && (! $user->isTeacher() || $this->teacherOwnsJournal($user, $learningJournal));
+        if (! $user->can('jurnal.update')) {
+            return false;
+        }
+
+        if (! $user->isTeacher()) {
+            return true;
+        }
+
+        return $this->teacherCanViewMember($user, $learningJournal->participant_id)
+            && $this->teacherOwnsJournal($user, $learningJournal);
     }
 
     public function delete(User $user, LearningJournal $learningJournal): bool
     {
-        return false;
+        if (! $user->can('jurnal.delete')) {
+            return false;
+        }
+
+        if (! $user->isTeacher()) {
+            return true;
+        }
+
+        return $this->teacherCanViewMember($user, $learningJournal->participant_id)
+            && $this->teacherOwnsJournal($user, $learningJournal);
     }
 
     public function restore(User $user, LearningJournal $learningJournal): bool

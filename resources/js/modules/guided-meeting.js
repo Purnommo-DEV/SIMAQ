@@ -98,6 +98,36 @@ function bindGuidedStatus() {
         });
 }
 
+function bindGuidedHistoryActions() {
+    $(document)
+        .off('click.guidedMeetingHistory', '[data-guided-history-delete]')
+        .on('click.guidedMeetingHistory', '[data-guided-history-delete]', function () {
+            const $root = guidedRoot();
+            const url = replaceGuidedId($root.data('guided-history-delete-url-template'), $(this).data('id'));
+
+            window.Simaq.alert.confirmDelete({
+                title: 'Hapus catatan belajar?',
+                text: 'Hanya catatan milik Guru yang sedang login yang dapat dihapus.',
+            }).then((result) => {
+                if (! result.isConfirmed) {
+                    return;
+                }
+
+                window.Simaq.ajax.request({
+                    url,
+                    method: 'DELETE',
+                    onSuccess() {
+                        const memberId = $root.attr('data-guided-active-member-id');
+
+                        if (memberId) {
+                            loadGuidedHistory(memberId);
+                        }
+                    },
+                });
+            });
+        });
+}
+
 function bindGuidedSubmit() {
     $(document)
         .off('submit.guidedMeeting', '[data-guided-form]')
@@ -277,6 +307,8 @@ function loadGuidedHistory(memberId) {
     const $history = $('[data-guided-history]');
     const url = replaceGuidedId($root.data('guided-history-url-template'), memberId);
 
+    $root.attr('data-guided-active-member-id', memberId);
+
     $history.html(`
         <div class="rounded-2xl border border-sky-100 bg-sky-50/60 p-4 text-sm font-semibold text-sky-700">
             <span class="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-sky-600 border-r-transparent align-[-2px]" aria-hidden="true"></span>
@@ -331,7 +363,7 @@ function renderGuidedHistory(journals) {
                         </div>
                         <span class="inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-[11px] font-black ring-1 ${records.some((journal) => journal.is_latest_record) ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/15' : 'bg-slate-100 text-slate-600 ring-slate-400/20'}">
                             <i data-lucide="badge-check" class="h-3.5 w-3.5"></i>
-                            ${escapeGuidedHtml(records.find((journal) => journal.is_latest_record)?.timeline_status_label || 'Riwayat Guru Sebelumnya')}
+                            ${escapeGuidedHtml(records.some((journal) => journal.is_latest_record) ? 'Progress Terbaru' : 'Riwayat Guru Sebelumnya')}
                         </span>
                     </div>
                     <div class="mt-3 space-y-3">
@@ -345,6 +377,29 @@ function renderGuidedHistory(journals) {
 }
 
 function guidedHistoryRecord(journal) {
+    const $root = guidedRoot();
+    const actions = [];
+
+    if (journal.can_update) {
+        const editUrl = `${$root.data('guided-journal-edit-url')}?edit_journal_id=${encodeURIComponent(journal.id)}`;
+
+        actions.push(`<a href="${editUrl}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-black text-emerald-700 shadow-sm transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                Edit Catatan
+            </a>`);
+    }
+
+    if (journal.can_delete) {
+        actions.push(`<button type="button" data-guided-history-delete data-id="${escapeGuidedHtml(journal.id)}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-black text-red-700 shadow-sm transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600">
+                <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                Hapus
+            </button>`);
+    }
+
+    const action = actions.length
+        ? `<div class="mt-3 flex flex-wrap gap-2">${actions.join('')}</div>`
+        : '<span class="mt-3 inline-flex min-h-9 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-[11px] font-black text-slate-500 ring-1 ring-slate-300/40"><i data-lucide="lock-keyhole" class="h-3.5 w-3.5"></i>Read Only</span>';
+
     return `
         <article class="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
             <p class="flex items-center gap-2 text-xs font-black text-emerald-700">
@@ -361,6 +416,7 @@ function guidedHistoryRecord(journal) {
                     <dd class="mt-1 whitespace-pre-line break-words text-sm font-semibold leading-6 text-slate-700">${escapeGuidedHtml(journal.note || '-')}</dd>
                 </div>
             </dl>
+            ${action}
         </article>
     `;
 }
@@ -396,6 +452,7 @@ $(function () {
 
     bindGuidedMembers();
     bindGuidedStatus();
+    bindGuidedHistoryActions();
     bindGuidedSubmit();
 
     const $firstIncomplete = $('[data-guided-member][data-guided-member-completed="0"]').first();

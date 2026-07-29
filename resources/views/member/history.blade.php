@@ -23,7 +23,7 @@
                                 </p>
                                 <span class="inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-xs font-black {{ $journal->is_latest_record ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/15' : 'bg-slate-100 text-slate-600 ring-1 ring-slate-300/40' }}">
                                     <i data-lucide="badge-check" class="h-3.5 w-3.5"></i>
-                                    {{ $journal->timeline_status_label ?? 'Riwayat Guru Sebelumnya' }}
+                                    {{ $journal->is_latest_record ? 'Progress Terbaru' : ($journal->timeline_status_label ?? 'Riwayat Guru Sebelumnya') }}
                                 </span>
                             </div>
                             <p class="mt-2 flex min-w-0 items-center gap-2 break-words text-sm font-semibold text-slate-600">

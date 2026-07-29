@@ -7,7 +7,7 @@
         [
             'key' => 'absensi',
             'number' => '1',
-            'label' => 'Absensi',
+            'label' => 'Pertemuan',
             'description' => 'Catat kehadiran anggota',
             'href' => route('absensi.index'),
             'icon' => 'clipboard-check',

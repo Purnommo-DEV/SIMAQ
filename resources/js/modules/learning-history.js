@@ -1,4 +1,5 @@
 let learningHistoryTable = null;
+let activeHistoryMemberId = null;
 
 const INDONESIAN_DAYS = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const INDONESIAN_MONTHS = [
@@ -36,11 +37,19 @@ function initDataTable() {
         return;
     }
 
-    learningHistoryTable = window.Simaq.datatable.init('#learning-history-table', {
-        ajax: {
-            url: $table.data('datatable-url'),
-        },
-        columns: [
+    const teacherWorkflow = String($table.data('teacher-workflow')) === 'true';
+    const columns = teacherWorkflow
+        ? [
+            { data: 'row_number', name: 'row_number', orderable: false, searchable: false },
+            { data: 'participant', name: 'participant' },
+            { data: 'username', name: 'username' },
+            { data: 'group_label', name: 'group_label' },
+            { data: 'gender', name: 'gender' },
+            { data: 'latest_topic', name: 'latest_topic', searchable: false },
+            { data: 'latest_journal', name: 'latest_journal', searchable: false },
+            { data: 'actions', name: 'actions', orderable: false, searchable: false },
+        ]
+        : [
             { data: 'row_number', name: 'row_number', orderable: false, searchable: false },
             { data: 'name', name: 'name' },
             { data: 'gender', name: 'gender' },
@@ -50,10 +59,16 @@ function initDataTable() {
             { data: 'journals_count', name: 'journals_count', searchable: false },
             { data: 'latest_journal', name: 'latest_journal', searchable: false },
             { data: 'actions', name: 'actions', orderable: false, searchable: false },
-        ],
+        ];
+
+    learningHistoryTable = window.Simaq.datatable.init('#learning-history-table', {
+        ajax: {
+            url: $table.data('datatable-url'),
+        },
+        columns,
         order: [[1, 'asc']],
         columnDefs: [
-            { targets: [5, 6, 8], className: 'dt-body-right' },
+            { targets: teacherWorkflow ? [4, 6, 7] : [5, 6, 8], className: 'dt-body-right' },
         ],
         drawCallback() {
             window.refreshSimaqIcons?.();
@@ -75,7 +90,9 @@ function bindFilters() {
 
 function bindShow() {
     $(document).on('click', '[data-learning-history-action="show"]', function () {
-        const url = routeFromTemplate($('#learning-history-table').data('show-url-template'), $(this).data('id'));
+        const memberId = $(this).data('id');
+        const url = routeFromTemplate($('#learning-history-table').data('show-url-template'), memberId);
+        activeHistoryMemberId = memberId;
 
         window.Simaq.ajax.request({
             url,
@@ -123,15 +140,30 @@ function learningHistoryTimeline(journals) {
 
 function journalRecordCard(journal) {
     const date = journalDateParts(journal);
-    const timelineStatus = journal.timeline_status_label || (journal.is_latest_record ? 'Guru Saat Ini' : 'Riwayat Guru Sebelumnya');
+    const timelineStatus = journal.is_latest_record
+        ? 'Progress Terbaru'
+        : (journal.timeline_status_label || 'Riwayat Guru Sebelumnya');
     const statusClass = journal.is_latest_record
         ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/15'
         : 'bg-slate-100 text-slate-600 ring-slate-400/20';
-    const action = journal.can_update
-        ? `<a href="${journalEditUrl(journal.id)}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-black text-emerald-700 shadow-sm transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-600" data-learning-history-action="edit" data-id="${escapeHtml(journal.id)}">
+    const actions = [];
+
+    if (journal.can_update) {
+        actions.push(`<a href="${journalEditUrl(journal.id)}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-black text-emerald-700 shadow-sm transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-600" data-learning-history-action="edit" data-id="${escapeHtml(journal.id)}">
                 <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
                 Edit Catatan
-            </a>`
+            </a>`);
+    }
+
+    if (journal.can_delete) {
+        actions.push(`<button type="button" data-learning-history-action="delete" data-id="${escapeHtml(journal.id)}" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-black text-red-700 shadow-sm transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600">
+                <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                Hapus
+            </button>`);
+    }
+
+    const action = actions.length
+        ? `<div class="flex flex-wrap gap-2">${actions.join('')}</div>`
         : '<span class="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-500 ring-1 ring-slate-300/40"><i data-lucide="lock-keyhole" class="h-3.5 w-3.5"></i>Read Only</span>';
 
     return `
@@ -157,6 +189,44 @@ function journalEditUrl(id) {
     const baseUrl = $('#learning-history-table').data('journal-edit-url');
 
     return `${baseUrl}?edit_journal_id=${encodeURIComponent(id)}`;
+}
+
+function bindDelete() {
+    $(document).on('click', '[data-learning-history-action="delete"]', function () {
+        const $table = $('#learning-history-table');
+        const url = routeFromTemplate($table.data('journal-delete-url-template'), $(this).data('id'));
+
+        window.Simaq.alert.confirmDelete({
+            title: 'Hapus catatan belajar?',
+            text: 'Hanya catatan milik Guru yang sedang login yang dapat dihapus.',
+        }).then((result) => {
+            if (! result.isConfirmed) {
+                return;
+            }
+
+            window.Simaq.ajax.request({
+                url,
+                method: 'DELETE',
+                onSuccess() {
+                    window.Simaq.datatable.reload(learningHistoryTable);
+
+                    if (! activeHistoryMemberId) {
+                        return;
+                    }
+
+                    const historyUrl = routeFromTemplate($table.data('show-url-template'), activeHistoryMemberId);
+
+                    window.Simaq.ajax.request({
+                        url: historyUrl,
+                        notify: false,
+                        onSuccess(response) {
+                            fillShow(response.data.member, response.data.journals || []);
+                        },
+                    });
+                },
+            });
+        });
+    });
 }
 
 function learningHistoryItem(label, value, icon) {
@@ -218,4 +288,5 @@ $(function () {
     initDataTable();
     bindFilters();
     bindShow();
+    bindDelete();
 });

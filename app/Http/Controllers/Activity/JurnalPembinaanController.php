@@ -91,11 +91,13 @@ class JurnalPembinaanController extends Controller
         ]);
     }
 
-    public function destroy(LearningJournal $learningJournal): JsonResponse
+    public function destroy(Request $request, LearningJournal $learningJournal): JsonResponse
     {
         Gate::authorize('delete', $learningJournal);
 
-        return AjaxResponse::success('Catatan belajar tidak dihapus karena merupakan riwayat permanen.');
+        $this->jurnalPembinaanService->destroy($learningJournal, $request->user());
+
+        return AjaxResponse::success('Catatan belajar berhasil dihapus.');
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class LearningHistoryService
@@ -32,11 +33,29 @@ class LearningHistoryService
                 ->where('participants.status', UserStatus::Active->value))
             ->with([
                 'role:id,name,code',
-                'memberProfiles' => fn ($profileQuery) => $profileQuery
-                    ->wherePivot('status', UserStatus::Active->value)
-                    ->where('participants.status', UserStatus::Active->value)
-                    ->withCount('journals')
-                    ->withMax('journals', 'journal_date'),
+                'memberProfiles' => function ($profileQuery) {
+                    $today = Carbon::today()->toDateString();
+
+                    $profileQuery
+                        ->wherePivot('status', UserStatus::Active->value)
+                        ->where('participants.status', UserStatus::Active->value)
+                        ->withCount('journals')
+                        ->withMax('journals', 'journal_date')
+                        ->with([
+                            'latestJournal',
+                            'memberships' => function ($membershipQuery) use ($today) {
+                                $membershipQuery
+                                    ->active()
+                                    ->whereDate('joined_at', '<=', $today)
+                                    ->where(function ($query) use ($today) {
+                                        $query->whereNull('left_at')
+                                            ->orWhereDate('left_at', '>=', $today);
+                                    })
+                                    ->whereHas('group', fn ($groupQuery) => $groupQuery->active())
+                                    ->with(['group:id,teacher_id,teacher_user_id,name']);
+                            },
+                        ]);
+                },
             ])
             ->select(['id', 'role_id', 'name', 'username', 'email', 'status', 'created_at']);
 

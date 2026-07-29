@@ -241,14 +241,29 @@ class GuruAssignmentService
             return [];
         }
 
+        $today = Carbon::today()->toDateString();
+
         $assignedIds = MemberTeacherAssignment::query()
             ->active()
             ->where('user_id', $user->id)
+            ->where(function (Builder $query) use ($today) {
+                $query->whereNull('assigned_at')
+                    ->orWhereDate('assigned_at', '<=', $today);
+            })
+            ->where(function (Builder $query) use ($today) {
+                $query->whereNull('ended_at')
+                    ->orWhereDate('ended_at', '>=', $today);
+            })
             ->pluck('participant_id');
 
         $fallbackIds = GroupMember::query()
             ->active()
             ->whereIn('group_id', $this->visibleGroupIds($user))
+            ->whereDate('joined_at', '<=', $today)
+            ->where(function (Builder $query) use ($today) {
+                $query->whereNull('left_at')
+                    ->orWhereDate('left_at', '>=', $today);
+            })
             ->pluck('participant_id');
 
         return $assignedIds

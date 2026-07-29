@@ -4,6 +4,7 @@ namespace Tests\Feature\Activity;
 
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
+use App\Models\AttendanceSession;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\MemberProfile;
@@ -65,6 +66,9 @@ class JurnalPembinaanManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Halaqoh Sendiri')
             ->assertSee('Anggota Sendiri')
+            ->assertSee('Lihat Riwayat &amp; Catat', false)
+            ->assertSee('Tanggal Pertemuan')
+            ->assertSee('Pilih tanggal pertemuan apabila catatan diinput setelah kegiatan berlangsung.')
             ->assertDontSee('Halaqoh Lain')
             ->assertDontSee('Anggota Lain');
     }
@@ -403,6 +407,13 @@ class JurnalPembinaanManagementTest extends TestCase
             'joined_at' => '2026-07-01',
         ]);
 
+        $existingMeeting = AttendanceSession::factory()->create([
+            'group_id' => $group->id,
+            'teacher_id' => $teacher->id,
+            'teacher_user_id' => $teacherUser->id,
+            'meeting_date' => '2026-07-04',
+        ]);
+
         $this->actingAs($teacherUser)
             ->postJson(route('jurnal-pembinaan.store'), [
                 'group_id' => $group->id,
@@ -426,6 +437,36 @@ class JurnalPembinaanManagementTest extends TestCase
             'teacher_id' => $teacher->id,
             'topic' => 'Adab Tilawah',
         ]);
+        $this->assertDatabaseCount('attendance_sessions', 1);
+        $this->assertDatabaseHas('attendance_sessions', ['id' => $existingMeeting->id]);
+    }
+
+    public function test_teacher_cannot_store_jurnal_for_a_future_date(): void
+    {
+        $teacher = Teacher::factory()->create();
+        $teacherUser = User::factory()->forTeacher($teacher)->create();
+        $group = Group::factory()->create(['teacher_id' => $teacher->id]);
+        $participant = MemberProfile::factory()->create();
+
+        GroupMember::factory()->create([
+            'group_id' => $group->id,
+            'participant_id' => $participant->id,
+            'joined_at' => today()->subDay()->toDateString(),
+        ]);
+
+        $this->actingAs($teacherUser)
+            ->postJson(route('jurnal-pembinaan.store'), [
+                'group_id' => $group->id,
+                'participant_id' => $participant->id,
+                'journal_date' => today()->addDay()->toDateString(),
+                'topic' => 'Tidak boleh future',
+                'note' => 'Tanggal ini harus ditolak.',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['journal_date']);
+
+        $this->assertDatabaseCount('participant_journals', 0);
+        $this->assertDatabaseCount('attendance_sessions', 0);
     }
 
     public function test_store_jurnal_validation_returns_422(): void
@@ -556,17 +597,52 @@ class JurnalPembinaanManagementTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_admin_cannot_delete_permanent_journal(): void
+    public function test_admin_can_delete_journal_with_permission(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $journal = LearningJournal::factory()->create();
 
         $this->actingAs($admin)
             ->deleteJson(route('jurnal-pembinaan.destroy', $journal))
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseMissing('participant_journals', ['id' => $journal->id]);
+    }
+
+    public function test_teacher_can_delete_only_own_journal(): void
+    {
+        $teacher = Teacher::factory()->create();
+        $otherTeacher = Teacher::factory()->create();
+        $teacherUser = User::factory()->forTeacher($teacher)->create();
+        $group = Group::factory()->create(['teacher_id' => $teacher->id]);
+        $participant = MemberProfile::factory()->create();
+        GroupMember::factory()->create([
+            'group_id' => $group->id,
+            'participant_id' => $participant->id,
+        ]);
+
+        $ownJournal = LearningJournal::factory()->create([
+            'participant_id' => $participant->id,
+            'group_id' => $group->id,
+            'teacher_id' => $teacher->id,
+            'teacher_user_id' => $teacherUser->id,
+        ]);
+        $otherJournal = LearningJournal::factory()->create([
+            'participant_id' => $participant->id,
+            'teacher_id' => $otherTeacher->id,
+        ]);
+
+        $this->actingAs($teacherUser)
+            ->deleteJson(route('jurnal-pembinaan.destroy', $otherJournal))
             ->assertForbidden();
 
-        $this->assertDatabaseHas('participant_journals', [
-            'id' => $journal->id,
-        ]);
+        $this->actingAs($teacherUser)
+            ->deleteJson(route('jurnal-pembinaan.destroy', $ownJournal))
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseMissing('participant_journals', ['id' => $ownJournal->id]);
+        $this->assertDatabaseHas('participant_journals', ['id' => $otherJournal->id]);
     }
 }

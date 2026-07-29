@@ -25,7 +25,7 @@
                 </span>
                 <div class="min-w-0">
                     <h2 class="text-lg font-black text-slate-950">{{ $isTeacherWorkflow ? 'Riwayat Belajar Anggota' : 'Tentang Halaman Ini' }}</h2>
-                    <p class="mt-2 text-sm font-medium leading-6 text-slate-600">{{ $isTeacherWorkflow ? 'Gunakan daftar ini sebagai bagian dari workflow catatan belajar. Riwayat tampil read-only dan history lama tetap permanen.' : 'Riwayat belajar adalah catatan permanen milik User. Guru hanya melihat anggota yang diassign kepadanya.' }}</p>
+                    <p class="mt-2 text-sm font-medium leading-6 text-slate-600">{{ $isTeacherWorkflow ? 'Pilih anggota yang sedang diassign kepada Anda untuk membaca timeline lengkap. Catatan Guru lain tetap read-only dan history lama tetap permanen.' : 'Riwayat belajar adalah catatan permanen milik User. Guru hanya melihat anggota yang diassign kepadanya.' }}</p>
                 </div>
             </div>
         </x-card>
@@ -48,20 +48,31 @@
             <table
                 id="learning-history-table"
                 class="w-full"
+                data-teacher-workflow="{{ $isTeacherWorkflow ? 'true' : 'false' }}"
                 data-datatable-url="{{ route('learning-history.datatable') }}"
                 data-show-url-template="{{ route('learning-history.show', ['member' => '__ID__']) }}"
                 data-journal-edit-url="{{ route('jurnal-pembinaan.index') }}"
+                data-journal-delete-url-template="{{ route('jurnal-pembinaan.destroy', ['learningJournal' => '__ID__']) }}"
             >
                 <thead>
                     <tr>
                         <th>No</th>
-                        <th>Nama User</th>
-                        <th>Gender</th>
-                        <th>HP</th>
-                        <th>Bergabung</th>
-                        <th>Status</th>
-                        <th>Catatan Belajar</th>
-                        <th>Terakhir</th>
+                        @if ($isTeacherWorkflow)
+                            <th>Peserta</th>
+                            <th>Username</th>
+                            <th>Halaqoh</th>
+                            <th>Gender</th>
+                            <th>Materi Terakhir</th>
+                            <th>Tanggal Belajar Terakhir</th>
+                        @else
+                            <th>Nama User</th>
+                            <th>Gender</th>
+                            <th>HP</th>
+                            <th>Bergabung</th>
+                            <th>Status</th>
+                            <th>Catatan Belajar</th>
+                            <th>Terakhir</th>
+                        @endif
                         <th>Aksi</th>
                     </tr>
                 </thead>

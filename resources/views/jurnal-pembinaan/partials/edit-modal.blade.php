@@ -3,7 +3,7 @@
         @csrf
         @method('PUT')
 
-        @include('jurnal-pembinaan.partials.form', ['idPrefix' => 'edit-jurnal-pembinaan', 'groups' => $groups])
+        @include('jurnal-pembinaan.partials.form', ['idPrefix' => 'edit-jurnal-pembinaan', 'groups' => $groups, 'isTeacherWorkflow' => $isTeacherWorkflow])
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <x-button type="button" variant="secondary" data-modal-close="jurnal-pembinaan-edit-modal">Batal</x-button>

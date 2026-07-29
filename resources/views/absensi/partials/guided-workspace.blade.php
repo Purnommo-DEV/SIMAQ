@@ -15,6 +15,8 @@
     data-guided-meeting
     data-guided-save-url-template="{{ $guidedSaveUrlTemplate }}"
     data-guided-history-url-template="{{ route('learning-history.show', ['member' => '__ID__']) }}"
+    data-guided-history-delete-url-template="{{ route('jurnal-pembinaan.destroy', ['learningJournal' => '__ID__']) }}"
+    data-guided-journal-edit-url="{{ route('jurnal-pembinaan.index') }}"
     data-guided-dashboard-url="{{ route('dashboard') }}"
     @if ($context)
         data-guided-group-id="{{ $context['group']['id'] }}"
@@ -234,7 +236,7 @@
                             </span>
                             <div class="min-w-0">
                                 <h3 class="text-sm font-black text-slate-950">Riwayat Belajar</h3>
-                                <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Riwayat seluruh guru, terbaru lebih dulu, dan hanya dapat dibaca.</p>
+                                <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Riwayat seluruh guru, terbaru lebih dulu. Catatan milik Anda dapat dikelola.</p>
                             </div>
                         </div>
                         <div data-guided-history class="mt-4">

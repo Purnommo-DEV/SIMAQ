@@ -17,7 +17,7 @@
         $quickActions = $isTeacherDashboard ? [
             [
                 'label' => 'Mulai Pertemuan',
-                'description' => 'Ikuti alur absensi, catatan belajar, selesai',
+                'description' => 'Ikuti alur pertemuan, catatan belajar, selesai',
                 'icon' => 'clipboard-check',
                 'href' => Route::has('absensi.index') && $user->can('absensi.view') ? route('absensi.index') : null,
                 'tone' => 'from-emerald-500 to-teal-600',
@@ -126,7 +126,7 @@
                             Smart Halaqoh Workflow
                         </div>
                         <h2 class="mt-3 break-words text-xl font-black text-slate-950 sm:text-2xl">Pertemuan Hari Ini</h2>
-                        <p class="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Mulai dari absensi, lanjut catatan belajar anggota satu per satu dengan membaca riwayat belajar, lalu selesaikan pertemuan.</p>
+                        <p class="mt-2 max-w-2xl text-sm font-medium leading-6 text-slate-600">Mulai dari pertemuan, lanjut catatan belajar anggota satu per satu dengan membaca riwayat belajar, lalu selesaikan pertemuan.</p>
                     </div>
                     <x-badge variant="{{ $todaySchedules->isEmpty() ? 'neutral' : 'success' }}">
                         {{ $todaySchedules->count() }} Jadwal
@@ -169,7 +169,7 @@
 
                                         <div class="mt-4 grid gap-2 sm:grid-cols-3">
                                             <div class="rounded-2xl bg-slate-50 p-3">
-                                                <p class="text-xs font-black text-emerald-700">1. Absensi</p>
+                                                <p class="text-xs font-black text-emerald-700">1. Pertemuan</p>
                                                 <p class="mt-1 text-xs font-medium leading-5 text-slate-500">Semua anggota default hadir, ubah hanya yang izin/sakit/alpa.</p>
                                             </div>
                                             <div class="rounded-2xl bg-slate-50 p-3">
@@ -309,7 +309,7 @@
                 @if ($recentActivities->isEmpty())
                     <x-empty-state
                         title="Belum ada aktivitas"
-                        description="Aktivitas akan tampil setelah absensi atau catatan belajar digunakan."
+                        description="Aktivitas akan tampil setelah pertemuan atau catatan belajar digunakan."
                         icon="history"
                     />
                 @else

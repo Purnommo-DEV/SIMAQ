@@ -133,7 +133,7 @@ class MemberPortalTest extends TestCase
             ->get(route('member.history'))
             ->assertOk()
             ->assertSeeInOrder(['Iqra Halaman 21', 'Iqra Halaman 20'])
-            ->assertSeeInOrder(['Guru Saat Ini', 'Riwayat Guru Sebelumnya'])
+            ->assertSeeInOrder(['Progress Terbaru', 'Riwayat Guru Sebelumnya'])
             ->assertSee('Ustadzah Pertama')
             ->assertSee('Ustadzah Kedua')
             ->assertSee('Perbaiki panjang pendek bacaan.')

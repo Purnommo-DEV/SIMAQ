@@ -1,6 +1,7 @@
 @props([
     'idPrefix',
     'groups',
+    'isTeacherWorkflow' => false,
 ])
 
 <div class="space-y-5">
@@ -47,7 +48,7 @@
     <section class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div class="mb-4">
             <p class="text-sm font-black text-slate-950">Pilih Anggota dan Pertemuan</p>
-            <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Pilih User yang telah menjadi anggota halaqoh pada tanggal catatan.</p>
+            <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Pilih User yang menjadi anggota halaqoh pada tanggal pertemuan.</p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -59,11 +60,6 @@
                         <option value="{{ $group->id }}">{{ $group->name }} - {{ $group->teacherLabel() }}</option>
                     @endforeach
                 </select>
-            </div>
-
-            <div>
-                <x-label for="{{ $idPrefix }}-journal-date" value="Tanggal Catatan" required />
-                <x-input id="{{ $idPrefix }}-journal-date" class="mt-2" type="date" name="journal_date" required data-jurnal-pembinaan-date-input />
             </div>
 
             <div class="sm:col-span-2">
@@ -96,13 +92,31 @@
 
     <section class="rounded-3xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5">
         <div class="mb-4">
-            <p class="text-sm font-black text-slate-950">Catatan Belajar Hari Ini</p>
+            <p class="text-sm font-black text-slate-950">Catatan Belajar Pertemuan</p>
             <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Simpan satu catatan baru untuk menambah riwayat belajar anggota.</p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
             <div class="sm:col-span-2">
-                <x-label for="{{ $idPrefix }}-topic" value="Materi Catatan Belajar" required />
+                <x-label for="{{ $idPrefix }}-journal-date" value="Tanggal Pertemuan" required />
+                <x-input
+                    id="{{ $idPrefix }}-journal-date"
+                    class="mt-2"
+                    type="date"
+                    name="journal_date"
+                    value="{{ $isTeacherWorkflow ? today()->toDateString() : '' }}"
+                    max="{{ $isTeacherWorkflow ? today()->toDateString() : '' }}"
+                    required
+                    data-jurnal-pembinaan-date-input
+                />
+                @if ($isTeacherWorkflow)
+                    <p class="mt-2 text-xs font-semibold leading-5 text-slate-500">Pilih tanggal pertemuan apabila catatan diinput setelah kegiatan berlangsung.</p>
+                @endif
+                <x-input-error field="journal_date" />
+            </div>
+
+            <div class="sm:col-span-2">
+                <x-label for="{{ $idPrefix }}-topic" value="Materi Hari Ini" required />
                 <x-input id="{{ $idPrefix }}-topic" class="mt-2" type="text" name="topic" required maxlength="150" placeholder="Contoh: Murajaah Al-Baqarah ayat 1-5" />
             </div>
 

@@ -123,14 +123,14 @@ Jurnal Pembinaan implemented:
 - Migration: participant_journals table with participant_id, group_id, teacher_id, journal_date, topic, note, next_target, timestamps, and journal indexes.
 - Model: ParticipantJournal with relationships, casts, scope, and ParticipantJournalFactory.
 - Relations: Participant, Group, and Teacher now expose participant journal relationships.
-- Policy: ParticipantJournalPolicy allows Super Admin/Admin full access, Guru read access for participants in own halaqoh, Guru update only for own teacher journal, and denies delete because journals are permanent history.
+- Policy: LearningJournalPolicy allows Super Admin/Admin full access, Guru read access for currently assigned Users, and Guru update/delete only for own teacher records.
 - Form Request: StoreJurnalPembinaanRequest and UpdateJurnalPembinaanRequest.
 - Service: JurnalPembinaanService handles server-side DataTables, teacher-scoped cross-halaqoh journal visibility by participant, participant loading by group/date, membership validation, store, and update.
 - Controller: Activity/JurnalPembinaanController with policy authorization, participant loading endpoint, and JSON AJAX response.
 - Route: jurnal-pembinaan.index, jurnal-pembinaan.datatable, jurnal-pembinaan.participants, jurnal-pembinaan.store, jurnal-pembinaan.show, jurnal-pembinaan.update, jurnal-pembinaan.destroy.
 - Blade: jurnal-pembinaan index, modal create/edit/show, form partial, and action buttons.
 - JavaScript: jurnal-pembinaan.js module for AJAX CRUD, participant loading, search/group/participant/date filters, DataTables reload, and modal detail/edit.
-- Tests: JurnalPembinaanManagementTest covers index, teacher scope, schema, participant loading, DataTables, cross-halaqoh teacher visibility, store, validation, membership enforcement, show, update, owner update rule, delete denial, and permanent-history retention.
+- Tests: JurnalPembinaanManagementTest covers index, teacher scope, schema, participant loading, DataTables, cross-halaqoh teacher visibility, store, validation, membership enforcement, show, update, owner update rule, owner delete, and other-owner denial.
 
 Timeline Peserta implemented:
 - No new migration/model by design; timeline reads permanent history from participant_journals as required by BR-003 and PRD Timeline Pembinaan.
@@ -170,7 +170,7 @@ System Administration implemented:
 - Role Management: RolePolicy, Store/Update requests, RoleManagementService, Admin/RoleController, admin/roles routes, Blade permission checklist grouped by module, AJAX CRUD, server-side DataTables, and protected default-role deletion.
 - Profile: profile view/update/password routes, requests, ProfileService, ProfileController, Blade forms, and AJAX submit handling.
 - Permission integration: route middleware aliases, permission middleware on existing module routes, permission-based policies for master/activity/report modules, and permission-aware sidebar/menu visibility.
-- Business-rule preservation: multi-halaqoh membership remains, teacher-owned absensi/jurnal access remains scoped, jurnal delete remains denied, timeline remains chronological across halaqoh, and history records remain append-only/permanent.
+- Business-rule preservation: multi-halaqoh membership remains, teacher-owned absensi/jurnal access remains scoped, journal delete is owner-limited, timeline remains chronological across halaqoh, and reassignment does not remove history records.
 - Tests: UserManagementTest, RoleManagementTest, and ProfileManagementTest added; full regression passes.
 - Browser QA: desktop User/Role/Profile pages verified; mobile 390px viewport verified with no horizontal overflow and no console errors.
 
@@ -193,7 +193,7 @@ Safe architecture refactor Guru-as-User implemented:
 - Jadwal, Absensi, Jurnal, Timeline, Dashboard, and Laporan now prefer teacher_user_id/user role Guru labels and retain teacher_id fallback for existing records.
 - Visibility: Guru sees groups/participants through user assignment and legacy fallback; Guru can see full participant history when assigned to that participant.
 - Ownership: Guru can update only participant_journals owned by their teacher_user_id, with legacy teacher_id fallback for old journals.
-- Permanence: Jurnal delete remains denied; timeline/history records are not removed.
+- Continuity: reassignment does not remove timeline/history records; explicit journal delete is restricted to the record owner or authorized Administrator.
 - Legacy Master Guru: existing CRUD remains available as a safe bridge and syncs active Teacher records to User role Guru.
 - Tests added: Halaqoh assignment to User role Guru without existing master Teacher; Jurnal multi-guru participant assignment visibility and update ownership rule.
 
@@ -889,7 +889,9 @@ Remaining issue:
 - [x] HAQU V2 Final Public Portal, Recurring Schedule & Registration implementation complete
 - [x] HAQU V2 Teacher Experience Simplification runtime regression complete
 - [ ] HAQU V2 Hotfix & Architecture Cleanup pending standalone PWA smoke test
-- [ ] HAQU V2 Learning History Ownership architecture and UX refinement pending live browser delta QA
+- [x] HAQU V2 Learning History Ownership architecture and UX refinement complete
+- [x] HAQU V2 Learning History Continuity complete
+- [x] HAQU V2 Teacher Navigation & Learning History Hotfix complete
 
 ## HAQU V2 Learning History Ownership verification (28 Juli 2026)
 
@@ -941,7 +943,194 @@ Next:
 - Re-run live browser QA for Guided Meeting, Learning History, and User
   history timeline after the HTTPS QA origin is available again.
 
+## HAQU V2 Learning History Continuity verification (28 Juli 2026)
+
+Completed:
+- Learning History tetap satu timeline milik User melalui
+  `participant_journals.participant_id`; tidak ada migration, tabel, atau
+  foreign key baru.
+- Visibility Guru memakai assignment dan membership aktif yang valid pada
+  tanggal lokal saat ini. Assignment yang sudah berakhir tidak lagi
+  memberikan akses kepada Guru sebelumnya.
+- Guru baru dapat melihat seluruh history User, termasuk record Guru lama.
+  Administrator tetap memiliki akses penuh sesuai permission dan User tetap
+  hanya membaca timeline miliknya sendiri.
+- Policy memperbolehkan Guru mengubah dan menghapus hanya record miliknya
+  sendiri dengan `jurnal.update`/`jurnal.delete`. Record Guru lain tetap
+  read-only. Delete diproses melalui `JurnalPembinaanService` dan dicatat
+  melalui audit log.
+- Timeline modal, Catatan Belajar, dan Guided Meeting menampilkan `Progress
+  Terbaru`, Edit/Hapus untuk owner, serta Read Only untuk record Guru lain.
+- Tidak ada perubahan route, validation, database structure, atau guided
+  attendance write workflow.
+
+Files created:
+- `docs/40-HAQU-V2-LEARNING-HISTORY-CONTINUITY.md`
+
+Files changed:
+- `app/Policies/LearningJournalPolicy.php`
+- `app/Services/JurnalPembinaanService.php`
+- `app/Services/GuruAssignmentService.php`
+- `app/Http/Controllers/Activity/JurnalPembinaanController.php`
+- `database/seeders/PermissionSeeder.php`
+- `database/factories/UserFactory.php`
+- `resources/js/modules/learning-history.js`
+- `resources/js/modules/jurnal-pembinaan.js`
+- `resources/js/modules/guided-meeting.js`
+- `resources/views/learning-history/index.blade.php`
+- `resources/views/absensi/partials/guided-workspace.blade.php`
+- `resources/views/member/history.blade.php`
+- `tests/Feature/Activity/LearningHistoryTest.php`
+- `tests/Feature/Activity/JurnalPembinaanManagementTest.php`
+- `tests/Feature/Member/MemberPortalTest.php`
+- `docs/05-BUSINESS-RULES.md`, `docs/37-HAQU-V2-TEACHER-EXPERIENCE.md`,
+  `docs/39-HAQU-V2-LEARNING-HISTORY-OWNERSHIP.md`, `docs/README.md`, dan
+  dokumen progress ini.
+
+Regression:
+- Targeted Learning History, Jurnal, dan User Portal: 26 tests, 172
+  assertions, passed.
+- Full Laravel regression: 150 tests, 883 assertions, passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- PHP dan JavaScript syntax, Blade cache, migration status, route audit, dan
+  `git diff --check`: passed. Seluruh 22 migration berstatus `Ran`.
+- Browser QA HTTPS: History page authenticated, timeline modal, action owner
+  state, desktop, dan 390px mobile viewport passed; sidebar desktop hidden on
+  mobile, bottom navigation active, no horizontal overflow, dan no console
+  error.
+
+Errors found and fixed:
+- Test lama masih mengharapkan delete selalu 403; kontrak test diperbarui
+  menjadi owner-delete/Admin-delete sesuai requirement continuity terbaru.
+- Visibility assignment diperketat dengan `assigned_at`, `ended_at`,
+  `joined_at`, dan `left_at` agar Guru lama kehilangan akses setelah
+  reassignment.
+
+Status:
+- HOTFIX dan continuity milestone selesai.
+- PWA standalone installation tetap menjadi verifikasi environment-only dari
+  milestone sebelumnya; manifest dan offline fallback sudah lulus.
+
 ## Next
 - [ ] Jalankan smoke test PWA standalone setelah aplikasi di-install pada
   browser/device yang mendukung display mode standalone.
 - [ ] Production deployment preparation and environment configuration.
+
+## HAQU V2 Teacher Navigation & Learning History Hotfix verification (28 Juli 2026)
+
+Completed:
+- Navigasi Guru desktop menampilkan Dashboard, Pertemuan, Halaqoh Saya,
+  Jadwal Saya, dan Riwayat Belajar.
+- Mobile bottom navigation Guru menampilkan Dashboard, Pertemuan, dan Menu;
+  bottom sheet menyediakan Jadwal Saya, Riwayat Belajar, Halaqoh Saya, FAQ,
+  Profile & Pengaturan, dan Logout sesuai permission.
+- Label user-facing Guided Meeting pada title, browser title, page header,
+  stepper, focus banner, dan dashboard memakai Pertemuan. Identifier internal
+  `absensi.*` dipertahankan.
+- Daftar peserta Learning History Guru menampilkan avatar fallback, username,
+  Halaqoh aktif, gender, materi terakhir, tanggal terakhir, dan aksi riwayat.
+- Visibility Teacher tetap hanya assignment aktif; timeline tetap memuat
+  history lengkap lintas Guru sesuai continuity contract.
+
+Files created:
+- `docs/41-HAQU-V2-HOTFIX-TEACHER-NAVIGATION-LEARNING-HISTORY.md`
+
+Files changed:
+- `resources/views/layouts/app.blade.php`
+- `resources/views/absensi/index.blade.php`
+- `resources/views/components/meeting-stepper.blade.php`
+- `resources/views/dashboard/index.blade.php`
+- `resources/views/learning-history/index.blade.php`
+- `resources/js/helpers/datatable.js`
+- `resources/js/modules/learning-history.js`
+- `app/Services/LearningHistoryService.php`
+- `app/Http/Controllers/Activity/LearningHistoryController.php`
+- `tests/Feature/Activity/AbsensiManagementTest.php`
+- `tests/Feature/Activity/LearningHistoryTest.php`
+- `docs/README.md`
+- `docs/DEVELOPMENT_PROGRESS.md`
+
+Errors found and fixed:
+- Menu Guru tidak menyediakan link Riwayat Belajar, Halaqoh Saya, dan Jadwal
+  Saya; item navigasi desktop dan mobile ditambahkan.
+- Guided Meeting Guru masih menampilkan Absensi sebagai title; presentation
+  label dipindahkan ke Pertemuan tanpa mengubah identifier internal.
+- `latestJournal` eager load dengan constrained select memicu
+  `ambiguous column name: participant_id`; constraint dihapus agar relasi
+  `ofMany` menghasilkan query yang valid.
+- Test fixture memakai nama Halaqoh acak; fixture dibuat deterministik untuk
+  menguji metadata kartu peserta.
+
+Regression:
+- Targeted Learning History dan Absensi: 20 tests, 130 assertions, passed.
+- PHP syntax, JavaScript syntax, Blade cache, dan diff check passed.
+- Full Laravel regression: 150 tests, 894 assertions, passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- PHP dan JavaScript syntax, Blade cache, route audit, migration status, dan
+  `git diff --check`: passed. Seluruh 22 migration berstatus `Ran`.
+- Browser QA Guru melalui HTTPS passed pada Dashboard, Guided Meeting,
+  Learning History, mobile menu, dan desktop sidebar.
+- Responsive QA passed pada 320, 390, 768, 1024, dan 1440 px: sidebar hanya
+  tampil pada desktop, bottom navigation/card view hanya pada mobile/tablet,
+  tabel desktop tampil penuh, dan tidak ada horizontal overflow.
+- Browser console pada halaman yang diuji tidak memiliki error atau warning.
+
+Status:
+- HOTFIX COMPLETED.
+- Tidak ada remaining issue pada scope milestone ini.
+
+## HAQU V2 Teacher History Simplification & Backdated Learning Record (28 Juli 2026)
+
+Completed:
+- Link standalone `Riwayat Belajar` dihapus dari sidebar dan bottom sheet
+  Guru. Route global tetap tersedia untuk Administrator dan compatibility.
+- Halaqoh Saya menjadi satu-satunya jalur navigasi Guru menuju kartu anggota,
+  riwayat belajar, dan pencatatan catatan baru.
+- Form catatan Guru menampilkan `Tanggal Pertemuan` di atas `Materi Hari Ini`,
+  default tanggal lokal hari ini, batas maksimum hari ini, dan helper text
+  untuk input setelah kegiatan berlangsung.
+- Guru dapat menyimpan catatan untuk tanggal sebelumnya berdasarkan membership
+  historis yang sudah berjalan.
+- Future date ditolak pada Form Request dan Service; Administrator tetap dapat
+  mengelola CRUD global sesuai permission existing.
+- Penyimpanan catatan tidak membuat atau menduplikasi Meeting.
+
+Files created:
+- `docs/42-HAQU-V2-HOTFIX-TEACHER-HISTORY-BACKDATED-LEARNING-RECORD.md`
+
+Files changed:
+- `resources/views/layouts/app.blade.php`
+- `resources/views/jurnal-pembinaan/index.blade.php`
+- `resources/views/jurnal-pembinaan/partials/form.blade.php`
+- `resources/views/jurnal-pembinaan/partials/create-modal.blade.php`
+- `resources/views/jurnal-pembinaan/partials/edit-modal.blade.php`
+- `app/Http/Requests/StoreJurnalPembinaanRequest.php`
+- `app/Http/Requests/UpdateJurnalPembinaanRequest.php`
+- `app/Services/JurnalPembinaanService.php`
+- `tests/Feature/Activity/LearningHistoryTest.php`
+- `tests/Feature/Activity/JurnalPembinaanManagementTest.php`
+- `docs/README.md`
+- `docs/DEVELOPMENT_PROGRESS.md`
+
+Errors found and fixed:
+- Regression assertion awal masih mencari URL standalone di seluruh HTML;
+  assertion dipersempit ke atribut `href` agar tetap menguji navigasi, bukan
+  route template history yang memang dipakai di dalam Halaqoh Saya.
+
+Regression:
+- Targeted Learning History dan Jurnal: 23 tests, 160 assertions, passed.
+- Full Laravel regression: 151 tests, 904 assertions, passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- PHP/JavaScript syntax, Blade cache, route audit, migration status, dan
+  `git diff --check` passed. Seluruh 22 migration berstatus `Ran`.
+- Browser QA passed pada Halaqoh Saya, form catatan, mobile menu, desktop
+  sidebar, serta breakpoint 320, 390, 768, 1024, dan 1440 px.
+- Browser console aplikasi tidak memiliki error atau warning; manifest PWA
+  tetap tersedia. Standalone display mode tidak diemulasikan oleh tab QA.
+
+Status:
+- HOTFIX COMPLETED.
+- Tidak ada remaining issue pada scope milestone ini.
