@@ -18,8 +18,11 @@
     data-guided-history-delete-url-template="{{ route('jurnal-pembinaan.destroy', ['learningJournal' => '__ID__']) }}"
     data-guided-journal-edit-url="{{ route('jurnal-pembinaan.index') }}"
     data-guided-dashboard-url="{{ route('dashboard') }}"
+    data-guided-member-search-url-template="{{ route('absensi.guided.members', ['group' => '__ID__']) }}"
+    data-guided-member-add-url-template="{{ route('absensi.guided.member.store', ['group' => '__ID__']) }}"
     @if ($context)
         data-guided-group-id="{{ $context['group']['id'] }}"
+        data-guided-group-name="{{ $context['group']['name'] }}"
         data-guided-meeting-date="{{ $context['meeting_date'] }}"
     @endif
     class="mb-6 min-w-0 space-y-5"
@@ -88,99 +91,126 @@
             </div>
         </x-card>
 
-        <div class="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start">
-            <x-card class="min-w-0">
-                <div class="mb-4 flex min-w-0 items-start justify-between gap-3">
+        <div class="grid min-w-0 gap-5">
+            <x-card class="min-w-0 overflow-visible sm:overflow-hidden">
+                <div class="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div class="min-w-0">
-                        <p class="text-xs font-black uppercase text-emerald-700">Daftar Anggota</p>
-                        <h2 class="mt-1 break-words text-xl font-black text-slate-950">Pilih anggota berikutnya</h2>
-                        <p class="mt-1 text-sm font-medium leading-6 text-slate-500">Anggota yang belum selesai ditandai agar alur tetap ringan.</p>
+                        <p class="text-xs font-black uppercase text-emerald-700">Alur Pertemuan</p>
+                        <h2 class="mt-1 break-words text-xl font-black text-slate-950">Catat anggota satu per satu</h2>
+                        <p class="mt-1 text-sm font-medium leading-6 text-slate-500">Buka satu kartu untuk melihat informasi, kehadiran, riwayat, dan form catatan belajar.</p>
                     </div>
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-                        <i data-lucide="users" class="h-5 w-5"></i>
-                    </span>
+                    <button type="button" data-guided-quick-add-toggle class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-black text-emerald-800 transition hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <i data-lucide="user-plus" class="h-4 w-4"></i>
+                        Tambah Peserta
+                    </button>
                 </div>
 
-                <div data-guided-member-list class="grid min-w-0 gap-3">
-                    @forelse ($contextMembers as $member)
-                        <button
-                            type="button"
-                            data-guided-member
-                            data-guided-member-id="{{ $member['id'] }}"
-                            data-guided-member-name="{{ $member['name'] }}"
-                            data-guided-member-initial="{{ $member['initial'] }}"
-                            data-guided-member-profile-id="{{ $member['profile_id'] }}"
-                            data-guided-member-status="{{ $member['status'] }}"
-                            data-guided-member-reason="{{ $member['absence_reason'] }}"
-                            data-guided-member-topic="{{ $member['topic'] }}"
-                            data-guided-member-note="{{ $member['note'] }}"
-                            data-guided-member-completed="{{ $member['completed'] ? '1' : '0' }}"
-                            class="group flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-900/8 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                        >
-                            <span data-guided-member-avatar class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-sm font-black text-emerald-800">
-                                {{ $member['initial'] }}
-                            </span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block break-words text-sm font-black text-slate-950">{{ $member['name'] }}</span>
-                                <span class="mt-1 block break-words text-xs font-semibold text-slate-500">{{ $member['gender_label'] }}</span>
-                            </span>
-                            <span data-guided-member-status-label @class([
-                                'inline-flex min-h-8 w-fit shrink-0 items-center rounded-full px-2.5 text-[11px] font-black ring-1',
-                                'bg-emerald-50 text-emerald-700 ring-emerald-600/15' => $member['completed'],
-                                'bg-amber-50 text-amber-700 ring-amber-600/15' => ! $member['completed'],
-                            ])>
-                                {{ $member['completed'] ? 'Sudah Selesai' : 'Belum Selesai' }}
-                            </span>
-                            <i data-lucide="chevron-right" class="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600"></i>
+                <div data-guided-quick-add class="hidden rounded-3xl border border-emerald-200 bg-emerald-50/70 p-4">
+                    <div class="flex min-w-0 items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white">
+                            <i data-lucide="search" class="h-4 w-4"></i>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-black text-emerald-950">Cari peserta aktif</p>
+                            <p class="mt-1 text-xs font-semibold leading-5 text-emerald-900/75">Pilih peserta untuk menambahkannya ke halaqoh ini. Peserta di halaqoh lain tetap dapat memiliki keanggotaan lebih dari satu.</p>
+                        </div>
+                        <button type="button" data-guided-quick-add-close class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-emerald-800 transition hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" aria-label="Tutup pencarian peserta">
+                            <i data-lucide="x" class="h-4 w-4"></i>
                         </button>
+                    </div>
+                    <input type="search" data-guided-member-search class="mt-4 block min-h-11 w-full rounded-2xl border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20" placeholder="Cari nama atau username..." autocomplete="off">
+                    <div data-guided-member-candidates class="mt-3 grid min-w-0 gap-2"></div>
+                </div>
+
+                <div data-guided-member-list class="mt-4 grid min-w-0 gap-3 lg:grid-cols-2">
+                    @forelse ($contextMembers as $member)
+                        <article data-guided-member-card class="simaq-guided-member-card min-w-0 overflow-visible rounded-3xl border border-slate-200 bg-white shadow-sm transition sm:overflow-hidden">
+                            <button
+                                type="button"
+                                data-guided-member
+                                data-guided-member-id="{{ $member['id'] }}"
+                                data-guided-member-name="{{ $member['name'] }}"
+                                data-guided-member-initial="{{ $member['initial'] }}"
+                                data-guided-member-profile-id="{{ $member['profile_id'] }}"
+                                data-guided-member-status="{{ $member['status'] }}"
+                                data-guided-member-reason="{{ $member['absence_reason'] }}"
+                                data-guided-member-topic="{{ $member['topic'] }}"
+                                data-guided-member-note="{{ $member['note'] }}"
+                                data-guided-member-completed="{{ $member['completed'] ? '1' : '0' }}"
+                                aria-expanded="false"
+                                class="simaq-guided-member-header group grid min-h-[5.75rem] w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-start gap-x-3 gap-y-1 p-3 text-left transition hover:bg-emerald-50/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500 sm:flex sm:items-center sm:gap-3 sm:p-4"
+                            >
+                                <span data-guided-member-avatar class="row-span-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-sm font-black text-emerald-800 sm:row-auto">
+                                    {{ $member['initial'] }}
+                                </span>
+                                <span class="col-start-2 row-start-1 min-w-0 sm:col-auto sm:row-auto sm:flex-1">
+                                    <span class="block break-words text-sm font-black text-slate-950">{{ $member['name'] }}</span>
+                                    <span class="mt-1 block break-words text-xs font-semibold text-slate-500">{{ $context['group']['name'] }}</span>
+                                </span>
+                                <span data-guided-member-status-label @class([
+                                    'col-start-2 row-start-2 inline-flex min-h-8 w-fit shrink-0 items-center justify-self-start rounded-full px-2.5 text-[11px] font-black ring-1 sm:col-auto sm:row-auto',
+                                    'bg-emerald-50 text-emerald-700 ring-emerald-600/15' => $member['completed'],
+                                    'bg-amber-50 text-amber-700 ring-amber-600/15' => ! $member['completed'],
+                                ])>
+                                    {{ $member['status_label'] ?: 'Alpa' }}
+                                </span>
+                                <i data-guided-member-chevron data-lucide="chevron-down" class="col-start-3 row-span-2 h-4 w-4 shrink-0 self-center text-slate-400 transition sm:col-auto sm:row-auto"></i>
+                            </button>
+                            <div data-guided-member-slot class="hidden w-full min-w-0 border-t border-emerald-100 bg-slate-50/60 p-0 sm:p-2"></div>
+                        </article>
                     @empty
-                        <x-empty-state
-                            title="Belum ada anggota aktif"
-                            description="Tambahkan User sebagai anggota halaqoh sebelum memulai pertemuan."
-                            icon="users"
-                        />
+                        <div data-guided-member-empty-state class="lg:col-span-2">
+                            <x-empty-state
+                                title="Belum ada anggota aktif"
+                                description="Tambahkan User sebagai anggota halaqoh sebelum memulai pertemuan."
+                                icon="users"
+                            />
+                        </div>
                     @endforelse
                 </div>
             </x-card>
 
-            <section data-guided-detail-panel class="hidden min-w-0">
-                <x-card class="min-w-0 overflow-hidden border-emerald-200">
-                    <div class="flex min-w-0 items-start justify-between gap-3 border-b border-slate-100 pb-4">
-                        <div class="flex min-w-0 gap-3">
-                            <span data-guided-detail-avatar class="flex h-14 w-14 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-600 text-xl font-black text-white shadow-lg shadow-emerald-900/20">?</span>
-                            <div class="min-w-0">
-                                <p class="text-xs font-black uppercase text-emerald-700">Detail Anggota</p>
-                                <h2 data-guided-detail-name class="mt-1 break-words text-xl font-black text-slate-950">Pilih anggota</h2>
-                                <p class="mt-1 break-words text-sm font-semibold text-slate-500">{{ $context['group']['name'] }} &middot; {{ $context['group']['teacher'] }}</p>
-                            </div>
-                        </div>
-                        <button type="button" data-guided-detail-close class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 transition hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500" aria-label="Kembali ke daftar anggota">
-                            <i data-lucide="x" class="h-4 w-4"></i>
-                        </button>
-                    </div>
+            <div data-guided-detail-home class="hidden"></div>
 
-                    <form data-guided-form class="mt-5 space-y-5" method="POST">
+            <section data-guided-detail-panel class="hidden w-full min-w-0">
+                <x-card padding="p-3 sm:p-6" class="min-w-0 overflow-hidden border-emerald-200">
+                    <form data-guided-form class="space-y-5" method="POST">
                         @csrf
                         <input type="hidden" name="meeting_date" value="{{ $context['meeting_date'] }}">
                         <input type="hidden" name="user_id" data-guided-user-input>
-                        <input type="hidden" name="status" value="present" data-guided-status-input>
+                        <input type="hidden" name="status" value="absent" data-guided-status-input>
                         <input type="hidden" name="action" value="continue" data-guided-action-input>
 
                         <section class="rounded-3xl border border-slate-200 bg-slate-50/80 p-4">
                             <div class="flex min-w-0 items-center justify-between gap-3">
                                 <div>
                                     <p class="text-sm font-black text-slate-950">Kehadiran</p>
-                                    <p class="mt-1 text-xs font-semibold text-slate-500">Pilih status anggota hari ini.</p>
+                                    <p class="mt-1 text-xs font-semibold text-slate-500">Pilih status peserta secara eksplisit.</p>
                                 </div>
-                                <span data-guided-current-status class="inline-flex min-h-8 items-center rounded-full bg-emerald-50 px-3 text-xs font-black text-emerald-700 ring-1 ring-emerald-600/15">Hadir</span>
+                                <span data-guided-current-status class="inline-flex min-h-8 items-center rounded-full bg-red-50 px-3 text-xs font-black text-red-700 ring-1 ring-red-600/15">Alpha</span>
                             </div>
 
                             <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                                 @foreach (\App\Enums\AttendanceStatus::cases() as $status)
-                                    <button type="button" data-guided-status-option data-value="{{ $status->value }}" class="inline-flex min-h-11 items-center justify-center rounded-2xl border px-2 text-xs font-black transition focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <button type="button" data-guided-status-option data-value="{{ $status->value }}" aria-pressed="false" class="inline-flex min-h-11 items-center justify-center rounded-2xl border px-2 text-xs font-black transition focus:outline-none focus:ring-2 focus:ring-emerald-500">
                                         {{ $status->label() }}
                                     </button>
                                 @endforeach
+                            </div>
+                        </section>
+
+                        <section data-guided-history-section class="border-t border-slate-100 pt-5">
+                            <div class="flex min-w-0 items-start gap-3">
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+                                    <i data-lucide="history" class="h-4 w-4"></i>
+                                </span>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-black text-slate-950">Riwayat Belajar</h3>
+                                    <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Riwayat seluruh guru, terbaru lebih dulu. Catatan guru lain tetap Read Only.</p>
+                                </div>
+                            </div>
+                            <div data-guided-history class="mt-4">
+                                <div class="rounded-2xl border border-dashed border-sky-200 bg-sky-50/60 p-4 text-center text-sm font-semibold text-sky-700">Pilih peserta untuk memuat riwayat.</div>
                             </div>
                         </section>
 
@@ -207,7 +237,7 @@
                             </div>
                         </section>
 
-                        <section data-guided-absence-fields class="hidden rounded-3xl border border-amber-200 bg-amber-50/70 p-4">
+                        <section data-guided-absence-fields class="rounded-3xl border border-amber-200 bg-amber-50/70 p-4">
                             <div class="flex items-start gap-3">
                                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white">
                                     <i data-lucide="message-circle-warning" class="h-4 w-4"></i>
@@ -228,21 +258,6 @@
                             Simpan &amp; Lanjut ke Anggota Berikutnya
                         </button>
                     </form>
-
-                    <section class="mt-6 border-t border-slate-100 pt-5">
-                        <div class="flex min-w-0 items-start gap-3">
-                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
-                                <i data-lucide="history" class="h-4 w-4"></i>
-                            </span>
-                            <div class="min-w-0">
-                                <h3 class="text-sm font-black text-slate-950">Riwayat Belajar</h3>
-                                <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Riwayat seluruh guru, terbaru lebih dulu. Catatan milik Anda dapat dikelola.</p>
-                            </div>
-                        </div>
-                        <div data-guided-history class="mt-4">
-                            <div class="rounded-2xl border border-dashed border-sky-200 bg-sky-50/60 p-4 text-center text-sm font-semibold text-sky-700">Pilih anggota untuk memuat riwayat.</div>
-                        </div>
-                    </section>
                 </x-card>
             </section>
         </div>

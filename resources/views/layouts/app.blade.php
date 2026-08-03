@@ -22,7 +22,10 @@
         @vite(['resources/js/app.js', 'resources/css/app.css'])
         @stack('styles')
     </head>
-    <body class="simaq-page-shell min-h-screen text-slate-900 antialiased">
+    <body @class([
+        'simaq-page-shell min-h-screen text-slate-900 antialiased',
+        'simaq-guided-meeting-page' => request()->routeIs('absensi.index') && (auth()->user()?->isTeacher() ?? false),
+    ])>
         @php
             $currentUser = auth()->user();
             $currentRoleCode = \App\Enums\RoleCode::tryFrom((string) $currentUser?->role?->code);
@@ -458,7 +461,10 @@
                     </div>
                 </div>
 
-                <main class="mx-auto w-full max-w-[1440px] px-3 pb-[7rem] pt-[4.75rem] sm:px-6 sm:pb-[7.25rem] sm:pt-[5.5rem] lg:px-8 lg:pb-8 lg:pt-[6rem]">
+                <main @class([
+                    'mx-auto w-full max-w-[1440px] px-3 pb-[7rem] pt-[4.75rem] sm:px-6 sm:pb-[7.25rem] sm:pt-[5.5rem] lg:px-8 lg:pb-8 lg:pt-[6rem]',
+                    'overflow-x-visible' => $isGuidedMeetingPage,
+                ])>
                     @yield('content')
                 </main>
             </div>

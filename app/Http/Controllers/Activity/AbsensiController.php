@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Activity;
 use App\Enums\AttendanceStatus;
 use App\Helpers\AjaxResponse;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AddGuidedMeetingMemberRequest;
 use App\Http\Requests\SaveGuidedMeetingRequest;
 use App\Http\Requests\StoreAbsensiRequest;
 use App\Http\Requests\UpdateAbsensiRequest;
@@ -89,6 +90,35 @@ class AbsensiController extends Controller
             $result['meeting_completed'] ? 'Pertemuan selesai.' : 'Simpan berhasil.',
             ['guided' => $result],
         );
+    }
+
+    public function guidedMembers(Group $group, Request $request): JsonResponse
+    {
+        Gate::authorize('create', AttendanceSession::class);
+        Gate::authorize('create', LearningJournal::class);
+
+        return AjaxResponse::success('Peserta untuk halaqoh berhasil dimuat.', [
+            'members' => $this->guidedMeetingService
+                ->searchMemberCandidates($group, $request->user(), $request->string('search')->toString())
+                ->values(),
+        ]);
+    }
+
+    public function addGuidedMember(AddGuidedMeetingMemberRequest $request, Group $group): JsonResponse
+    {
+        Gate::authorize('create', AttendanceSession::class);
+        Gate::authorize('create', LearningJournal::class);
+
+        $membership = $this->guidedMeetingService->addMember(
+            $group,
+            (int) $request->validated('user_id'),
+            $request->user(),
+            (string) $request->validated('meeting_date'),
+        );
+
+        return AjaxResponse::success('Peserta berhasil ditambahkan ke halaqoh.', [
+            'membership' => $membership,
+        ]);
     }
 
     public function store(StoreAbsensiRequest $request): JsonResponse

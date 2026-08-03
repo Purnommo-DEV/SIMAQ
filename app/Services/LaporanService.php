@@ -7,13 +7,126 @@ use App\Enums\MemberGender;
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\AttendanceSession;
+use App\Models\GroupMember;
 use App\Models\LearningJournal;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Carbon;
 
 class LaporanService
 {
+    /**
+     * @return array<string, mixed>
+     */
+    public function monthlySummary(?string $month = null): array
+    {
+        $month = is_string($month) && preg_match('/^\d{4}-\d{2}$/', $month)
+            ? $month
+            : today()->format('Y-m');
+        $start = Carbon::createFromFormat('Y-m-d', "{$month}-01")->startOfMonth();
+        $end = $start->copy()->endOfMonth();
+
+        $sessions = AttendanceSession::query()
+            ->whereBetween('meeting_date', [$start->toDateString(), $end->toDateString()])
+            ->with([
+                'details:id,attendance_session_id,participant_id,status',
+                'details.memberProfile.accountUsers:id,name',
+                'teacher:id,full_name',
+                'teacherUser:id,name',
+            ])
+            ->withCount([
+                'details',
+                'details as present_count' => fn (Builder $query) => $query->where('status', AttendanceStatus::Present->value),
+                'details as permission_count' => fn (Builder $query) => $query->where('status', AttendanceStatus::Permission->value),
+                'details as sick_count' => fn (Builder $query) => $query->where('status', AttendanceStatus::Sick->value),
+                'details as absent_count' => fn (Builder $query) => $query->where('status', AttendanceStatus::Absent->value),
+            ])
+            ->orderBy('meeting_date')
+            ->orderBy('id')
+            ->get(['id', 'group_id', 'teacher_id', 'teacher_user_id', 'meeting_date']);
+
+        $totalAttendance = (int) $sessions->sum('details_count');
+        $present = (int) $sessions->sum('present_count');
+        $groupIds = $sessions->pluck('group_id')->filter()->unique()->values();
+        $teacherKeys = $sessions->map(fn (AttendanceSession $session) => $session->teacher_user_id
+            ? 'user:'.$session->teacher_user_id
+            : ($session->teacher_id ? 'legacy:'.$session->teacher_id : null))
+            ->filter()
+            ->unique();
+        $participantIds = $groupIds->isEmpty()
+            ? collect()
+            : GroupMember::query()
+                ->active()
+                ->whereIn('group_id', $groupIds)
+                ->whereDate('joined_at', '<=', $end->toDateString())
+                ->where(function (Builder $query) use ($end, $start) {
+                    $query->whereNull('left_at')
+                        ->orWhereDate('left_at', '>=', $start->toDateString());
+                })
+                ->distinct()
+                ->pluck('participant_id');
+
+        $daily = $sessions->groupBy(fn (AttendanceSession $session) => $session->meeting_date?->toDateString())
+            ->map(fn (Collection $items, string $date) => [
+                'date' => $date,
+                'label' => Carbon::parse($date)->format('d/m'),
+                'meetings' => $items->count(),
+                'present' => (int) $items->sum('present_count'),
+                'attendance' => (int) $items->sum('details_count'),
+            ])
+            ->values();
+        $teachers = $sessions->groupBy(fn (AttendanceSession $session) => $session->teacherLabel())
+            ->map(fn (Collection $items, string $teacher) => [
+                'label' => $teacher ?: 'Guru tidak diketahui',
+                'meetings' => $items->count(),
+            ])
+            ->sortByDesc('meetings')
+            ->values()
+            ->take(8)
+            ->values();
+        $participants = $sessions->flatMap->details
+            ->groupBy('participant_id')
+            ->map(function (Collection $details) {
+                $member = $details->first()?->memberProfile?->accountUsers?->first();
+                $total = $details->count();
+                $present = $details->where('status', AttendanceStatus::Present)->count();
+
+                return [
+                    'label' => $member?->name ?? 'Peserta',
+                    'present' => $present,
+                    'total' => $total,
+                    'percent' => $total > 0 ? (int) round(($present / $total) * 100) : 0,
+                ];
+            })
+            ->sortByDesc('percent')
+            ->values()
+            ->take(8)
+            ->values();
+
+        return [
+            'month' => $month,
+            'month_label' => $start->locale('id')->translatedFormat('F Y'),
+            'metrics' => [
+                'total_meetings' => $sessions->count(),
+                'total_attendance' => $totalAttendance,
+                'present' => $present,
+                'sick' => (int) $sessions->sum('sick_count'),
+                'permission' => (int) $sessions->sum('permission_count'),
+                'absent' => (int) $sessions->sum('absent_count'),
+                'average_attendance' => $totalAttendance > 0 ? (int) round(($present / $totalAttendance) * 100) : 0,
+                'total_teachers' => $teacherKeys->count(),
+                'active_participants' => $participantIds->count(),
+            ],
+            'charts' => [
+                'meeting_trend' => $daily,
+                'attendance_trend' => $daily,
+                'teacher_activity' => $teachers,
+                'participant_attendance' => $participants,
+            ],
+        ];
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      * @return array{draw:int,recordsTotal:int,recordsFiltered:int,data:Collection<int,AttendanceSession>}

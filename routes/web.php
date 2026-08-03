@@ -89,6 +89,12 @@ Route::middleware('auth')->group(function () {
         Route::post('absensi/guided/{group}/participant', [AbsensiController::class, 'saveGuidedMeeting'])
             ->middleware('permission:absensi.create')
             ->name('absensi.guided.save');
+        Route::get('absensi/guided/{group}/members', [AbsensiController::class, 'guidedMembers'])
+            ->middleware('permission:absensi.create')
+            ->name('absensi.guided.members');
+        Route::post('absensi/guided/{group}/member', [AbsensiController::class, 'addGuidedMember'])
+            ->middleware('permission:absensi.create')
+            ->name('absensi.guided.member.store');
         Route::post('absensi', [AbsensiController::class, 'store'])->middleware('permission:absensi.create')->name('absensi.store');
         Route::get('absensi/{attendanceSession}', [AbsensiController::class, 'show'])->middleware('permission:absensi.view')->name('absensi.show');
         Route::put('absensi/{attendanceSession}', [AbsensiController::class, 'update'])->middleware('permission:absensi.update')->name('absensi.update');
@@ -110,6 +116,7 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('laporan')->middleware('permission:laporan.view')->group(function () {
         Route::get('/', [LaporanController::class, 'index'])->name('laporan.index');
+        Route::get('monthly-summary', [LaporanController::class, 'monthly'])->name('laporan.monthly-summary');
         Route::get('absensi/datatable', [LaporanController::class, 'attendance'])->name('laporan.absensi.datatable');
         Route::get('anggota/datatable', [LaporanController::class, 'members'])->name('laporan.anggota.datatable');
         Route::get('jurnal/datatable', [LaporanController::class, 'journals'])->name('laporan.jurnal.datatable');

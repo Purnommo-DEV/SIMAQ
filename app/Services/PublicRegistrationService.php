@@ -45,7 +45,7 @@ class PublicRegistrationService
                 'username',
                 'gender',
                 'phone',
-                'birth_date',
+                'address',
                 'group_id',
                 'status',
                 'reviewed_by',
@@ -101,10 +101,9 @@ class PublicRegistrationService
                 'gender' => $data['gender'],
                 'phone' => $data['phone'],
                 'address' => $data['address'] ?? null,
-                'birth_date' => $data['birth_date'] ?? null,
                 'group_id' => $group->id,
                 'notes' => $data['notes'] ?? null,
-                'status' => PublicRegistrationStatus::Pending->value,
+                'status' => PublicRegistrationStatus::Approved->value,
             ]);
 
             Log::info('Pendaftaran publik masuk antrean review.', [

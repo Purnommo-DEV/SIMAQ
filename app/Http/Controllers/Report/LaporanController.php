@@ -37,6 +37,16 @@ class LaporanController extends Controller
                 ->get(['id', 'name']),
             'genders' => MemberGender::cases(),
             'statuses' => UserStatus::cases(),
+            'monthlySummary' => $this->laporanService->monthlySummary(),
+        ]);
+    }
+
+    public function monthly(Request $request): JsonResponse
+    {
+        Gate::authorize('viewReports');
+
+        return response()->json([
+            'data' => $this->laporanService->monthlySummary($request->string('month')->toString()),
         ]);
     }
 

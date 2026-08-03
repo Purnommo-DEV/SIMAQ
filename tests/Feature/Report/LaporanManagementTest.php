@@ -92,6 +92,39 @@ class LaporanManagementTest extends TestCase
             ]);
     }
 
+    public function test_admin_can_load_real_monthly_report_summary(): void
+    {
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+        $teacher = Teacher::factory()->create(['full_name' => 'Ustadz Bulanan']);
+        $group = Group::factory()->create(['teacher_id' => $teacher->id]);
+        $participant = MemberProfile::factory()->create(['full_name' => 'Peserta Bulanan']);
+        GroupMember::factory()->create([
+            'group_id' => $group->id,
+            'participant_id' => $participant->id,
+            'joined_at' => '2026-07-01',
+        ]);
+        $session = AttendanceSession::factory()->create([
+            'group_id' => $group->id,
+            'teacher_id' => $teacher->id,
+            'meeting_date' => '2026-07-12',
+        ]);
+        AttendanceDetail::factory()->create([
+            'attendance_session_id' => $session->id,
+            'participant_id' => $participant->id,
+            'status' => AttendanceStatus::Present->value,
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson(route('laporan.monthly-summary', ['month' => '2026-07']))
+            ->assertOk()
+            ->assertJsonPath('data.month', '2026-07')
+            ->assertJsonPath('data.metrics.total_meetings', 1)
+            ->assertJsonPath('data.metrics.total_attendance', 1)
+            ->assertJsonPath('data.metrics.present', 1)
+            ->assertJsonPath('data.metrics.average_attendance', 100)
+            ->assertJsonPath('data.metrics.active_participants', 1);
+    }
+
     public function test_admin_can_load_member_report_datatable(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();

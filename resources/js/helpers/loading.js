@@ -24,8 +24,10 @@ function setButtonLoading(button, loading = true, loadingText = null) {
     const $button = $(button);
 
     if (loading) {
-        if (! $button.data('original-html')) {
-            $button.data('original-html', $button.html());
+        if (! $button.data('original-html-stored')) {
+            $button
+                .data('original-html', $button.html())
+                .data('original-html-stored', true);
         }
 
         $button.prop('disabled', true);
@@ -37,9 +39,9 @@ function setButtonLoading(button, loading = true, loadingText = null) {
     $button.prop('disabled', false);
     $button.removeAttr('aria-busy');
 
-    if ($button.data('original-html')) {
+    if ($button.data('original-html-stored')) {
         $button.html($button.data('original-html'));
-        $button.removeData('original-html');
+        $button.removeData('original-html original-html-stored');
     }
 
     window.refreshSimaqIcons?.();

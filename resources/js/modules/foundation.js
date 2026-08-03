@@ -552,13 +552,13 @@ function renderFocusState(state) {
     $banner.toggleClass('hidden', !isActive).attr('aria-hidden', isActive ? 'false' : 'true');
 
     if (!isActive) {
-        $('[data-focus-group], [data-focus-time], [data-focus-topic]').text('');
+        $banner.find('[data-focus-group], [data-focus-time], [data-focus-topic]').text('');
         return;
     }
 
-    $('[data-focus-group]').text(state.group || 'Halaqoh');
-    $('[data-focus-time]').text(state.time || 'Hari ini');
-    $('[data-focus-topic]').text(state.topic || 'Pandu absensi, catatan belajar anggota, lalu selesaikan pertemuan.');
+    $banner.find('[data-focus-group]').text(state.group || 'Halaqoh');
+    $banner.find('[data-focus-time]').text(state.time || 'Hari ini');
+    $banner.find('[data-focus-topic]').text(state.topic || 'Pandu absensi, catatan belajar anggota, lalu selesaikan pertemuan.');
 
     const links = {
         absensi: state.absensiUrl,
@@ -598,6 +598,87 @@ function activateFocusFromButton(button, overrideNextUrl = null) {
     }
 }
 
+function focusButtonIdleLabel($button) {
+    const configuredLabel = String($button.data('focus-idle-label') || '').trim();
+
+    if (configuredLabel) {
+        return configuredLabel;
+    }
+
+    const currentLabel = $button.text().trim();
+
+    return currentLabel || 'Mulai Pertemuan';
+}
+
+function focusButtonLoadingLabel($button) {
+    const configuredLabel = String($button.data('focus-loading-label') || '').trim();
+
+    if (configuredLabel) {
+        return configuredLabel;
+    }
+
+    return focusButtonIdleLabel($button).toLowerCase().includes('buka')
+        ? 'Membuka Pertemuan...'
+        : 'Memulai Pertemuan...';
+}
+
+function focusButtonIdleIcon($button) {
+    return String($button.data('focus-idle-icon') || 'play').trim() || 'play';
+}
+
+function renderFocusButtonIdle($button) {
+    const icon = focusButtonIdleIcon($button);
+    const label = focusButtonIdleLabel($button);
+
+    $button.html(`<i data-lucide="${icon}" class="h-4 w-4"></i><span>${label}</span>`);
+
+    window.refreshSimaqIcons?.();
+}
+
+function setFocusButtonLoading(button) {
+    const $button = $(button);
+    const label = focusButtonLoadingLabel($button);
+
+    if (! $button.data('focus-original-html-stored')) {
+        $button
+            .data('focus-original-html', $button.html())
+            .data('focus-original-html-stored', true);
+    }
+
+    $button
+        .prop('disabled', true)
+        .attr('aria-busy', 'true')
+        .html(`<span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span><span>${label}</span>`);
+}
+
+function restoreFocusButton(button) {
+    const $button = $(button);
+
+    $button.prop('disabled', false).removeAttr('aria-busy');
+
+    if ($button.data('focus-original-html-stored')) {
+        $button.removeData('focus-original-html focus-original-html-stored');
+    }
+
+    renderFocusButtonIdle($button);
+}
+
+function syncFocusStartButtons() {
+    $('[data-focus-start]').each(function () {
+        const $button = $(this);
+
+        if ($button.data('focus-starting') || $button.attr('aria-busy') === 'true') {
+            return;
+        }
+
+        const label = focusButtonIdleLabel($button);
+
+        if (! $button.text().trim().includes(label)) {
+            renderFocusButtonIdle($button);
+        }
+    });
+}
+
 function startFocusFromButton(button) {
     const $button = $(button);
     const startUrl = $button.data('focus-start-url');
@@ -611,7 +692,8 @@ function startFocusFromButton(button) {
         return;
     }
 
-    $button.data('focus-starting', true).prop('disabled', true);
+    $button.data('focus-starting', true);
+    setFocusButtonLoading(button);
 
     window.Simaq.ajax.request({
         url: startUrl,
@@ -626,7 +708,8 @@ function startFocusFromButton(button) {
             activateFocusFromButton(button, meeting.next_url || null);
         },
         onFinish() {
-            $button.removeData('focus-starting').prop('disabled', false);
+            $button.removeData('focus-starting');
+            restoreFocusButton(button);
         },
     });
 }
@@ -657,8 +740,12 @@ function bindFocusMode() {
 
     $(window)
         .off('.simaqFocus')
-        .on('pageshow.simaqFocus popstate.simaqFocus hashchange.simaqFocus', function () {
+        .on('pageshow.simaqFocus popstate.simaqFocus hashchange.simaqFocus', function (event) {
             renderFocusState(readFocusState());
+
+            if (event.originalEvent?.persisted) {
+                syncFocusStartButtons();
+            }
         });
 }
 

@@ -45,6 +45,9 @@ const INDONESIAN_MONTHS = [
     'Desember',
 ];
 
+const guidedHistoryCache = new Map();
+let guidedCandidateSearchTimer = null;
+
 function escapeGuidedHtml(value) {
     return String(value ?? '')
         .replaceAll('&', '&amp;')
@@ -76,12 +79,43 @@ function bindGuidedMembers() {
     $(document)
         .off('click.guidedMeeting', '[data-guided-member]')
         .on('click.guidedMeeting', '[data-guided-member]', function () {
-            selectGuidedMember($(this));
+            const $card = $(this);
+
+            if ($card.attr('aria-expanded') === 'true') {
+                closeGuidedMember();
+
+                return;
+            }
+
+            selectGuidedMember($card);
         })
         .off('click.guidedMeeting', '[data-guided-detail-close]')
         .on('click.guidedMeeting', '[data-guided-detail-close]', function () {
-            $('[data-guided-detail-panel]').addClass('hidden');
-            $('[data-guided-member]').removeClass('ring-2 ring-emerald-500 bg-emerald-50/60');
+            closeGuidedMember();
+        });
+}
+
+function bindGuidedQuickAdd() {
+    $(document)
+        .off('click.guidedMeetingQuickAdd', '[data-guided-quick-add-toggle]')
+        .on('click.guidedMeetingQuickAdd', '[data-guided-quick-add-toggle]', function () {
+            $('[data-guided-quick-add]').removeClass('hidden');
+            $('[data-guided-member-search]').trigger('focus');
+            searchGuidedCandidates();
+        })
+        .off('click.guidedMeetingQuickAdd', '[data-guided-quick-add-close]')
+        .on('click.guidedMeetingQuickAdd', '[data-guided-quick-add-close]', function () {
+            $('[data-guided-quick-add]').addClass('hidden');
+            $('[data-guided-member-candidates]').empty();
+        })
+        .off('input.guidedMeetingQuickAdd', '[data-guided-member-search]')
+        .on('input.guidedMeetingQuickAdd', '[data-guided-member-search]', function () {
+            window.clearTimeout(guidedCandidateSearchTimer);
+            guidedCandidateSearchTimer = window.setTimeout(searchGuidedCandidates, 250);
+        })
+        .off('click.guidedMeetingQuickAdd', '[data-guided-candidate-add]')
+        .on('click.guidedMeetingQuickAdd', '[data-guided-candidate-add]', function () {
+            addGuidedCandidate($(this));
         });
 }
 
@@ -139,7 +173,7 @@ function bindGuidedSubmit() {
             const $root = guidedRoot();
             const $submit = $form.find('[data-guided-submit]');
             const groupId = $root.data('guided-group-id');
-            const status = String($form.find('[data-guided-status-input]').val() || 'present');
+            const status = String($form.find('[data-guided-status-input]').val() || 'absent');
             const currentId = String($form.find('[data-guided-user-input]').val() || '');
             const action = isLastGuidedMember(currentId) ? 'finish' : 'continue';
 
@@ -194,17 +228,25 @@ function selectGuidedMember($card, options = {}) {
     const $panel = $('[data-guided-detail-panel]');
     const $form = $('[data-guided-form]');
     const memberId = String($card.data('guided-member-id') || '');
-    const status = String($card.attr('data-guided-member-status') || 'present') || 'present';
-    const memberName = String($card.attr('data-guided-member-name') || '-');
-    const initial = String($card.attr('data-guided-member-initial') || '?');
+    const status = String($card.attr('data-guided-member-status') || 'absent') || 'absent';
 
     if (! memberId || ! $panel.length || ! $form.length) {
         return;
     }
 
-    $('[data-guided-member]').removeClass('ring-2 ring-emerald-500 bg-emerald-50/60');
-    $card.addClass('ring-2 ring-emerald-500 bg-emerald-50/60');
+    const $cardShell = $card.closest('[data-guided-member-card]');
+    const $slot = $cardShell.find('[data-guided-member-slot]');
+
+    $('[data-guided-member-card]').removeClass('border-emerald-400 ring-2 ring-emerald-500/40 shadow-lg shadow-emerald-900/8');
+    $('[data-guided-member]').attr('aria-expanded', 'false');
+    $('[data-guided-member-slot]').addClass('hidden');
+    $cardShell.addClass('border-emerald-400 ring-2 ring-emerald-500/40 shadow-lg shadow-emerald-900/8');
+    $card.attr('aria-expanded', 'true');
+    $slot.removeClass('hidden').append($panel);
     $panel.removeClass('hidden');
+    $card.find('[data-guided-member-chevron]').removeClass('rotate-180');
+    $('[data-guided-member]').not($card).find('[data-guided-member-chevron]').removeClass('rotate-180');
+    $card.find('[data-guided-member-chevron]').addClass('rotate-180');
 
     $form.attr('action', replaceGuidedId($root.data('guided-save-url-template'), $root.data('guided-group-id')));
     $form.find('[data-guided-user-input]').val(memberId);
@@ -214,8 +256,6 @@ function selectGuidedMember($card, options = {}) {
     $form.find('[data-guided-status-input]').val(status);
     window.Simaq.form.clearErrors($form[0]);
 
-    $('[data-guided-detail-avatar]').text(initial);
-    $('[data-guided-detail-name]').text(memberName);
     syncGuidedStatus($form, status);
     loadGuidedHistory(memberId);
     updateGuidedSubmitLabel(memberId);
@@ -274,7 +314,7 @@ function updateGuidedMember(member, fallbackStatus) {
     const memberId = String(member.id || $('[data-guided-user-input]').val() || '');
     const $card = $(`[data-guided-member][data-guided-member-id="${memberId}"]`);
     const completed = Boolean(member.completed);
-    const status = String(member.status || fallbackStatus || 'present');
+    const status = String(member.status || fallbackStatus || 'absent');
     const statusLabel = completed ? 'Sudah Selesai' : 'Belum Selesai';
 
     if (! $card.length) {
@@ -309,6 +349,11 @@ function loadGuidedHistory(memberId) {
 
     $root.attr('data-guided-active-member-id', memberId);
 
+    if (guidedHistoryCache.has(memberId)) {
+        renderGuidedHistory(guidedHistoryCache.get(memberId));
+        return;
+    }
+
     $history.html(`
         <div class="rounded-2xl border border-sky-100 bg-sky-50/60 p-4 text-sm font-semibold text-sky-700">
             <span class="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-sky-600 border-r-transparent align-[-2px]" aria-hidden="true"></span>
@@ -320,7 +365,9 @@ function loadGuidedHistory(memberId) {
         url,
         notify: false,
         onSuccess(response) {
-            renderGuidedHistory(response.data?.journals || []);
+            const journals = response.data?.journals || [];
+            guidedHistoryCache.set(memberId, journals);
+            renderGuidedHistory(journals);
         },
         onError() {
             $history.html('<div class="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700">Riwayat belajar belum dapat dimuat.</div>');
@@ -328,55 +375,215 @@ function loadGuidedHistory(memberId) {
     });
 }
 
-function renderGuidedHistory(journals) {
-    const $history = $('[data-guided-history]');
+function closeGuidedMember() {
+    const $root = guidedRoot();
+    const $panel = $('[data-guided-detail-panel]');
+    const $home = $('[data-guided-detail-home]');
 
-    if (! journals.length) {
-        $history.html('<div class="rounded-2xl border border-dashed border-sky-200 bg-sky-50/60 p-4 text-center text-sm font-semibold text-sky-700">Belum ada riwayat belajar untuk anggota ini.</div>');
+    if ($panel.length && $home.length) {
+        $home.append($panel);
+    }
+
+    $panel.addClass('hidden');
+    $('[data-guided-member-card]').removeClass('border-emerald-400 ring-2 ring-emerald-500/40 shadow-lg shadow-emerald-900/8');
+    $('[data-guided-member]').attr('aria-expanded', 'false');
+    $('[data-guided-member-slot]').addClass('hidden');
+    $('[data-guided-member-chevron]').removeClass('rotate-180');
+    $root.removeAttr('data-guided-active-member-id');
+}
+
+function searchGuidedCandidates() {
+    const $root = guidedRoot();
+    const $list = $('[data-guided-member-candidates]');
+    const groupId = $root.data('guided-group-id');
+
+    if (! groupId || ! $list.length) {
         return;
     }
 
-    const groups = new Map();
+    const term = String($('[data-guided-member-search]').val() || '');
+    const url = `${replaceGuidedId($root.data('guided-member-search-url-template'), groupId)}?search=${encodeURIComponent(term)}`;
 
-    [...journals]
-        .sort((first, second) => guidedDateValue(second) - guidedDateValue(first))
-        .forEach((journal) => {
-            const teacher = journal.teacher_label || 'Guru tidak diketahui';
+    $list.html('<div class="rounded-2xl border border-emerald-100 bg-white p-3 text-sm font-semibold text-emerald-700">Memuat peserta...</div>');
 
-            if (! groups.has(teacher)) {
-                groups.set(teacher, []);
+    window.Simaq.ajax.request({
+        url,
+        notify: false,
+        onSuccess(response) {
+            renderGuidedCandidates(response.data?.members || []);
+        },
+        onError() {
+            $list.html('<div class="rounded-2xl border border-red-100 bg-red-50 p-3 text-sm font-semibold text-red-700">Peserta belum dapat dimuat.</div>');
+        },
+    });
+}
+
+function renderGuidedCandidates(candidates) {
+    const $list = $('[data-guided-member-candidates]');
+
+    if (! candidates.length) {
+        $list.html('<div class="rounded-2xl border border-dashed border-emerald-200 bg-white p-4 text-center text-sm font-semibold text-emerald-700">Peserta tidak ditemukan.</div>');
+        return;
+    }
+
+    $list.html(candidates.map((candidate) => {
+        const groups = Array.isArray(candidate.current_groups) && candidate.current_groups.length
+            ? candidate.current_groups.join(', ')
+            : 'Belum memiliki halaqoh';
+        const assigned = Boolean(candidate.assigned);
+
+        return `
+            <button type="button" data-guided-candidate-add data-id="${escapeGuidedHtml(candidate.id)}" ${assigned ? 'disabled' : ''} class="flex min-h-[4.5rem] min-w-0 items-center gap-3 rounded-2xl border border-white bg-white p-3 text-left shadow-sm transition hover:border-emerald-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-default disabled:opacity-70">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-sm font-black text-emerald-800">${escapeGuidedHtml(String(candidate.name || '?').trim().charAt(0).toUpperCase())}</span>
+                <span class="min-w-0 flex-1">
+                    <span class="block break-words text-sm font-black text-slate-950">${escapeGuidedHtml(candidate.name || '-')}</span>
+                    <span class="mt-1 block break-words text-xs font-semibold text-slate-500">${escapeGuidedHtml(candidate.gender_label || '-')} &middot; ${escapeGuidedHtml(candidate.latest_topic || 'Materi belum dicatat')}</span>
+                    <span class="mt-1 block break-words text-[11px] font-semibold text-slate-500">Target: ${escapeGuidedHtml(candidate.current_target || 'Belum ditentukan')}</span>
+                    <span class="mt-1 block break-words text-[11px] font-semibold text-slate-400">${escapeGuidedHtml(groups)}</span>
+                </span>
+                <span class="shrink-0 text-right text-[11px] font-black ${assigned ? 'text-emerald-700' : 'text-amber-700'}">${escapeGuidedHtml(candidate.assigned_label || 'Tambahkan')}</span>
+            </button>
+        `;
+    }).join(''));
+}
+
+function addGuidedCandidate($candidate) {
+    const $root = guidedRoot();
+    const groupId = $root.data('guided-group-id');
+    const userId = $candidate.data('id');
+
+    if (! groupId || ! userId || $candidate.is(':disabled')) {
+        return;
+    }
+
+    window.Simaq.loading.setButtonLoading($candidate, true);
+    window.Simaq.ajax.request({
+        url: replaceGuidedId($root.data('guided-member-add-url-template'), groupId),
+        method: 'POST',
+        data: {
+            _token: $('[data-guided-form] input[name="_token"]').val(),
+            user_id: userId,
+            meeting_date: $root.data('guided-meeting-date'),
+        },
+        notify: false,
+        onSuccess(response) {
+            const membership = response.data?.membership;
+
+            if (! membership) {
+                return;
             }
 
-            groups.get(teacher).push(journal);
-        });
+            appendGuidedMemberCard(membership);
+            incrementGuidedProgress();
+            $('[data-guided-quick-add]').addClass('hidden');
+            $('[data-guided-member-search]').val('');
+            $('[data-guided-member-candidates]').empty();
+            window.Simaq.alert.success('Peserta berhasil ditambahkan.');
+            selectGuidedMember($(`[data-guided-member][data-guided-member-id="${membership.user_id}"]`), { focusDetail: true });
+        },
+        onFinish() {
+            window.Simaq.loading.setButtonLoading($candidate, false);
+        },
+    });
+}
 
-    $history.html(`
-        <div class="space-y-4">
-            ${[...groups.entries()].map(([teacher, records]) => `
-                <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div class="flex flex-col gap-3 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div class="flex min-w-0 items-center gap-2">
-                        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                            <i data-lucide="graduation-cap" class="h-4 w-4"></i>
-                        </span>
-                        <h4 class="text-sm font-black text-slate-950">${escapeGuidedHtml(teacher)}</h4>
-                        </div>
-                        <span class="inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-[11px] font-black ring-1 ${records.some((journal) => journal.is_latest_record) ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/15' : 'bg-slate-100 text-slate-600 ring-slate-400/20'}">
-                            <i data-lucide="badge-check" class="h-3.5 w-3.5"></i>
-                            ${escapeGuidedHtml(records.some((journal) => journal.is_latest_record) ? 'Progress Terbaru' : 'Riwayat Guru Sebelumnya')}
-                        </span>
-                    </div>
-                    <div class="mt-3 space-y-3">
-                        ${records.map((journal) => guidedHistoryRecord(journal)).join('')}
-                    </div>
-                </section>
-            `).join('')}
-        </div>
+function appendGuidedMemberCard(member) {
+    const $list = $('[data-guided-member-list]');
+    const memberId = String(member.user_id || member.id || '');
+
+    if (! $list.length || ! memberId || $(`[data-guided-member][data-guided-member-id="${memberId}"]`).length) {
+        return;
+    }
+
+    $('[data-guided-member-empty-state]').remove();
+
+    const initial = String(member.name || '?').trim().charAt(0).toUpperCase();
+    const groupName = escapeGuidedHtml(guidedRoot().data('guided-group-name') || 'Halaqoh');
+    $list.append(`
+        <article data-guided-member-card class="simaq-guided-member-card min-w-0 overflow-visible rounded-3xl border border-slate-200 bg-white shadow-sm transition sm:overflow-hidden">
+            <button type="button" data-guided-member data-guided-member-id="${escapeGuidedHtml(memberId)}" data-guided-member-name="${escapeGuidedHtml(member.name || '-') }" data-guided-member-initial="${escapeGuidedHtml(initial)}" data-guided-member-status="" data-guided-member-reason="" data-guided-member-topic="" data-guided-member-note="" data-guided-member-completed="0" aria-expanded="false" class="simaq-guided-member-header group grid min-h-[5.75rem] w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-start gap-x-3 gap-y-1 p-3 text-left transition hover:bg-emerald-50/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500 sm:flex sm:items-center sm:gap-3 sm:p-4">
+                <span data-guided-member-avatar class="row-span-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-sm font-black text-emerald-800 sm:row-auto">${escapeGuidedHtml(initial)}</span>
+                <span class="col-start-2 row-start-1 min-w-0 sm:col-auto sm:row-auto sm:flex-1"><span class="block break-words text-sm font-black text-slate-950">${escapeGuidedHtml(member.name || '-')}</span><span class="mt-1 block break-words text-xs font-semibold text-slate-500">${groupName}</span></span>
+                <span data-guided-member-status-label class="col-start-2 row-start-2 inline-flex min-h-8 w-fit shrink-0 items-center justify-self-start rounded-full bg-amber-50 px-2.5 text-[11px] font-black text-amber-700 ring-1 ring-amber-600/15 sm:col-auto sm:row-auto">Alpa</span>
+                <i data-guided-member-chevron data-lucide="chevron-down" class="col-start-3 row-span-2 h-4 w-4 shrink-0 self-center text-slate-400 transition sm:col-auto sm:row-auto"></i>
+            </button>
+            <div data-guided-member-slot class="hidden w-full min-w-0 border-t border-emerald-100 bg-slate-50/60 p-0 sm:p-2"></div>
+        </article>
     `);
     window.refreshSimaqIcons?.();
 }
 
-function guidedHistoryRecord(journal) {
+function incrementGuidedProgress() {
+    const total = Number($('[data-guided-progress-total]').text()) || 0;
+    const remaining = Number($('[data-guided-progress-remaining]').text()) || 0;
+    const currentStatus = $('[data-guided-meeting-status]').text().trim() || 'Belum dimulai';
+
+    updateGuidedProgress({
+        total: total + 1,
+        completed: Number($('[data-guided-progress-completed]').text()) || 0,
+        remaining: remaining + 1,
+        percent: total + 1 > 0 ? Math.floor(((total - remaining) / (total + 1)) * 100) : 0,
+        status_label: currentStatus,
+    });
+}
+
+function renderGuidedHistory(journals) {
+    const $history = $('[data-guided-history]');
+
+    if (! journals.length) {
+        $history.html('<div class="rounded-2xl border border-dashed border-sky-200 bg-sky-50/60 p-4 text-center text-sm font-semibold text-sky-700">Belum ada riwayat belajar sebelumnya.</div>');
+        return;
+    }
+
+    const sortedJournals = [...journals].sort((first, second) => guidedDateValue(second) - guidedDateValue(first));
+    const latestJournal = sortedJournals[0];
+    const olderJournals = sortedJournals.slice(1);
+
+    $history.html(`
+        <div class="space-y-4">
+            <section data-guided-history-latest class="space-y-2">
+                <div class="flex min-w-0 items-center justify-between gap-3 px-1">
+                    <div class="min-w-0">
+                        <h4 class="break-words text-sm font-black text-emerald-900">Pertemuan Terakhir</h4>
+                        <p class="mt-1 text-xs font-semibold text-slate-500">Progress belajar terbaru sebelum melanjutkan catatan hari ini.</p>
+                    </div>
+                    <span class="inline-flex min-h-8 shrink-0 items-center rounded-full bg-emerald-50 px-2.5 text-[11px] font-black text-emerald-700 ring-1 ring-emerald-600/15">Terbuka</span>
+                </div>
+                ${guidedHistoryRecord(latestJournal, true)}
+            </section>
+            ${olderJournals.length ? `
+                <details data-guided-history-previous data-guided-history-loaded="false" class="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <summary class="grid min-h-12 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-3 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><i data-lucide="book-open" class="h-4 w-4"></i></span>
+                        <span class="min-w-0"><span class="block break-words text-sm font-black text-slate-900">Riwayat Sebelumnya</span><span class="mt-1 block text-xs font-semibold text-slate-500">Buka untuk melihat catatan terdahulu.</span></span>
+                        <span class="flex items-center gap-2"><span class="inline-flex min-h-8 items-center rounded-full bg-slate-100 px-2.5 text-[11px] font-black text-slate-600 ring-1 ring-slate-400/20">${olderJournals.length}</span><i data-guided-history-previous-chevron data-lucide="chevron-down" class="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180"></i></span>
+                    </summary>
+                    <div data-guided-history-older class="border-t border-slate-100 bg-slate-50/70 p-3"></div>
+                </details>
+            ` : ''}
+        </div>
+    `);
+
+    const previousAccordion = $history.find('[data-guided-history-previous]')[0];
+
+    if (previousAccordion) {
+        previousAccordion.addEventListener('toggle', () => {
+            if (! previousAccordion.open || previousAccordion.dataset.guidedHistoryLoaded === 'true') {
+                return;
+            }
+
+            previousAccordion.dataset.guidedHistoryLoaded = 'true';
+            $(previousAccordion).find('[data-guided-history-older]').html(
+                `<div class="space-y-3">${olderJournals.map((journal) => guidedHistoryRecord(journal)).join('')}</div>`,
+            );
+            window.refreshSimaqIcons?.();
+        });
+    }
+
+    window.refreshSimaqIcons?.();
+}
+
+function guidedHistoryRecord(journal, expanded = false) {
     const $root = guidedRoot();
     const actions = [];
 
@@ -401,12 +608,15 @@ function guidedHistoryRecord(journal) {
         : '<span class="mt-3 inline-flex min-h-9 items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-[11px] font-black text-slate-500 ring-1 ring-slate-300/40"><i data-lucide="lock-keyhole" class="h-3.5 w-3.5"></i>Read Only</span>';
 
     return `
-        <article class="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
-            <p class="flex items-center gap-2 text-xs font-black text-emerald-700">
-                <i data-lucide="calendar-days" class="h-3.5 w-3.5"></i>
-                ${escapeGuidedHtml(guidedDateLabel(journal))}
-            </p>
-            <dl class="mt-3 grid gap-2">
+        <details ${expanded ? 'open' : ''} class="group rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <summary class="grid min-h-12 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1 p-3 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500 sm:flex sm:gap-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><i data-lucide="calendar-days" class="h-4 w-4"></i></span>
+                <span class="col-start-2 row-start-1 min-w-0 sm:col-auto sm:row-auto sm:flex-1"><span class="block break-words text-xs font-black text-emerald-700">${escapeGuidedHtml(guidedDateLabel(journal))}</span><span class="mt-1 block break-words text-[11px] font-semibold text-slate-500">${escapeGuidedHtml(journal.teacher_label || 'Guru tidak diketahui')}</span></span>
+                <span class="col-start-2 row-start-2 inline-flex min-h-8 w-fit max-w-full items-center justify-self-start break-words rounded-full px-2.5 text-center text-[11px] font-black ring-1 sm:col-auto sm:row-auto sm:shrink-0 ${expanded ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/15' : 'bg-slate-100 text-slate-600 ring-slate-400/20'}">${expanded ? 'Terbaru' : 'Riwayat'}</span>
+                <i data-lucide="chevron-down" class="col-start-3 row-span-2 h-4 w-4 shrink-0 self-center text-slate-400 transition group-open:rotate-180 sm:col-auto sm:row-auto"></i>
+            </summary>
+            <div class="border-t border-slate-100 bg-slate-50/70 p-3">
+            <dl class="grid gap-2">
                 <div>
                     <dt class="text-[11px] font-black uppercase text-slate-400">Materi</dt>
                     <dd class="mt-1 whitespace-pre-line break-words text-sm font-bold leading-6 text-slate-900">${escapeGuidedHtml(journal.topic || '-')}</dd>
@@ -417,7 +627,8 @@ function guidedHistoryRecord(journal) {
                 </div>
             </dl>
             ${action}
-        </article>
+            </div>
+        </details>
     `;
 }
 
@@ -451,6 +662,7 @@ $(function () {
     }
 
     bindGuidedMembers();
+    bindGuidedQuickAdd();
     bindGuidedStatus();
     bindGuidedHistoryActions();
     bindGuidedSubmit();

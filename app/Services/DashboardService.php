@@ -38,7 +38,7 @@ class DashboardService
         $guidedSummaries = $user->isTeacher()
             ? $this->guidedMeetingService->summariesFor($todayRecords, $user, $today)
             : collect();
-
+        // dd($this->todaySchedules($user, $todayRecords, $guidedSummaries, $today));
         return [
             'user' => $user->loadMissing('role'),
             'stats' => $user->isTeacher() ? $this->teacherStats($user) : $this->adminStats($user),

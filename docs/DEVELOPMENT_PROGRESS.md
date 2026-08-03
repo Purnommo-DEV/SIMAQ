@@ -28,9 +28,95 @@ Version: HAQU Halaqoh
 - [x] FAQ Management
 - [x] HAQU V1.1 Stability & Usability Update
 - [x] HAQU V2 Public Portal & Landing Page
+- [x] HAQU V2 Teacher Workflow UX Refinement
+- [x] HOTFIX Button Label Disappears
+
+## Hotfix: Button Label Disappears
+Selesai pada 2026-08-03.
+
+Root cause:
+- `renderFocusState()` memakai selector global untuk atribut `data-focus-group`, `data-focus-time`, dan `data-focus-topic`.
+- Tombol Dashboard memiliki `data-focus-group`, sehingga `.text('')` pada state Focus Mode ikut menghapus seluruh isi tombol.
+
+Fix:
+- Selector Focus Mode dibatasi ke dalam `[data-focus-banner]`.
+- Tombol Focus menyimpan state HTML sebelum loading dan memulihkan icon serta label kanonik setelah request selesai.
+- Label loading dibedakan untuk `Memulai Pertemuan...` dan `Membuka Pertemuan...`.
+- Helper loading umum menyimpan flag state secara eksplisit agar HTML kosong tetap dapat dipulihkan.
+- Dashboard menyediakan label/icon idle melalui atribut UI tanpa mengubah business logic.
+
+Files changed:
+- `resources/js/modules/foundation.js`
+- `resources/js/helpers/loading.js`
+- `resources/views/dashboard/partials/teacher-workspace.blade.php`
+- Generated Vite assets
+
+Verification:
+- PHP view cache passed.
+- JavaScript syntax check passed.
+- Vite production build passed.
+- Targeted Dashboard + Guided Meeting regression: 12 tests passed, 85 assertions.
+- Browser QA passed: normal button, start navigation/return Dashboard, mobile 390px, 44px touch target, and no horizontal overflow.
+- Fresh browser console contained no error or warning.
+
+Regression note:
+- Full suite: 153 passed, 1 pre-existing failure in `PublicPortalTest` because the unrelated worktree change in `PublicRegistrationService` returns `Approved` while the test expects `Pending`.
+- Business logic and database were not changed for this hotfix.
+
+Next task:
+- Menunggu hotfix berikutnya; tidak melanjutkan milestone lain pada sesi ini.
+
+## Current Milestone
+HAQU V2 Teacher Workflow UX Refinement selesai pada 2026-08-03.
+
+Completed:
+- Guided Meeting menjadi workspace satu halaman dengan satu accordion peserta aktif pada satu waktu.
+- Status kehadiran baru default ke Alpa/Absent dan guru wajib memilih status secara eksplisit.
+- Riwayat belajar dimuat lazy per peserta, di-cache selama sesi halaman, urut terbaru, dan catatan guru lain bersifat Read Only.
+- Quick Add Peserta mendukung pencarian nama/username, informasi profil, materi/target terkini, keanggotaan halaqoh, dan assignment idempotent tanpa duplikasi membership aktif.
+- Empty-state Guided Meeting otomatis hilang setelah peserta pertama ditambahkan.
+- Dashboard guru diringkas dengan menghapus Hari/Waktu, Progress Pertemuan, dan badge Selesai; tombol tetap menyediakan aksi Buka/Mulai Pertemuan.
+- Laporan admin memiliki ringkasan bulanan berbasis data attendance/journal dengan metrik dan chart tren.
+
+Files created:
+- `app/Http/Requests/AddGuidedMeetingMemberRequest.php`
+
+Files changed:
+- `app/Http/Controllers/Activity/AbsensiController.php`
+- `app/Http/Controllers/Report/LaporanController.php`
+- `app/Services/GuidedMeetingService.php`
+- `app/Services/LaporanService.php`
+- `resources/views/absensi/partials/guided-workspace.blade.php`
+- `resources/views/dashboard/partials/teacher-workspace.blade.php`
+- `resources/views/laporan/index.blade.php`
+- `resources/js/modules/guided-meeting.js`
+- `resources/js/modules/laporan.js`
+- `routes/web.php`
+- `tests/Feature/Activity/GuidedMeetingTest.php`
+- `tests/Feature/Dashboard/DashboardOverviewTest.php`
+- `tests/Feature/Report/LaporanManagementTest.php`
+- `public/build/manifest.json` and generated production assets
+
+Verification:
+- PHP lint passed for all changed PHP files.
+- JavaScript syntax check passed for Guided Meeting and monthly report modules.
+- Targeted regression: 17 tests passed, 125 assertions.
+- Full regression: 154 tests passed, 926 assertions.
+- `npm.cmd run build` passed; Vite emitted only the existing large-bundle warning.
+- Blade view cache passed.
+- Migration status passed with all migrations in `Ran` state.
+- Guided Meeting route audit passed.
+- Browser QA passed for teacher desktop flow, quick add/search, accordion detail, mobile navigation, and no horizontal overflow.
+- Fresh browser navigation produced no console error or warning; quick-add icon rendered from the registered icon set.
+
+Remaining tasks:
+- Tidak ada pekerjaan yang tersisa pada milestone ini.
+
+Next task:
+- Menunggu milestone berikutnya; tidak melanjutkan implementasi di luar scope sesi ini.
 
 ## Last Completed
-HAQU V2 Public Portal & Landing Page selesai pada 2026-07-15.
+HAQU V2 Teacher Workflow UX Refinement selesai pada 2026-08-03.
 
 Foundation implemented:
 - Role foundation: roles table, Role model, RoleSeeder, user role/status fields.
@@ -1134,3 +1220,234 @@ Regression:
 Status:
 - HOTFIX COMPLETED.
 - Tidak ada remaining issue pada scope milestone ini.
+
+## HAQU V2 Guided Meeting Accordion Collapse Hotfix (03 Agustus 2026)
+
+Completed:
+- Accordion peserta sekarang benar-benar toggle: klik peserta yang sedang
+  terbuka menutup detail, klik ulang membukanya kembali.
+- Pemilihan peserta lain tetap menutup peserta sebelumnya dan hanya menyisakan
+  satu accordion terbuka.
+- Penutupan detail melalui header maupun tombol close membersihkan state active
+  participant agar tidak ada state UI yang tertinggal.
+- Alur simpan, guided meeting, CRUD, database, dan business logic tidak diubah.
+
+Root cause:
+- Handler klik `[data-guided-member]` selalu memanggil fungsi pembuka tanpa
+  memeriksa `aria-expanded`, sehingga klik kedua hanya merender ulang detail
+  yang sama.
+
+Files changed:
+- `resources/js/modules/guided-meeting.js`
+- `docs/DEVELOPMENT_PROGRESS.md`
+- `public/build/manifest.json`
+- `public/build/assets/app-09gomkCZ.js`
+
+Verification:
+- `node --check resources/js/modules/guided-meeting.js`: passed.
+- `git diff --check`: passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- Guided Meeting dan Dashboard regression: 12 tests, 85 assertions, passed.
+- Full Laravel regression: 153 passed, 1 failed (923 assertions). Failure
+  tetap pre-existing di `PublicPortalTest` karena perubahan terpisah pada
+  `PublicRegistrationService` menghasilkan status `Approved`, sementara test
+  mengharapkan `Pending`.
+- Blade view cache dan PHP syntax file terkait: passed.
+- Browser QA local pada Guided Meeting dengan 8 peserta: toggle buka/tutup,
+  single-open antar peserta, dan state `active-member` terverifikasi.
+- Browser console pada halaman yang diuji tidak memiliki error.
+
+Status:
+- HOTFIX COMPLETED untuk scope Guided Meeting Accordion.
+- Remaining issue repo-wide: failure `PublicPortalTest` di luar scope hotfix.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
+## HAQU V2 Sticky Participant Header Hotfix (03 Agustus 2026)
+
+Completed:
+- Header accordion peserta menjadi sticky pada mobile `<768px` dan tetap
+  static pada tablet/desktop.
+- Sticky header menampilkan nama peserta, gender, halaqoh aktif, materi,
+  status, dan kontrol collapse.
+- Offset sticky menghormati tinggi header aplikasi serta
+  `env(safe-area-inset-top, 0px)` untuk mobile browser dan PWA.
+- Sticky header memiliki background putih, rounded bottom, shadow lembut,
+  z-index terisolasi, dan tidak mengubah flow penyimpanan.
+- Saat peserta lain dibuka, sticky header sebelumnya hilang dan header baru
+  mengikuti peserta aktif.
+- Business logic, database, CRUD, route, controller, service, dan guided flow
+  tidak diubah.
+
+Root cause:
+- Ancestor Guided Meeting memiliki `overflow-x: hidden/clip` yang menjadikan
+  body scroll ancestor semu, sehingga `position: sticky` tidak pernah menempel
+  ke document viewport.
+- Card wrapper daftar peserta juga mewarisi `overflow-hidden`, membatasi area
+  sticky.
+
+Files changed:
+- `resources/views/layouts/app.blade.php`
+- `resources/views/absensi/partials/guided-workspace.blade.php`
+- `resources/js/modules/guided-meeting.js`
+- `resources/css/app.css`
+- `docs/DEVELOPMENT_PROGRESS.md`
+- Generated Vite assets melalui `npm.cmd run build`.
+
+Verification:
+- `node --check resources/js/modules/guided-meeting.js`: passed.
+- Blade view cache: passed.
+- `git diff --check`: passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- Guided Meeting dan Dashboard regression: 12 tests, 85 assertions, passed.
+- Browser QA mobile 320, 360, 390, 414px: sticky aktif pada `top: 56px`,
+  safe-area offset tersedia, tidak clipping, dan tidak ada horizontal overflow.
+- Browser QA tablet 768px dan desktop 1024/1440px: sticky nonaktif dan layout
+  kembali normal.
+- Browser QA switching participant, collapse, dan active state: passed.
+- Browser console pada halaman yang diuji tidak memiliki error.
+- PWA standalone tidak diemulasikan oleh browser QA; layout app sudah memakai
+  `viewport-fit=cover` dan safe-area CSS fallback.
+
+Status:
+- HOTFIX COMPLETED untuk scope Sticky Participant Header.
+- Tidak ada remaining issue pada scope milestone ini.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
+## HAQU V2 Guided Meeting Mobile Responsive Hotfix (03 Agustus 2026)
+
+Completed:
+- Header accordion peserta memakai grid mobile dua baris sehingga nama,
+  gender/materi, status, dan chevron tidak lagi berebut lebar.
+- Slot detail peserta menjadi `w-full` tanpa padding bertingkat pada mobile;
+  form, history, attendance, dan tombol simpan memakai ruang yang tersedia.
+- History card memakai layout responsif yang sama agar tanggal, nama guru,
+  badge status, dan chevron tetap rapi pada layar sempit.
+- Markup kartu peserta dinamis disamakan dengan kartu server-rendered.
+- Business logic, CRUD, database, route, controller, service, dan guided flow
+  tidak diubah.
+
+Root cause:
+- Header peserta sebelumnya menggunakan satu baris flex dengan avatar, teks,
+  badge, dan chevron. Pada 320px area teks terlalu sempit dan `break-words`
+  memecah nama per karakter.
+- Detail panel ditempatkan di dalam slot yang sudah memiliki padding lalu
+  menggunakan padding card lagi, sehingga lebar efektif form dan history
+  terlalu kecil pada mobile.
+
+Files changed:
+- `resources/views/absensi/partials/guided-workspace.blade.php`
+- `resources/js/modules/guided-meeting.js`
+- `docs/DEVELOPMENT_PROGRESS.md`
+- Generated Vite assets melalui `npm.cmd run build`.
+
+Verification:
+- `node --check resources/js/modules/guided-meeting.js`: passed.
+- Blade view cache: passed.
+- `git diff --check`: passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- Guided Meeting dan Dashboard regression: 12 tests, 85 assertions, passed.
+- Browser responsive audit: 320, 360, 390, 414, 768, 1024, dan 1440px
+  passed; tidak ada horizontal overflow, elemen keluar viewport, atau
+  overflow internal pada kontrol guided.
+- Browser accordion regression setelah layout fix: collapse, expand, dan
+  single-open antar peserta passed.
+- Browser console pada halaman yang diuji tidak memiliki error.
+
+Status:
+- HOTFIX COMPLETED untuk scope Guided Meeting Mobile Responsive.
+- Tidak ada remaining issue pada scope milestone ini.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
+## HAQU V2 Compact Participant Header UX Hotfix (03 Agustus 2026)
+
+Completed:
+- Header accordion peserta hanya menampilkan avatar, nama, halaqoh yang
+  ditugaskan, status pertemuan, dan kontrol collapse/expand.
+- Gender dan materi terakhir dihapus dari header agar tinggi header lebih
+  ringkas.
+- Blok informasi peserta yang mengulang avatar, nama, dan halaqoh di body
+  accordion dihapus; body langsung dimulai dari Kehadiran, Riwayat Belajar,
+  Catatan Belajar Hari Ini, dan tombol simpan.
+- Sticky participant header mobile/PWA tetap aktif dengan offset safe-area;
+  desktop tetap static.
+- Business logic, database, CRUD, route, controller, service, dan workflow
+  tidak diubah.
+
+Files changed:
+- `resources/views/absensi/partials/guided-workspace.blade.php`
+- `resources/js/modules/guided-meeting.js`
+- `docs/DEVELOPMENT_PROGRESS.md`
+- Generated Vite assets melalui `npm.cmd run build`.
+
+Verification:
+- Blade view cache: passed.
+- `node --check resources/js/modules/guided-meeting.js`: passed.
+- `git diff --check`: passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- Guided Meeting dan Dashboard regression: 12 tests, 85 assertions, passed.
+- Browser QA 320, 360, 390, 414px: header compact, sticky `top: 56px`, dan
+  tidak ada horizontal overflow.
+- Browser QA 768 dan 1024px: sticky nonaktif dan layout tetap normal.
+- Browser QA collapse dan switching participant: passed.
+
+Status:
+- HOTFIX COMPLETED untuk scope Compact Participant Header.
+- Tidak ada remaining issue pada scope milestone ini.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
+## HAQU V2 Smart Learning History Accordion UX Hotfix (03 Agustus 2026)
+
+Completed:
+- Riwayat terbaru yang sudah tersimpan dipisahkan sebagai `Pertemuan
+  Terakhir` dan otomatis terbuka.
+- Form `Catatan Belajar Hari Ini` tetap berada di luar riwayat dan tidak ikut
+  dirender sebagai record sebelum penyimpanan berhasil.
+- Riwayat lama dikelompokkan dalam accordion `Riwayat Sebelumnya` dengan
+  jumlah record; accordion ini tertutup secara default.
+- Record lama baru dirender ketika `Riwayat Sebelumnya` dibuka, lalu setiap
+  record tetap menjadi accordion independen yang dapat dibuka bersamaan.
+- Empty state menggunakan `Belum ada riwayat belajar sebelumnya.` tanpa
+  membuat accordion kosong.
+- Sorting tetap terbaru ke terlama dan status Read Only/Edit/Delete tetap
+  mengikuti payload permission yang sudah ada.
+- Business logic, database, CRUD, route, controller, service, permission, dan
+  guided meeting workflow tidak diubah.
+
+Files changed:
+- `resources/js/modules/guided-meeting.js`
+- `docs/DEVELOPMENT_PROGRESS.md`
+- Generated Vite assets melalui `npm.cmd run build`.
+
+Verification:
+- `node --check resources/js/modules/guided-meeting.js`: passed.
+- Blade view cache: passed.
+- `git diff --check`: passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- Guided Meeting dan Dashboard regression: 12 tests, 85 assertions, passed.
+- Browser QA latest record auto-open, collapse/expand, empty state, dan
+  accordion state: passed.
+- Browser QA 320, 360, 390, 414, 768, dan 1024px: passed tanpa horizontal
+  overflow; sticky participant header tetap sesuai breakpoint.
+- Browser console pada halaman yang diuji: tidak ada log error.
+- PWA standalone tidak diemulasikan; safe-area dan layout PWA existing tetap
+  dipertahankan.
+
+Status:
+- HOTFIX COMPLETED untuk scope Smart Learning History Accordion.
+- Tidak ada remaining issue pada scope milestone ini.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.

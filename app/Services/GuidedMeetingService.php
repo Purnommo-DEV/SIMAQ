@@ -7,6 +7,7 @@ use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\AttendanceSession;
 use App\Models\Group;
+use App\Models\GroupMember;
 use App\Models\LearningJournal;
 use App\Models\Schedule;
 use App\Models\User;
@@ -23,7 +24,145 @@ class GuidedMeetingService
     public function __construct(
         private readonly AbsensiService $absensiService,
         private readonly JurnalPembinaanService $jurnalPembinaanService,
+        private readonly GuruAssignmentService $guruAssignmentService,
     ) {}
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function searchMemberCandidates(Group $group, User $user, ?string $search = null): Collection
+    {
+        $this->ensureGuidedAccess($user);
+        $this->ensureGroupIsActive($group);
+        $this->ensureGroupAccess($group, $user);
+
+        $date = today();
+        $query = User::query()
+            ->active()
+            ->whereHas('role', fn (Builder $roleQuery) => $roleQuery
+                ->where('code', RoleCode::Member->value))
+            ->whereHas('memberProfiles', fn (Builder $profileQuery) => $profileQuery
+                ->where('participant_teacher_user.status', UserStatus::Active->value)
+                ->where('participants.status', UserStatus::Active->value))
+            ->with([
+                'memberProfiles' => fn ($profileQuery) => $profileQuery
+                    ->wherePivot('status', UserStatus::Active->value)
+                    ->where('participants.status', UserStatus::Active->value)
+                    ->with([
+                        'latestJournal',
+                        'memberships' => fn ($membershipQuery) => $membershipQuery
+                            ->active()
+                            ->whereDate('joined_at', '<=', $date->toDateString())
+                            ->where(function (Builder $dateQuery) use ($date) {
+                                $dateQuery->whereNull('left_at')
+                                    ->orWhereDate('left_at', '>=', $date->toDateString());
+                            })
+                            ->with('group:id,name'),
+                    ]),
+            ])
+            ->orderBy('name')
+            ->limit(30);
+
+        $term = trim((string) $search);
+
+        if ($term !== '') {
+            $query->where(function (Builder $searchQuery) use ($term) {
+                $searchQuery->where('name', 'like', "%{$term}%")
+                    ->orWhere('username', 'like', "%{$term}%");
+            });
+        }
+
+        return $query->get(['id', 'name', 'username', 'status'])
+            ->map(function (User $member) use ($group) {
+                $profile = $member->memberProfiles->first();
+                $membership = $profile?->memberships->firstWhere('group_id', $group->id);
+
+                return [
+                    'id' => $member->id,
+                    'name' => $member->name,
+                    'username' => $member->username,
+                    'profile_id' => $profile?->id,
+                    'gender_label' => $profile?->gender?->label() ?? 'Tidak tersedia',
+                    'latest_topic' => $profile?->latestJournal?->topic,
+                    'current_target' => $profile?->latestJournal?->next_target,
+                    'current_groups' => $profile?->memberships
+                        ->pluck('group.name')
+                        ->filter()
+                        ->unique()
+                        ->values()
+                        ->all() ?? [],
+                    'assigned' => (bool) $membership,
+                    'assigned_label' => $membership ? 'Sudah di halaqoh ini' : 'Belum di halaqoh ini',
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * Add or reactivate a membership without creating duplicate active rows.
+     * The existing teacher assignment synchronisation remains the source of truth.
+     *
+     * @return array<string, mixed>
+     */
+    public function addMember(Group $group, int $userId, User $user, string $meetingDate): array
+    {
+        $this->ensureGuidedAccess($user);
+        $this->ensureGroupIsActive($group);
+        $this->ensureGroupAccess($group, $user);
+        $date = $this->normalizeDate($meetingDate);
+
+        $member = User::query()
+            ->active()
+            ->whereHas('role', fn (Builder $roleQuery) => $roleQuery
+                ->where('code', RoleCode::Member->value))
+            ->with(['memberProfiles' => fn ($profileQuery) => $profileQuery
+                ->wherePivot('status', UserStatus::Active->value)
+                ->where('participants.status', UserStatus::Active->value)])
+            ->find($userId);
+        $profile = $member?->memberProfiles->first();
+
+        if (! $member || ! $profile) {
+            throw ValidationException::withMessages([
+                'user_id' => 'Peserta tidak aktif atau profil operasionalnya belum siap digunakan.',
+            ]);
+        }
+
+        $membership = DB::transaction(function () use ($group, $profile, $date) {
+            $membership = GroupMember::query()
+                ->where('group_id', $group->id)
+                ->where('participant_id', $profile->id)
+                ->latest('id')
+                ->first();
+
+            if (! $membership) {
+                $membership = GroupMember::query()->create([
+                    'group_id' => $group->id,
+                    'participant_id' => $profile->id,
+                    'joined_at' => $date->toDateString(),
+                    'left_at' => null,
+                    'status' => UserStatus::Active->value,
+                ]);
+            } elseif ($membership->status !== UserStatus::Active || $membership->left_at) {
+                $membership->update([
+                    'left_at' => null,
+                    'status' => UserStatus::Active->value,
+                ]);
+            }
+
+            $this->guruAssignmentService->syncMembershipAssignment($membership->refresh());
+
+            return $membership->refresh();
+        });
+
+        return [
+            'id' => $membership->id,
+            'user_id' => $member->id,
+            'profile_id' => $profile->id,
+            'name' => $member->name,
+            'gender_label' => $profile->gender?->label() ?? 'Tidak tersedia',
+            'assigned' => true,
+        ];
+    }
 
     /**
      * @return array<string, mixed>|null
@@ -632,6 +771,13 @@ class GuidedMeetingService
             throw ValidationException::withMessages([
                 'group' => 'Halaqoh tidak valid atau tidak aktif.',
             ]);
+        }
+    }
+
+    private function ensureGroupAccess(Group $group, User $user): void
+    {
+        if ($user->isTeacher() && ! $this->guruAssignmentService->userCanAccessGroup($user, $group)) {
+            throw new AuthorizationException;
         }
     }
 }

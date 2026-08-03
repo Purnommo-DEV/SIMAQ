@@ -11,6 +11,104 @@ let attendanceTable = null;
 let memberTable = null;
 let journalTable = null;
 
+function escapeReportHtml(value) {
+    return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+}
+
+function loadMonthlySummary() {
+    const $root = $('[data-laporan-monthly]');
+    const $month = $('[data-laporan-monthly-month]');
+    const $refresh = $('[data-laporan-monthly-refresh]');
+
+    if (! $root.length || ! $month.length) {
+        return;
+    }
+
+    const month = String($month.val() || '');
+    const url = `${$root.data('laporan-monthly-url')}?month=${encodeURIComponent(month)}`;
+
+    window.Simaq.loading.setButtonLoading($refresh, true);
+    window.Simaq.ajax.request({
+        url,
+        notify: false,
+        onSuccess(response) {
+            renderMonthlySummary(response.data || {});
+        },
+        onFinish() {
+            window.Simaq.loading.setButtonLoading($refresh, false);
+        },
+    });
+}
+
+function renderMonthlySummary(summary) {
+    const metrics = summary.metrics || {};
+
+    $('[data-laporan-monthly-label]').text(summary.month_label || summary.month || '-');
+    $('[data-laporan-monthly-value]').each(function () {
+        const key = $(this).data('laporan-monthly-value');
+        const value = metrics[key] ?? 0;
+
+        $(this).text(`${value}${key === 'average_attendance' ? '%' : ''}`);
+    });
+
+    renderMonthlyChart('meeting_trend', summary.charts?.meeting_trend || [], (item) => ({
+        value: Number(item.meetings || 0),
+        label: item.label || '-',
+        valueLabel: `${Number(item.meetings || 0)} pertemuan`,
+    }));
+    renderMonthlyChart('attendance_trend', summary.charts?.attendance_trend || [], (item) => {
+        const total = Number(item.attendance || 0);
+        const present = Number(item.present || 0);
+        const percent = total > 0 ? Math.round((present / total) * 100) : 0;
+
+        return { value: percent, label: item.label || '-', valueLabel: `${percent}% hadir` };
+    });
+    renderMonthlyChart('teacher_activity', summary.charts?.teacher_activity || [], (item) => ({
+        value: Number(item.meetings || 0),
+        label: item.label || '-',
+        valueLabel: `${Number(item.meetings || 0)} pertemuan`,
+    }));
+    renderMonthlyChart('participant_attendance', summary.charts?.participant_attendance || [], (item) => ({
+        value: Number(item.percent || 0),
+        label: item.label || '-',
+        valueLabel: `${Number(item.percent || 0)}% hadir`,
+    }));
+    window.refreshSimaqIcons?.();
+}
+
+function renderMonthlyChart(key, items, mapper) {
+    const $chart = $(`[data-laporan-monthly-chart="${key}"]`);
+
+    if (! $chart.length) {
+        return;
+    }
+
+    const rows = items.map(mapper);
+    const max = Math.max(...rows.map((row) => row.value), 1);
+
+    if (! rows.length) {
+        $chart.html('<p class="rounded-2xl border border-dashed border-slate-200 p-4 text-center text-xs font-semibold text-slate-500">Belum ada data pada bulan ini.</p>');
+        return;
+    }
+
+    $chart.html(rows.map((row) => `
+        <div class="min-w-0">
+            <div class="flex min-w-0 items-center justify-between gap-3 text-xs font-bold text-slate-600">
+                <span class="min-w-0 break-words">${escapeReportHtml(row.label)}</span>
+                <span class="shrink-0 text-slate-950">${escapeReportHtml(row.valueLabel)}</span>
+            </div>
+            <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-300" style="width: ${Math.min(100, Math.max(0, (row.value / max) * 100))}%"></div>
+            </div>
+        </div>
+    `).join(''));
+}
+
 function initAttendanceTable() {
     const $table = $('#laporan-absensi-table');
 
@@ -146,7 +244,17 @@ function bindFilters() {
     });
 }
 
+function bindMonthlyReport() {
+    $(document)
+        .off('change.laporanMonthly', '[data-laporan-monthly-month]')
+        .on('change.laporanMonthly', '[data-laporan-monthly-month]', loadMonthlySummary)
+        .off('click.laporanMonthly', '[data-laporan-monthly-refresh]')
+        .on('click.laporanMonthly', '[data-laporan-monthly-refresh]', loadMonthlySummary);
+}
+
 $(function () {
+    bindMonthlyReport();
+    loadMonthlySummary();
     initAttendanceTable();
     initMemberTable();
     initJournalTable();

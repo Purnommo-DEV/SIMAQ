@@ -59,7 +59,7 @@
                         <div>
                             <x-label for="public-username" value="Username" required />
                             <x-input id="public-username" class="mt-2" type="text" name="username" minlength="3" maxlength="100" required autocomplete="username" placeholder="Contoh: ahmad123" data-public-username data-username-url="{{ route('public.registration.username') }}" />
-                            <p class="mt-2 min-h-5 text-xs font-bold text-slate-500" data-public-username-feedback>Username 3-100 karakter, tanpa spasi.</p>
+                            <p class="mt-2 min-h-5 text-xs font-bold text-slate-500" data-public-username-feedback>Username digunakan untuk login</p>
                         </div>
                         <div>
                             <x-label for="public-gender" value="Jenis Kelamin" required />
@@ -70,13 +70,9 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div>
+                        <div class="sm:col-span-2">
                             <x-label for="public-phone" value="Nomor WhatsApp" required />
                             <x-input id="public-phone" class="mt-2" type="tel" name="phone" maxlength="20" required autocomplete="tel" placeholder="08xxxxxxxxxx" />
-                        </div>
-                        <div>
-                            <x-label for="public-birth-date" value="Tanggal Lahir" />
-                            <x-input id="public-birth-date" class="mt-2" type="date" name="birth_date" max="{{ today()->toDateString() }}" />
                         </div>
                         <div class="sm:col-span-2">
                             <x-label for="public-group" value="Halaqoh" required />

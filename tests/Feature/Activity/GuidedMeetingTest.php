@@ -249,6 +249,63 @@ class GuidedMeetingTest extends TestCase
         $this->assertDatabaseCount('participant_journals', 0);
     }
 
+    public function test_teacher_can_search_and_idempotently_add_a_member_from_guided_meeting(): void
+    {
+        Carbon::setTestNow('2026-07-26 09:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        [$teacherUser, $group] = $this->guidedFixture(0);
+        [$candidate, $profile] = $this->createMember([], ['name' => 'Peserta Tambahan']);
+
+        $this->actingAs($teacherUser)
+            ->getJson(route('absensi.guided.members', $group).'?search=Tambahan')
+            ->assertOk()
+            ->assertJsonPath('data.members.0.id', $candidate->id)
+            ->assertJsonPath('data.members.0.assigned', false);
+
+        $this->actingAs($teacherUser)
+            ->postJson(route('absensi.guided.member.store', $group), [
+                'meeting_date' => '2026-07-26',
+                'user_id' => $candidate->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.membership.user_id', $candidate->id)
+            ->assertJsonPath('data.membership.assigned', true);
+
+        $this->actingAs($teacherUser)
+            ->postJson(route('absensi.guided.member.store', $group), [
+                'meeting_date' => '2026-07-26',
+                'user_id' => $candidate->id,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('group_members', [
+            'group_id' => $group->id,
+            'participant_id' => $profile->id,
+            'status' => UserStatus::Active->value,
+        ]);
+        $this->assertDatabaseCount('group_members', 1);
+    }
+
+    public function test_guided_workspace_defaults_new_attendance_to_absent(): void
+    {
+        Carbon::setTestNow('2026-07-26 09:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        [$teacherUser, $group] = $this->guidedFixture(1);
+
+        $this->actingAs($teacherUser)
+            ->get(route('absensi.index', [
+                'group_id' => $group->id,
+                'meeting_date' => '2026-07-26',
+            ]))
+            ->assertOk()
+            ->assertSee('name="status" value="absent"', false)
+            ->assertSee('Pilih status peserta secara eksplisit.')
+            ->assertSee('data-guided-history-section', false)
+            ->assertSee('data-guided-quick-add-toggle', false);
+    }
+
     /**
      * @return array{0:User,1:Group,2:list<User>}
      */
