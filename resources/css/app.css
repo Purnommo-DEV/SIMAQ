@@ -106,6 +106,48 @@
         position: static;
     }
 
+    @media (max-width: 1023px) {
+        [data-app-header] > div {
+            min-height: calc(3.5rem + env(safe-area-inset-top, 0px));
+            padding-top: env(safe-area-inset-top, 0px);
+        }
+
+        [data-main-shell] > main {
+            padding-top: calc(4.75rem + env(safe-area-inset-top, 0px)) !important;
+        }
+
+        body[data-focus-mode='active'] [data-main-shell] > main {
+            padding-top: calc(4.75rem + env(safe-area-inset-top, 0px)) !important;
+        }
+
+        [data-focus-banner] {
+            display: none !important;
+        }
+
+        [data-bottom-sheet] {
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        [data-modal] > div {
+            padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+            padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+        }
+
+        [data-modal-panel] {
+            max-height: calc(100dvh - 1rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+        }
+
+        .simaq-quick-action-fab {
+            bottom: calc(5.85rem + env(safe-area-inset-bottom, 0px));
+        }
+    }
+
+    @media (display-mode: standalone) {
+        [data-focus-banner] {
+            display: none !important;
+        }
+    }
+
     @media (max-width: 767px) {
         body.simaq-guided-meeting-page {
             overflow-x: clip;

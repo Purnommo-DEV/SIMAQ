@@ -268,6 +268,11 @@ function syncSidebarForViewport() {
     setDesktopSidebarCollapsed(false);
 }
 
+function isStandaloneDisplay() {
+    return window.matchMedia('(display-mode: standalone)').matches
+        || window.navigator.standalone === true;
+}
+
 function bindSidebar() {
     $(document)
         .off('click.simaqSidebar')
@@ -547,9 +552,10 @@ function highlightFocusStep() {
 function renderFocusState(state) {
     const isActive = Boolean(state);
     const $banner = $('[data-focus-banner]');
+    const canRenderBanner = isActive && isLargeScreen() && ! isStandaloneDisplay();
 
     $('body').attr('data-focus-mode', isActive ? 'active' : 'inactive');
-    $banner.toggleClass('hidden', !isActive).attr('aria-hidden', isActive ? 'false' : 'true');
+    $banner.toggleClass('hidden', !canRenderBanner).attr('aria-hidden', canRenderBanner ? 'false' : 'true');
 
     if (!isActive) {
         $banner.find('[data-focus-group], [data-focus-time], [data-focus-topic]').text('');
@@ -740,13 +746,26 @@ function bindFocusMode() {
 
     $(window)
         .off('.simaqFocus')
-        .on('pageshow.simaqFocus popstate.simaqFocus hashchange.simaqFocus', function (event) {
+        .on('resize.simaqFocus orientationchange.simaqFocus pageshow.simaqFocus popstate.simaqFocus hashchange.simaqFocus', function (event) {
             renderFocusState(readFocusState());
 
             if (event.originalEvent?.persisted) {
                 syncFocusStartButtons();
             }
         });
+}
+
+function resetTransientUi() {
+    closeHeaderMenus();
+    closeAllBottomSheets({ animateOverlay: false });
+    $('[data-modal]').each(function () {
+        closeModal(this.id);
+    });
+    resetSidebarState();
+    hideAppLoading();
+    clearFocusState();
+    renderFocusState(null);
+    clearBodyScrollIfIdle();
 }
 
 function shouldShowAppLoading(link) {
@@ -842,4 +861,5 @@ window.SimaqFoundation = {
     closeAllBottomSheets,
     setDesktopSidebarCollapsed,
     endFocusMode,
+    resetTransientUi,
 };

@@ -47,6 +47,7 @@ const INDONESIAN_MONTHS = [
 
 const guidedHistoryCache = new Map();
 let guidedCandidateSearchTimer = null;
+let guidedViewportCleanup = null;
 
 function escapeGuidedHtml(value) {
     return String(value ?? '')
@@ -63,6 +64,52 @@ function replaceGuidedId(template, id) {
 
 function guidedRoot() {
     return $('[data-guided-meeting][data-guided-group-id]');
+}
+
+function keepActiveGuidedFieldVisible() {
+    const active = document.activeElement;
+
+    if (! active || ! active.matches('[data-guided-form] input:not([type="hidden"]), [data-guided-form] textarea, [data-guided-form] select')) {
+        return;
+    }
+
+    const viewportHeight = window.visualViewport?.height || window.innerHeight;
+    const rect = active.getBoundingClientRect();
+
+    if (rect.top >= 64 && rect.bottom <= viewportHeight - 24) {
+        return;
+    }
+
+    active.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'center',
+        inline: 'nearest',
+    });
+}
+
+function bindGuidedKeyboardVisibility() {
+    $(document)
+        .off('focusin.guidedMeetingKeyboard')
+        .on('focusin.guidedMeetingKeyboard', '[data-guided-form] input:not([type="hidden"]), [data-guided-form] textarea, [data-guided-form] select', function () {
+            window.setTimeout(keepActiveGuidedFieldVisible, 180);
+        });
+
+    $(window)
+        .off('.guidedMeetingKeyboard')
+        .on('resize.guidedMeetingKeyboard orientationchange.guidedMeetingKeyboard', keepActiveGuidedFieldVisible);
+
+    guidedViewportCleanup?.();
+
+    if (window.visualViewport?.addEventListener) {
+        window.visualViewport.addEventListener('resize', keepActiveGuidedFieldVisible, { passive: true });
+        window.visualViewport.addEventListener('scroll', keepActiveGuidedFieldVisible, { passive: true });
+        guidedViewportCleanup = () => {
+            window.visualViewport.removeEventListener('resize', keepActiveGuidedFieldVisible);
+            window.visualViewport.removeEventListener('scroll', keepActiveGuidedFieldVisible);
+        };
+    } else {
+        guidedViewportCleanup = null;
+    }
 }
 
 function guidedStatus(value) {
@@ -666,6 +713,7 @@ $(function () {
     bindGuidedStatus();
     bindGuidedHistoryActions();
     bindGuidedSubmit();
+    bindGuidedKeyboardVisibility();
 
     const $firstIncomplete = $('[data-guided-member][data-guided-member-completed="0"]').first();
     const $firstMember = $firstIncomplete.length ? $firstIncomplete : $('[data-guided-member]').first();

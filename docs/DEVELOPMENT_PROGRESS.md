@@ -1319,6 +1319,64 @@ Status:
 Next Task:
 - Tidak melanjutkan milestone lain pada sesi ini.
 
+## HAQU V2 Production Polish - Mobile, PWA & UX Stability Hotfix (04 Agustus 2026)
+
+Completed:
+- App shell mobile/tablet menambahkan dukungan safe-area untuk header sticky,
+  content offset, bottom sheet, modal, FAB, dan bottom navigation tanpa
+  mengubah business flow.
+- Focus mode banner hanya ditampilkan pada desktop; banner disembunyikan pada
+  mobile, tablet, dan PWA standalone serta tetap sinkron saat resize atau
+  orientation change.
+- Penanganan sesi kadaluarsa HTTP 419 dipusatkan untuk SimaqAjax, jQuery
+  ajaxError, Axios, dan Fetch. User menerima dialog `Sesi Anda telah
+  berakhir. Silakan masuk kembali.` dengan tombol `Masuk Lagi`, lalu diarahkan
+  ke halaman login setelah UI transient dibersihkan.
+- Field Guided Meeting yang fokus dipastikan tetap terlihat ketika keyboard
+  virtual mengubah viewport, termasuk dukungan `visualViewport`.
+- Loading button dan label Guided Meeting diaudit; mekanisme restore content
+  existing dipertahankan sehingga button tidak berakhir sebagai icon-only.
+- Sticky participant header compact tetap dipertahankan pada mobile/PWA,
+  dengan isi avatar, nama peserta, halaqoh, status, dan collapse button.
+- Business logic, database, CRUD, route, controller, service, model,
+  permission, dan workflow tidak diubah.
+
+Files changed:
+- `resources/views/layouts/app.blade.php`
+- `resources/css/app.css`
+- `resources/js/helpers/ajax.js`
+- `resources/js/bootstrap.js`
+- `resources/js/modules/foundation.js`
+- `resources/js/modules/guided-meeting.js`
+- `docs/DEVELOPMENT_PROGRESS.md`
+- Generated Vite assets melalui `npm.cmd run build`:
+  `public/build/assets/app-BaoPm4iO.js`,
+  `public/build/assets/app-PbCm3Cqf.css`, dan manifest.
+
+Verification:
+- `node --check` untuk ajax, bootstrap, foundation, dan guided-meeting:
+  passed.
+- Blade view cache: passed.
+- `git diff --check`: passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- Guided Meeting, Dashboard, dan Report regression: 17 tests, 125 assertions,
+  passed.
+- Browser QA 320, 360, 390, 414, 768, 1024, dan 1440px: passed tanpa
+  horizontal overflow; sticky header dan focus banner sesuai breakpoint.
+- Browser QA keyboard pada form Guided Meeting: field aktif tetap terlihat.
+- Browser console pada halaman yang diuji: tidak ada log error.
+- PWA standalone dan perangkat iPhone/Android fisik tidak diemulasikan;
+  viewport-fit, `env(safe-area-inset-*)`, dan source path kompatibilitas sudah
+  diaudit.
+
+Status:
+- HOTFIX COMPLETED untuk scope Production Polish Mobile, PWA, dan UX Stability.
+- Tidak ada remaining issue yang ditemukan pada scope milestone ini.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
 ## HAQU V2 Guided Meeting Mobile Responsive Hotfix (03 Agustus 2026)
 
 Completed:

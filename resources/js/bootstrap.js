@@ -94,6 +94,37 @@ window.toastr = toastr;
 
 window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 
+function notifySessionExpired() {
+    window.dispatchEvent(new CustomEvent('simaq:session-expired', { detail: { status: 419 } }));
+}
+
+if (! window.__simaqSessionRecoveryInterceptors) {
+    window.__simaqSessionRecoveryInterceptors = true;
+
+    window.axios.interceptors.response.use(
+        (response) => response,
+        (error) => {
+            if (error.response?.status === 419) {
+                notifySessionExpired();
+            }
+
+            return Promise.reject(error);
+        },
+    );
+
+    const nativeFetch = window.fetch?.bind(window);
+
+    if (nativeFetch) {
+        window.fetch = (...args) => nativeFetch(...args).then((response) => {
+            if (response.status === 419) {
+                notifySessionExpired();
+            }
+
+            return response;
+        });
+    }
+}
+
 const csrfToken = document.head.querySelector('meta[name="csrf-token"]')?.content;
 
 if (csrfToken) {

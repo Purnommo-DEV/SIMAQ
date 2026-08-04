@@ -4,6 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="login-url" content="{{ route('login') }}">
         <meta name="theme-color" content="#047857">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
@@ -423,7 +424,7 @@
                     </div>
                 </header>
 
-                <div data-focus-banner class="fixed left-0 right-0 top-14 z-30 hidden border-b border-emerald-200/80 bg-emerald-950/94 px-3 py-2 text-white shadow-xl shadow-emerald-950/20 backdrop-blur-xl transition-[left,transform,opacity] duration-300 sm:top-16 sm:px-5 lg:top-[4.5rem] lg:px-6 xl:px-8">
+                <div data-focus-banner aria-hidden="true" class="fixed left-0 right-0 top-14 z-30 hidden border-b border-emerald-200/80 bg-emerald-950/94 px-3 py-2 text-white shadow-xl shadow-emerald-950/20 backdrop-blur-xl transition-[left,transform,opacity] duration-300 sm:top-16 sm:px-5 lg:top-[4.5rem] lg:px-6 xl:px-8">
                     <div class="mx-auto flex max-w-[1440px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div class="min-w-0">
                             <div class="flex min-w-0 items-center gap-2">
@@ -470,7 +471,7 @@
             </div>
 
             @if (count($quickActionItems))
-                <button type="button" data-bottom-sheet-open="quick-action-sheet" class="fixed bottom-[5.85rem] right-4 z-40 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-2xl shadow-emerald-900/28 transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-emerald-500/25 lg:hidden" aria-label="Aksi cepat">
+                <button type="button" data-bottom-sheet-open="quick-action-sheet" class="simaq-quick-action-fab fixed bottom-[5.85rem] right-4 z-40 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-2xl shadow-emerald-900/28 transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-emerald-500/25 lg:hidden" aria-label="Aksi cepat">
                     <i data-lucide="plus" class="h-6 w-6"></i>
                 </button>
             @endif
