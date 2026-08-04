@@ -78,7 +78,8 @@ class Group extends Model
             ->ofMany(
                 ['id' => 'max'],
                 fn (Builder $query) => $query
-                    ->where('schedules.schedule_type', ScheduleType::Recurring->value),
+                    ->where('schedules.schedule_type', ScheduleType::Recurring->value)
+                    ->where('schedules.status', UserStatus::Active->value),
             );
     }
 

@@ -13,6 +13,7 @@ use App\Models\MemberTeacherAssignment;
 use App\Models\Schedule;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Services\GuidedMeetingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -304,6 +305,38 @@ class GuidedMeetingTest extends TestCase
             ->assertSee('Pilih status peserta secara eksplisit.')
             ->assertSee('data-guided-history-section', false)
             ->assertSee('data-guided-quick-add-toggle', false);
+    }
+
+    public function test_guided_context_does_not_use_an_obsolete_occurrence_day(): void
+    {
+        Carbon::setTestNow('2026-07-08 08:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        $teacherUser = User::factory()->forTeacher()->create();
+        $group = Group::factory()->create([
+            'teacher_id' => $teacherUser->teacher_id,
+            'teacher_user_id' => $teacherUser->id,
+            'day' => 'saturday',
+        ]);
+        $master = Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => ['saturday'],
+        ]);
+        Schedule::factory()->create([
+            'group_id' => $group->id,
+            'source_schedule_id' => $master->id,
+            'schedule_date' => '2026-07-08',
+            'topic' => 'Materi Rabu Obsolete Guided',
+        ]);
+
+        $context = app(GuidedMeetingService::class)->context(
+            $group->fresh(),
+            Carbon::parse('2026-07-08'),
+            $teacherUser,
+        );
+
+        $this->assertSame(['Sabtu'], $context['meeting_days']);
+        $this->assertSame('Pertemuan Halaqoh', $context['meeting_topic']);
     }
 
     /**

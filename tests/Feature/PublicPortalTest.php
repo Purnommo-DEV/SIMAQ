@@ -109,6 +109,30 @@ class PublicPortalTest extends TestCase
             ->assertDontSee('FAQ Nonaktif Rahasia');
     }
 
+    public function test_public_schedule_reads_the_latest_recurring_days_after_update(): void
+    {
+        $group = Group::factory()->create([
+            'name' => 'Halaqoh Sinkronisasi Publik',
+        ]);
+        $master = Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [
+                LearningDay::Saturday->value,
+                LearningDay::Wednesday->value,
+            ],
+        ]);
+
+        $master->update([
+            'meeting_days' => [LearningDay::Saturday->value],
+        ]);
+
+        $this->get(route('public.schedules'))
+            ->assertOk()
+            ->assertSee('Halaqoh Sinkronisasi Publik')
+            ->assertSee('Sabtu')
+            ->assertDontSee('Rabu');
+    }
+
     public function test_public_registration_is_stored_as_pending_until_admin_approval(): void
     {
         $group = Group::factory()->create([

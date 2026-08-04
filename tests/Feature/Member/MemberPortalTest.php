@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Member;
 
+use App\Enums\LearningDay;
 use App\Enums\RoleCode;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -9,6 +10,7 @@ use App\Models\LearningJournal;
 use App\Models\Schedule;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class MemberPortalTest extends TestCase
@@ -139,6 +141,38 @@ class MemberPortalTest extends TestCase
             ->assertSee('Perbaiki panjang pendek bacaan.')
             ->assertDontSee('Tidak boleh tampil.')
             ->assertDontSee('Simpan Catatan');
+    }
+
+    public function test_member_schedule_hides_an_obsolete_occurrence_when_master_does_not_run_today(): void
+    {
+        Carbon::setTestNow('2026-07-08 08:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        [$user, $memberProfile] = $this->createMember([], ['name' => 'User Sinkronisasi']);
+        $teacherUser = User::factory()->withRole(RoleCode::Teacher)->create();
+        $group = Group::factory()->create([
+            'teacher_user_id' => $teacherUser->id,
+            'name' => 'Halaqoh User Sinkronisasi',
+        ]);
+        GroupMember::factory()->create([
+            'participant_id' => $memberProfile->id,
+            'group_id' => $group->id,
+        ]);
+        $master = Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [LearningDay::Saturday->value],
+        ]);
+        Schedule::factory()->create([
+            'group_id' => $group->id,
+            'source_schedule_id' => $master->id,
+            'schedule_date' => '2026-07-08',
+            'topic' => 'Jadwal Rabu Obsolete Untuk User',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('member.schedules'))
+            ->assertOk()
+            ->assertDontSee('Jadwal Rabu Obsolete Untuk User');
     }
 
     public function test_member_cannot_access_teacher_admin_report_or_settings_pages(): void

@@ -680,22 +680,39 @@ class GuidedMeetingService
 
     private function scheduleFor(Group $group, Carbon $meetingDate): ?Schedule
     {
+        $recurring = Schedule::query()
+            ->recurring()
+            ->where('schedules.group_id', $group->id)
+            ->orderByDesc('schedules.id')
+            ->first();
+
+        if (
+            $recurring
+            && $recurring->status === UserStatus::Active
+            && $recurring->occursOn($meetingDate)
+        ) {
+            return Schedule::query()
+                ->with('sourceSchedule')
+                ->occurrences()
+                ->active()
+                ->where('schedules.group_id', $group->id)
+                ->whereDate('schedules.schedule_date', $meetingDate->toDateString())
+                ->latest('schedules.id')
+                ->first() ?: $recurring;
+        }
+
+        if ($recurring && ($meetingDate->isToday() || $meetingDate->isFuture())) {
+            return null;
+        }
+
         return Schedule::query()
             ->with('sourceSchedule')
-            ->where('schedules.group_id', $group->id)
+            ->occurrences()
             ->active()
-            ->where(function (Builder $query) use ($meetingDate) {
-                $query->occurrences()
-                    ->whereDate('schedules.schedule_date', $meetingDate->toDateString())
-                    ->orWhere(function (Builder $recurringQuery) use ($meetingDate) {
-                        $recurringQuery->recurring();
-                    });
-            })
-            ->get()
-            ->sortByDesc(fn (Schedule $schedule) => $schedule->isRecurring() ? 0 : 1)
-            ->first(fn (Schedule $schedule) => $schedule->isRecurring()
-                ? $schedule->occursOn($meetingDate)
-                : $schedule->schedule_date?->isSameDay($meetingDate));
+            ->where('schedules.group_id', $group->id)
+            ->whereDate('schedules.schedule_date', $meetingDate->toDateString())
+            ->latest('schedules.id')
+            ->first();
     }
 
     /**

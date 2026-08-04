@@ -212,8 +212,8 @@ class DashboardService
             $recurringQuery->whereIn('schedules.group_id', $visibleGroupIds === [] ? [0] : $visibleGroupIds);
         }
 
-        $recurring = $recurringQuery
-            ->get()
+        $activeRecurring = $recurringQuery->get();
+        $recurring = $activeRecurring
             ->filter(fn (Schedule $schedule) => $schedule->occursOn($today))
             ->sort(function (Schedule $left, Schedule $right) {
                 $timeComparison = strcmp(
@@ -231,7 +231,7 @@ class DashboardService
             ->active()
             ->whereDate('schedules.schedule_date', $today->toDateString())
             ->whereHas('group', fn (Builder $query) => $query->active())
-            ->whereNotIn('schedules.group_id', $recurring->pluck('group_id')->all());
+            ->whereNotIn('schedules.group_id', $activeRecurring->pluck('group_id')->all());
 
         if ($visibleGroupIds !== null) {
             $occurrenceQuery->whereIn('schedules.group_id', $visibleGroupIds === [] ? [0] : $visibleGroupIds);

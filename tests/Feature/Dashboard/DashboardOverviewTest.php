@@ -185,4 +185,60 @@ class DashboardOverviewTest extends TestCase
             ->assertSee('Halaqoh Jadwal Mingguan')
             ->assertSee('Materi Mingguan');
     }
+
+    public function test_teacher_dashboard_ignores_an_occurrence_after_its_recurring_day_is_removed(): void
+    {
+        Carbon::setTestNow('2026-07-08 08:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        $teacherUser = User::factory()->forTeacher()->create();
+        $group = Group::factory()->create([
+            'teacher_id' => $teacherUser->teacher_id,
+            'teacher_user_id' => $teacherUser->id,
+            'name' => 'Halaqoh Sinkronisasi Jadwal',
+        ]);
+        $master = Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [
+                LearningDay::Saturday->value,
+                LearningDay::Wednesday->value,
+            ],
+            'topic' => 'Materi Sabtu Terbaru',
+        ]);
+        Schedule::factory()->create([
+            'group_id' => $group->id,
+            'source_schedule_id' => $master->id,
+            'schedule_date' => '2026-07-08',
+            'topic' => 'Materi Rabu Obsolete',
+        ]);
+
+        $master->update([
+            'meeting_days' => [LearningDay::Saturday->value],
+        ]);
+
+        $this->actingAs($teacherUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Materi Rabu Obsolete');
+
+        Carbon::setTestNow('2026-07-11 08:00:00');
+
+        $this->actingAs($teacherUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Materi Sabtu Terbaru');
+
+        $master->update([
+            'meeting_days' => [
+                LearningDay::Saturday->value,
+                LearningDay::Wednesday->value,
+            ],
+        ]);
+        Carbon::setTestNow('2026-07-15 08:00:00');
+
+        $this->actingAs($teacherUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Materi Sabtu Terbaru');
+    }
 }

@@ -135,9 +135,10 @@ class MemberPortalService
      */
     private function visibleSchedules(array $groupIds, bool $todayOnly = false): Collection
     {
-        $recurring = $this->scheduleQuery($groupIds)
+        $activeRecurring = $this->scheduleQuery($groupIds)
             ->recurring()
-            ->get()
+            ->get();
+        $recurring = $activeRecurring
             ->when(
                 $todayOnly,
                 fn (Collection $schedules) => $schedules
@@ -147,7 +148,7 @@ class MemberPortalService
 
         $occurrences = $this->scheduleQuery($groupIds)
             ->occurrences()
-            ->whereNotIn('schedules.group_id', $recurring->pluck('group_id'))
+            ->whereNotIn('schedules.group_id', $activeRecurring->pluck('group_id'))
             ->when(
                 $todayOnly,
                 fn (Builder $query) => $query->whereDate('schedules.schedule_date', today()->toDateString()),

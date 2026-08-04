@@ -280,6 +280,11 @@ class JadwalHalaqohService
             'status' => UserStatus::Inactive->value,
         ]);
 
+        if ($schedule->isRecurring()) {
+            $schedule->refresh();
+            $this->synchronizeGeneratedOccurrences($schedule, []);
+        }
+
         Log::info('Nonaktifkan Jadwal Halaqoh.', [
             'schedule_id' => $schedule->id,
             'group_id' => $schedule->group_id,
@@ -432,10 +437,19 @@ class JadwalHalaqohService
     private function updateRecurring(Schedule $schedule, array $data): Schedule
     {
         return DB::transaction(function () use ($schedule, $data) {
+            $previousGroupId = (int) $schedule->group_id;
             $normalized = $this->normalizeRecurringData($data);
             $this->ensureRecurringScheduleIsUnique($normalized, $schedule);
 
             $schedule->update($normalized);
+            $schedule->refresh();
+            if ($previousGroupId !== (int) $schedule->group_id) {
+                $this->synchronizeGeneratedOccurrences($schedule, [], $previousGroupId);
+            }
+            $this->synchronizeGeneratedOccurrences(
+                $schedule,
+                $schedule->status === UserStatus::Active ? ($schedule->meeting_days ?? []) : [],
+            );
 
             Log::info('Ubah Master Jadwal Mingguan.', [
                 'schedule_id' => $schedule->id,
@@ -445,6 +459,48 @@ class JadwalHalaqohService
 
             return $schedule->refresh()->loadMissing('group.teacher', 'group.teacherUser');
         });
+    }
+
+    /**
+     * Keep current and future generated rows aligned with the active master.
+     * Past occurrences remain untouched so attendance and learning history
+     * stay available for reporting.
+     *
+     * @param  list<string>  $meetingDays
+     */
+    private function synchronizeGeneratedOccurrences(
+        Schedule $master,
+        array $meetingDays,
+        ?int $groupId = null,
+    ): void
+    {
+        $allowedDays = array_fill_keys($meetingDays, true);
+        $occurrences = Schedule::query()
+            ->occurrences()
+            ->where('schedules.group_id', $groupId ?? $master->group_id)
+            ->where(function (Builder $query) use ($master) {
+                $query
+                    ->where('schedules.source_schedule_id', $master->id)
+                    ->orWhereNull('schedules.source_schedule_id');
+            })
+            ->whereDate('schedules.schedule_date', '>=', today()->toDateString())
+            ->get([
+                'schedules.id',
+                'schedules.schedule_date',
+                'schedules.status',
+            ]);
+
+        foreach ($occurrences as $occurrence) {
+            $day = $occurrence->schedule_date?->format('l');
+            $isAllowed = $day !== null && isset($allowedDays[strtolower($day)]);
+            $status = $isAllowed && $master->status === UserStatus::Active
+                ? UserStatus::Active
+                : UserStatus::Inactive;
+
+            if ($occurrence->status !== $status) {
+                $occurrence->update(['status' => $status->value]);
+            }
+        }
     }
 
     /**

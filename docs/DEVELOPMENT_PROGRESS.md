@@ -1265,6 +1265,69 @@ Status:
 Next Task:
 - Tidak melanjutkan milestone lain pada sesi ini.
 
+## HAQU V2 Production Hotfix - Recurring Schedule Synchronization (04 Agustus 2026)
+
+Completed:
+- Master recurring mingguan tetap menjadi single source of truth untuk
+  Dashboard Guru, Dashboard User, Guided Meeting, dan fallback occurrence.
+- Saat hari recurring diubah, occurrence hari ini dan masa depan yang sudah
+  tidak sesuai langsung dinonaktifkan.
+- Occurrence masa lalu tidak dihapus atau diubah sehingga attendance, report,
+  dan learning history tetap tersedia.
+- Occurrence legacy tanpa `source_schedule_id` pada group yang memiliki master
+  aktif juga ikut disinkronkan agar tidak muncul sebagai jadwal orphan.
+- Dashboard Guru dan portal User kini mengecualikan occurrence berdasarkan
+  seluruh group yang memiliki master recurring aktif, bukan hanya master yang
+  berlangsung pada hari ini.
+- Guided Meeting tidak lagi memilih occurrence lama ketika master recurring
+  terbaru tidak berlangsung pada tanggal hari ini atau masa depan.
+- Pemindahan master ke Halaqoh lain menonaktifkan occurrence hari ini dan masa
+  depan dari Halaqoh sebelumnya.
+- Pipeline recurring tidak menggunakan `Cache::remember` atau cache schedule;
+  tidak ada cache stale yang perlu di-invalidate.
+- Public Landing Page membaca master recurring terbaru pada setiap request.
+- Tidak ada migration, route, controller, database structure, atau CRUD
+  contract yang diubah.
+
+Files changed:
+- `app/Models/Group.php`
+- `app/Services/JadwalHalaqohService.php`
+- `app/Services/DashboardService.php`
+- `app/Services/MemberPortalService.php`
+- `app/Services/GuidedMeetingService.php`
+- `tests/Feature/Activity/JadwalHalaqohManagementTest.php`
+- `tests/Feature/Dashboard/DashboardOverviewTest.php`
+- `tests/Feature/Member/MemberPortalTest.php`
+- `tests/Feature/Activity/GuidedMeetingTest.php`
+- `tests/Feature/PublicPortalTest.php`
+- `docs/DEVELOPMENT_PROGRESS.md`
+- Generated Vite assets dan manifest melalui `npm.cmd run build`.
+
+Verification:
+- Recurring, Dashboard, Member, dan Guided Meeting regression: 33 tests,
+  209 assertions, passed.
+- Public recurring schedule regression: 2 tests, 14 assertions, passed.
+- Full regression: 158 passed, 1 pre-existing failure, 940 assertions total.
+  Failure berada pada `PublicPortalTest` registrasi: test mengharapkan status
+  `Menunggu`, tetapi implementasi existing mengembalikan `Disetujui`; tidak
+  ada file registrasi yang diubah pada hotfix ini.
+- Migration status: seluruh 22 migration berstatus `Ran`.
+- Blade view cache: passed.
+- PHP lint untuk empat service yang berubah: passed.
+- JavaScript syntax check: 25 files, passed.
+- Production Vite build: 1,846 modules transformed, passed. Existing chunk
+  size warning tetap non-blocking.
+- `git diff --check`: passed.
+- Browser smoke `/jadwal`: page render, card render, no horizontal overflow,
+  dan console kosong.
+
+Status:
+- HOTFIX COMPLETED untuk scope Recurring Schedule Synchronization.
+- Remaining issue repo-wide hanya failure registrasi existing di luar scope.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
 ## HAQU V2 Sticky Participant Header Hotfix (03 Agustus 2026)
 
 Completed:

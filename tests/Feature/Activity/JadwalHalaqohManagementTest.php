@@ -408,4 +408,57 @@ class JadwalHalaqohManagementTest extends TestCase
             ->firstOrFail();
         $this->assertSame('2026-07-05', $occurrence->schedule_date?->format('Y-m-d'));
     }
+
+    public function test_updating_recurring_days_deactivates_future_obsolete_occurrences_but_preserves_history(): void
+    {
+        Carbon::setTestNow('2026-07-07 08:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+        $teacherUser = User::factory()->withRole(RoleCode::Teacher)->create();
+        $group = Group::factory()->create([
+            'teacher_user_id' => $teacherUser->id,
+        ]);
+        $master = Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [
+                LearningDay::Saturday->value,
+                LearningDay::Wednesday->value,
+            ],
+        ]);
+        $futureObsolete = Schedule::factory()->create([
+            'group_id' => $group->id,
+            'source_schedule_id' => $master->id,
+            'schedule_date' => '2026-07-08',
+            'topic' => 'Pertemuan Rabu Lama',
+            'status' => UserStatus::Active->value,
+        ]);
+        $pastHistory = Schedule::factory()->create([
+            'group_id' => $group->id,
+            'source_schedule_id' => $master->id,
+            'schedule_date' => '2026-07-01',
+            'topic' => 'Riwayat Rabu',
+            'status' => UserStatus::Active->value,
+        ]);
+
+        $this->actingAs($admin)
+            ->putJson(route('jadwal-halaqoh.update', $master), [
+                'schedule_type' => ScheduleType::Recurring->value,
+                'group_id' => $group->id,
+                'teacher_user_id' => $teacherUser->id,
+                'meeting_days' => [LearningDay::Saturday->value],
+                'meeting_time' => "Ba'da Maghrib",
+                'status' => UserStatus::Active->value,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('schedules', [
+            'id' => $futureObsolete->id,
+            'status' => UserStatus::Inactive->value,
+        ]);
+        $this->assertDatabaseHas('schedules', [
+            'id' => $pastHistory->id,
+            'status' => UserStatus::Active->value,
+        ]);
+    }
 }
