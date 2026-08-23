@@ -417,7 +417,6 @@ class JadwalHalaqohService
     {
         return DB::transaction(function () use ($data) {
             $normalized = $this->normalizeRecurringData($data);
-            $this->ensureRecurringScheduleIsUnique($normalized);
 
             $schedule = Schedule::query()->create($normalized);
 
@@ -439,7 +438,6 @@ class JadwalHalaqohService
         return DB::transaction(function () use ($schedule, $data) {
             $previousGroupId = (int) $schedule->group_id;
             $normalized = $this->normalizeRecurringData($data);
-            $this->ensureRecurringScheduleIsUnique($normalized, $schedule);
 
             $schedule->update($normalized);
             $schedule->refresh();
@@ -566,28 +564,6 @@ class JadwalHalaqohService
             'notes' => null,
             'status' => $data['status'],
         ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function ensureRecurringScheduleIsUnique(array $data, ?Schedule $currentSchedule = null): void
-    {
-        $query = Schedule::query()
-            ->recurring()
-            ->where('schedules.group_id', $data['group_id']);
-
-        if ($currentSchedule) {
-            $query->whereKeyNot($currentSchedule->id);
-        }
-
-        if (! $query->exists()) {
-            return;
-        }
-
-        throw ValidationException::withMessages([
-            'group_id' => 'Master jadwal untuk halaqoh tersebut sudah tersedia.',
-        ]);
     }
 
     /**

@@ -23,6 +23,18 @@ function publicRegistrationGroups() {
     }
 }
 
+function publicRegistrationGroupLabel(group) {
+    if (group.registration_label) {
+        return group.registration_label;
+    }
+
+    const days = (group.meeting_days || []).filter(Boolean).join(', ') || '-';
+    const meetingTime = group.meeting_time || '-';
+    const teacher = group.teacher_name || '-';
+
+    return `${days}, ${meetingTime} WIB | ${teacher}`;
+}
+
 function renderPublicGroups(gender = '') {
     const $container = $('[data-public-group]');
     const $feedback = $('[data-public-group-feedback]');
@@ -38,10 +50,7 @@ function renderPublicGroups(gender = '') {
     }
 
     groups.forEach((group) => {
-        const days = (group.meeting_days || []).join(' • ');
-        const label = [group.group_name, group.teacher_name, days, group.meeting_time]
-            .filter(Boolean)
-            .join(' · ');
+        const label = publicRegistrationGroupLabel(group);
 
         const $input = $('<input>', {
             type: 'checkbox',

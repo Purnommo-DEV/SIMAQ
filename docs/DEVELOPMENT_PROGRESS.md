@@ -1265,6 +1265,88 @@ Status:
 Next Task:
 - Tidak melanjutkan milestone lain pada sesi ini.
 
+## HAQU V2 Hotfix - Master Jadwal Halaqoh Multiple Recurring (23 Agustus 2026)
+
+Completed:
+- Validasi yang membatasi satu Halaqoh menjadi satu master jadwal recurring
+  dihapus. Halaqoh kini dapat menyimpan beberapa master aktif, termasuk hari
+  berbeda atau hari sama dengan waktu pertemuan berbeda.
+- Update master recurring tidak lagi salah menganggap record lain pada
+  Halaqoh yang sama sebagai duplikat.
+- Dashboard Guru tetap memfilter master berdasarkan hari aktif saat ini.
+- Landing Page dan halaman Jadwal Publik kini menampilkan setiap master
+  recurring aktif. Opsi Halaqoh pada pendaftaran tetap satu kali per Halaqoh.
+- Kontrak database dan data dictionary diperbarui; tidak ada migration atau
+  perubahan struktur database.
+
+Files changed:
+- `app/Services/JadwalHalaqohService.php`
+- `app/Services/PublicPortalService.php`
+- `tests/Feature/Activity/JadwalHalaqohManagementTest.php`
+- `tests/Feature/Dashboard/DashboardOverviewTest.php`
+- `tests/Feature/PublicPortalTest.php`
+- `docs/07-DATABASE-DESIGN.md`
+- `docs/08-DATA-DICTIONARY.md`
+- `docs/DEVELOPMENT_PROGRESS.md`
+
+Verification:
+- PHP syntax pada service dan tiga regression test terkait: passed.
+- CRUD Jadwal Halaqoh regression: 15 tests, termasuk simpan Rabu, Kamis,
+  Sabtu 08:00, Sabtu 16:00, dan edit Rabu menjadi Jumat, passed.
+- Dashboard Guru regression: 6 tests / 43 assertions, passed.
+- Portal publik regression: 8 tests / 69 assertions, passed.
+- Full Laravel regression: 167 tests / 1028 assertions, passed.
+- Route audit `jadwal-halaqoh`: 6 routes valid.
+- Blade view cache dan migration status: passed; seluruh 23 migration berstatus
+  `Ran`.
+- Production Vite build: passed, 1,846 modules transformed. Peringatan ukuran
+  chunk existing tetap non-blocking.
+- Smoke test server lokal: Landing Page `/` dan Jadwal Publik `/jadwal`
+  sama-sama mengembalikan HTTP 200.
+- `git diff --check`: passed.
+
+Status:
+- HOTFIX COMPLETED.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
+## HAQU V2 Hotfix - Registration Halaqoh Display Format (23 Agustus 2026)
+
+Completed:
+- Opsi Halaqoh pada pendaftaran publik kini menampilkan hari, jam mulai dan
+  selesai WIB, serta nama Guru dalam satu label yang mudah dipindai.
+- Nilai checkbox tetap memakai `group_ids[]` dan ID Halaqoh yang sama.
+- Filter gender, pilihan multi-Halaqoh, dan alur registrasi tidak diubah.
+- Kartu opsi mempertahankan wrapping teks dan touch target mobile yang ada.
+
+Files changed:
+- `app/Services/PublicPortalService.php`
+- `resources/js/modules/public-portal.js`
+- `tests/Feature/PublicPortalTest.php`
+- `docs/DEVELOPMENT_PROGRESS.md`
+
+Verification:
+- PHP syntax dan JavaScript syntax: passed.
+- Public Portal regression: 9 tests / 72 assertions, passed.
+- Registration approval dan Jadwal Halaqoh regression: 19 tests / 122
+  assertions, passed.
+- Full Laravel regression: 168 tests / 1031 assertions, passed.
+- Browser QA pendaftaran: label hasil render, filter Ikhwan, pilihan dua
+  Halaqoh, wrapping teks, dan tanpa horizontal overflow passed; tidak ada
+  console error.
+- Blade view cache, route audit tiga route pendaftaran, dan migration status:
+  passed; seluruh migration berstatus `Ran`.
+- Production Vite build: passed, 1,846 modules transformed. Peringatan ukuran
+  chunk existing tetap non-blocking.
+- `git diff --check`: passed.
+
+Status:
+- HOTFIX COMPLETED.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
 ## HAQU V2 Hotfix Halaqoh Membership Synchronization & Gender Validation (23 Agustus 2026)
 
 Completed:

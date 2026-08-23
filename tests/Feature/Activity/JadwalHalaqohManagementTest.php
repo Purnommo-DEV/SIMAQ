@@ -360,6 +360,54 @@ class JadwalHalaqohManagementTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_store_multiple_recurring_masters_for_the_same_halaqoh_and_edit_one(): void
+    {
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+        $teacherUser = User::factory()->withRole(RoleCode::Teacher)->create();
+        $group = Group::factory()->create(['name' => 'Halaqoh Jadwal Berganda']);
+
+        $createSchedule = function (array $meetingDays, string $meetingTime) use ($admin, $teacherUser, $group): Schedule {
+            $this->actingAs($admin)
+                ->postJson(route('jadwal-halaqoh.store'), [
+                    'schedule_type' => ScheduleType::Recurring->value,
+                    'group_id' => $group->id,
+                    'teacher_user_id' => $teacherUser->id,
+                    'meeting_days' => $meetingDays,
+                    'meeting_time' => $meetingTime,
+                    'status' => UserStatus::Active->value,
+                ])
+                ->assertOk()
+                ->assertJsonPath('success', true);
+
+            return Schedule::query()
+                ->recurring()
+                ->where('schedules.group_id', $group->id)
+                ->where('schedules.meeting_time', $meetingTime)
+                ->firstOrFail();
+        };
+
+        $wednesday = $createSchedule([LearningDay::Wednesday->value], '08:00');
+        $createSchedule([LearningDay::Thursday->value], '08:00');
+        $createSchedule([LearningDay::Saturday->value], '08:00');
+        $createSchedule([LearningDay::Saturday->value], '16:00');
+
+        $this->assertDatabaseCount('schedules', 4);
+
+        $this->actingAs($admin)
+            ->putJson(route('jadwal-halaqoh.update', $wednesday), [
+                'schedule_type' => ScheduleType::Recurring->value,
+                'group_id' => $group->id,
+                'teacher_user_id' => $teacherUser->id,
+                'meeting_days' => [LearningDay::Friday->value],
+                'meeting_time' => '08:00',
+                'status' => UserStatus::Active->value,
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertSame([LearningDay::Friday->value], $wednesday->refresh()->meeting_days);
+    }
+
     public function test_teacher_start_generates_one_occurrence_for_the_current_day(): void
     {
         Carbon::setTestNow('2026-07-05 19:00:00');

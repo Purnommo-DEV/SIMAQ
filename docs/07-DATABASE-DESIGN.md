@@ -122,8 +122,9 @@ User (Role Guru)
   `attendance_session_id` dan `participant_id`.
 - DR-006: Nama tabel dan FK legacy tidak boleh diubah tanpa migration
   plan yang membuktikan seluruh histori tetap utuh.
-- DR-007: Satu Halaqoh hanya memiliki satu master jadwal mingguan aktif
-  untuk payload recurring.
+- DR-007: Satu Halaqoh dapat memiliki lebih dari satu master jadwal
+  mingguan aktif. Setiap master recurring menyimpan konfigurasi hari dan
+  waktu sendiri.
 - DR-008: Pendaftaran publik selalu melewati status intake sebelum
   User dan membership diaktifkan.
 

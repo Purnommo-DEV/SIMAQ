@@ -186,6 +186,39 @@ class DashboardOverviewTest extends TestCase
             ->assertSee('Materi Mingguan');
     }
 
+    public function test_teacher_dashboard_uses_the_matching_master_when_a_halaqoh_has_multiple_recurring_schedules(): void
+    {
+        Carbon::setTestNow('2026-07-04 08:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        $teacherUser = User::factory()->forTeacher()->create();
+        $group = Group::factory()->create([
+            'teacher_id' => $teacherUser->teacher_id,
+            'teacher_user_id' => $teacherUser->id,
+            'name' => 'Halaqoh Master Berganda',
+        ]);
+
+        Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [LearningDay::Friday->value],
+            'meeting_time' => '08:00',
+            'topic' => 'Pertemuan Jumat',
+        ]);
+        Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [LearningDay::Saturday->value],
+            'meeting_time' => '16:00',
+            'topic' => 'Pertemuan Sabtu',
+        ]);
+
+        $this->actingAs($teacherUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Halaqoh Master Berganda')
+            ->assertSee('Pertemuan Sabtu')
+            ->assertDontSee('Pertemuan Jumat');
+    }
+
     public function test_teacher_dashboard_ignores_an_occurrence_after_its_recurring_day_is_removed(): void
     {
         Carbon::setTestNow('2026-07-08 08:00:00');

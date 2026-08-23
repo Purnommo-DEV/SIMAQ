@@ -10,6 +10,7 @@ use App\Models\Faq;
 use App\Models\Group;
 use App\Models\MemberProfile;
 use App\Models\Schedule;
+use App\Models\Teacher;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -132,6 +133,56 @@ class PublicPortalTest extends TestCase
             ->assertSee('Halaqoh Sinkronisasi Publik')
             ->assertSee('Sabtu')
             ->assertDontSee('Rabu');
+    }
+
+    public function test_public_pages_display_every_active_recurring_master_for_the_same_halaqoh(): void
+    {
+        $group = Group::factory()->create([
+            'name' => 'Halaqoh Jadwal Publik Berganda',
+        ]);
+
+        Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [LearningDay::Wednesday->value],
+            'meeting_time' => '08:00',
+        ]);
+        Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [LearningDay::Thursday->value],
+            'meeting_time' => '16:00',
+        ]);
+
+        foreach ([route('home'), route('public.schedules')] as $route) {
+            $this->get($route)
+                ->assertOk()
+                ->assertSee('Halaqoh Jadwal Publik Berganda')
+                ->assertSee('Rabu')
+                ->assertSee('Kamis')
+                ->assertSee('08:00')
+                ->assertSee('16:00');
+        }
+    }
+
+    public function test_public_registration_exposes_the_schedule_and_teacher_display_label_for_each_group(): void
+    {
+        $teacher = Teacher::factory()->create(['full_name' => 'Ustadz Arif']);
+        $group = Group::factory()->create([
+            'teacher_id' => $teacher->id,
+            'audience_gender' => MemberGender::Male->value,
+            'start_time' => '18:15',
+            'end_time' => '19:00',
+        ]);
+        Schedule::factory()->recurring()->create([
+            'group_id' => $group->id,
+            'meeting_days' => [LearningDay::Friday->value],
+            'start_time' => '18:15',
+            'end_time' => '19:00',
+        ]);
+
+        $this->get(route('public.registration'))
+            ->assertOk()
+            ->assertSee('Jumat, 18.15-19.00 WIB | Ustadz Arif')
+            ->assertSee('"audience_gender":"L"', false);
     }
 
     public function test_public_registration_creates_an_active_user_and_multiple_memberships(): void

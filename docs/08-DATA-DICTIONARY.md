@@ -101,9 +101,9 @@ Satu User dapat memiliki lebih dari satu membership aktif.
 | notes | Catatan jadwal |
 | status | Active / Inactive |
 
-Satu Halaqoh hanya memiliki satu master recurring. Guru membuat
+Satu Halaqoh dapat memiliki lebih dari satu master recurring. Guru membuat
 occurrence untuk tanggal berjalan saat memulai pertemuan; operasi itu
-idempotent untuk pasangan master dan tanggal.
+idempotent untuk setiap pasangan master dan tanggal.
 
 ## Table: public_registrations
 
