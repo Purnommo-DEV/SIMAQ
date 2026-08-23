@@ -60,6 +60,8 @@ Route::middleware('auth')->group(function () {
 
         Route::get('keanggotaan-halaqoh/datatable', [KeanggotaanHalaqohController::class, 'datatable'])->middleware('permission:keanggotaan.view')->name('keanggotaan-halaqoh.datatable');
         Route::get('keanggotaan-halaqoh', [KeanggotaanHalaqohController::class, 'index'])->middleware('permission:keanggotaan.view')->name('keanggotaan-halaqoh.index');
+        Route::get('keanggotaan-halaqoh/groups/{group}/members', [KeanggotaanHalaqohController::class, 'managerData'])->middleware('permission:keanggotaan.view')->name('keanggotaan-halaqoh.members');
+        Route::post('keanggotaan-halaqoh/groups/{group}/synchronize', [KeanggotaanHalaqohController::class, 'synchronize'])->middleware('permission:keanggotaan.view')->name('keanggotaan-halaqoh.synchronize');
         Route::post('keanggotaan-halaqoh', [KeanggotaanHalaqohController::class, 'store'])->middleware('permission:keanggotaan.create')->name('keanggotaan-halaqoh.store');
         Route::get('keanggotaan-halaqoh/{groupMember}', [KeanggotaanHalaqohController::class, 'show'])->middleware('permission:keanggotaan.view')->name('keanggotaan-halaqoh.show');
         Route::put('keanggotaan-halaqoh/{groupMember}', [KeanggotaanHalaqohController::class, 'update'])->middleware('permission:keanggotaan.update')->name('keanggotaan-halaqoh.update');

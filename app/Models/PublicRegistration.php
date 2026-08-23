@@ -23,6 +23,7 @@ class PublicRegistration extends Model
         'address',
         'birth_date',
         'group_id',
+        'group_ids',
         'notes',
         'status',
         'reviewed_by',
@@ -36,6 +37,7 @@ class PublicRegistration extends Model
         return [
             'gender' => MemberGender::class,
             'birth_date' => 'date',
+            'group_ids' => 'array',
             'status' => PublicRegistrationStatus::class,
             'reviewed_at' => 'datetime',
         ];

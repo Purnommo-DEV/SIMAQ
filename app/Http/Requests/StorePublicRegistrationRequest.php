@@ -40,7 +40,8 @@ class StorePublicRegistrationRequest extends FormRequest
             'address' => ['nullable', 'string', 'max:1000'],
             'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
             'group_id' => [
-                'required',
+                'required_without:group_ids',
+                'nullable',
                 'integer',
                 Rule::exists('groups', 'id')
                     ->whereNull('deleted_at')
@@ -52,7 +53,22 @@ class StorePublicRegistrationRequest extends FormRequest
                             ->select('id'),
                     ),
             ],
+            'group_ids' => ['required_without:group_id', 'nullable', 'array', 'min:1'],
+            'group_ids.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('groups', 'id')
+                    ->whereNull('deleted_at')
+                    ->where('status', UserStatus::Active->value)
+                    ->whereIn(
+                        'program_id',
+                        Program::query()
+                            ->where('code', ProgramCode::Halaqoh->value)
+                            ->select('id'),
+                    ),
+            ],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
             'consent' => ['accepted'],
             'website' => ['prohibited'],
         ];
@@ -63,11 +79,27 @@ class StorePublicRegistrationRequest extends FormRequest
         return [
             function (Validator $validator) {
                 $gender = MemberGender::tryFrom((string) $this->input('gender'));
-                $group = Group::query()->find($this->integer('group_id'));
-                $audience = $group?->resolvedAudienceGender();
+                $groupIds = $this->input('group_ids', []);
+                $groupIds = is_array($groupIds) ? array_values(array_unique(array_map('intval', $groupIds))) : [];
 
-                if ($gender && $audience && $gender !== $audience) {
-                    $validator->errors()->add('group_id', 'Halaqah tidak sesuai dengan jenis kelamin yang dipilih.');
+                if ($groupIds === [] && $this->filled('group_id')) {
+                    $groupIds = [$this->integer('group_id')];
+                }
+
+                if (! $gender || $groupIds === []) {
+                    return;
+                }
+
+                $groups = Group::query()->whereIn('id', $groupIds)->get();
+                $errorKey = $this->filled('group_ids') ? 'group_ids' : 'group_id';
+
+                foreach ($groups as $group) {
+                    $audience = $group->resolvedAudienceGender();
+
+                    if ($audience && $gender !== $audience) {
+                        $validator->errors()->add($errorKey, 'Halaqah tidak sesuai dengan jenis kelamin yang dipilih.');
+                        break;
+                    }
                 }
             },
         ];
@@ -88,9 +120,16 @@ class StorePublicRegistrationRequest extends FormRequest
             'gender.required' => 'Jenis kelamin wajib dipilih.',
             'phone.required' => 'Nomor WhatsApp wajib diisi.',
             'phone.regex' => 'Format nomor WhatsApp tidak valid.',
-            'group_id.required' => 'Jadwal halaqah wajib dipilih.',
+            'group_id.required_without' => 'Pilih minimal satu halaqah.',
             'group_id.exists' => 'Halaqah tidak tersedia untuk pendaftaran.',
+            'group_ids.required_without' => 'Pilih minimal satu halaqah.',
+            'group_ids.min' => 'Pilih minimal satu halaqah.',
+            'group_ids.*.exists' => 'Halaqah tidak tersedia untuk pendaftaran.',
+            'group_ids.*.distinct' => 'Halaqah tidak boleh dipilih lebih dari satu kali.',
             'birth_date.before_or_equal' => 'Tanggal lahir tidak boleh melebihi hari ini.',
+            'password.required' => 'Password wajib diisi.',
+            'password.min' => 'Password minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
             'consent.accepted' => 'Persetujuan pengelolaan data wajib diberikan.',
             'website.prohibited' => 'Pendaftaran tidak dapat diproses.',
         ];
@@ -108,18 +147,26 @@ class StorePublicRegistrationRequest extends FormRequest
             'phone' => 'Nomor WhatsApp',
             'address' => 'Alamat',
             'birth_date' => 'Tanggal Lahir',
-            'group_id' => 'Jadwal Halaqah',
+            'group_id' => 'Halaqoh',
+            'group_ids' => 'Halaqoh',
             'notes' => 'Catatan',
+            'password' => 'Password',
             'consent' => 'Persetujuan',
         ];
     }
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
+        $payload = [
             'full_name' => trim((string) $this->input('full_name')),
             'username' => Str::lower(trim((string) $this->input('username'))),
             'phone' => trim((string) $this->input('phone')),
-        ]);
+        ];
+
+        if ($this->has('group_ids') && ! is_array($this->input('group_ids'))) {
+            $payload['group_ids'] = [$this->input('group_ids')];
+        }
+
+        $this->merge($payload);
     }
 }

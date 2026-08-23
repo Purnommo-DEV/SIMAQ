@@ -9,6 +9,7 @@ use App\Models\AttendanceSession;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\LearningJournal;
+use App\Models\MemberProfile;
 use App\Models\Schedule;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -43,11 +44,15 @@ class GuidedMeetingService
                 ->where('code', RoleCode::Member->value))
             ->whereHas('memberProfiles', fn (Builder $profileQuery) => $profileQuery
                 ->where('participant_teacher_user.status', UserStatus::Active->value)
-                ->where('participants.status', UserStatus::Active->value))
+                ->where('participants.status', UserStatus::Active->value)
+                ->when($group->resolvedAudienceGender(), fn (Builder $genderQuery, $gender) => $genderQuery
+                    ->where('participants.gender', $gender->value)))
             ->with([
                 'memberProfiles' => fn ($profileQuery) => $profileQuery
                     ->wherePivot('status', UserStatus::Active->value)
                     ->where('participants.status', UserStatus::Active->value)
+                    ->when($group->resolvedAudienceGender(), fn (Builder $genderQuery, $gender) => $genderQuery
+                        ->where('participants.gender', $gender->value))
                     ->with([
                         'latestJournal',
                         'memberships' => fn ($membershipQuery) => $membershipQuery
@@ -127,12 +132,21 @@ class GuidedMeetingService
             ]);
         }
 
-        $membership = DB::transaction(function () use ($group, $profile, $date) {
+        if (! $this->profileMatchesGroupGender($profile, $group)) {
+            throw ValidationException::withMessages([
+                'user_id' => 'Peserta tidak sesuai dengan jenis kelamin Halaqoh.',
+            ]);
+        }
+
+        $result = DB::transaction(function () use ($group, $profile, $date) {
             $membership = GroupMember::query()
                 ->where('group_id', $group->id)
                 ->where('participant_id', $profile->id)
                 ->latest('id')
                 ->first();
+            $alreadyAssigned = $membership
+                && $membership->status === UserStatus::Active
+                && ! $membership->left_at;
 
             if (! $membership) {
                 $membership = GroupMember::query()->create([
@@ -151,8 +165,13 @@ class GuidedMeetingService
 
             $this->guruAssignmentService->syncMembershipAssignment($membership->refresh());
 
-            return $membership->refresh();
+            return [
+                'membership' => $membership->refresh(),
+                'already_assigned' => $alreadyAssigned,
+            ];
         });
+
+        $membership = $result['membership'];
 
         return [
             'id' => $membership->id,
@@ -161,6 +180,7 @@ class GuidedMeetingService
             'name' => $member->name,
             'gender_label' => $profile->gender?->label() ?? 'Tidak tersedia',
             'assigned' => true,
+            'already_assigned' => $result['already_assigned'],
         ];
     }
 
@@ -796,5 +816,12 @@ class GuidedMeetingService
         if ($user->isTeacher() && ! $this->guruAssignmentService->userCanAccessGroup($user, $group)) {
             throw new AuthorizationException;
         }
+    }
+
+    private function profileMatchesGroupGender(MemberProfile $profile, Group $group): bool
+    {
+        $audienceGender = $group->resolvedAudienceGender();
+
+        return ! $audienceGender || $profile->gender === $audienceGender;
     }
 }

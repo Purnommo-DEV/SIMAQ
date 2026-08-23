@@ -4,12 +4,14 @@ namespace App\Services;
 
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
+use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\MemberProfile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -39,24 +41,227 @@ class KeanggotaanHalaqohService
      */
     public function memberCandidates(): Collection
     {
-        return User::query()
-            ->active()
-            ->whereHas('role', fn (Builder $query) => $query
-                ->where('code', RoleCode::Member->value))
-            ->whereHas('memberProfiles', fn (Builder $query) => $query
-                ->where('participant_teacher_user.status', UserStatus::Active->value)
-                ->where('participants.status', UserStatus::Active->value))
-            ->with([
-                'memberProfiles' => fn ($query) => $query
-                    ->wherePivot('status', UserStatus::Active->value)
-                    ->where('participants.status', UserStatus::Active->value)
-                    ->with($this->candidateProfileRelations()),
-            ])
+        return $this->memberCandidateQuery()
             ->orderBy('name')
             ->get(['id', 'name', 'username', 'email', 'status'])
             ->map(fn (User $user) => $this->candidateFromUser($user))
             ->filter()
             ->values();
+    }
+
+    /**
+     * @return array{
+     *     audience_gender:string|null,
+     *     audience_gender_label:string|null,
+     *     candidates:Collection<int, array<string, mixed>>,
+     *     active_member_user_ids:list<int>,
+     *     protected_memberships:list<array<string, mixed>>,
+     * }
+     */
+    public function membershipManagerData(Group $group): array
+    {
+        $audienceGender = $group->resolvedAudienceGender();
+        $candidates = $this->memberCandidateQuery($group)
+            ->orderBy('name')
+            ->get(['id', 'name', 'username', 'email', 'status'])
+            ->map(fn (User $user) => $this->candidateFromUser($user))
+            ->filter()
+            ->values();
+        $candidateProfileIds = $candidates
+            ->pluck('member_profile_id', 'user_id')
+            ->map(fn ($profileId) => (int) $profileId)
+            ->all();
+        $memberships = $this->activeMembershipsForGroup($group);
+        $activeMemberUserIds = [];
+        $protectedMemberships = [];
+
+        foreach ($memberships as $membership) {
+            $profile = $membership->memberProfile;
+            $member = $profile?->accountUsers->first();
+            $userId = $member?->id;
+            $profileMatchesAudience = ! $audienceGender || $profile?->gender === $audienceGender;
+            $isSelectable = $userId
+                && isset($candidateProfileIds[$userId])
+                && $candidateProfileIds[$userId] === $membership->participant_id
+                && $profileMatchesAudience;
+
+            if ($isSelectable) {
+                $activeMemberUserIds[] = (int) $userId;
+
+                continue;
+            }
+
+            $protectedMemberships[] = [
+                'id' => $membership->id,
+                'user_id' => $userId,
+                'name' => $member?->name ?? $profile?->full_name ?? 'Peserta lama',
+                'gender_label' => $profile?->gender?->label() ?? 'Tidak tersedia',
+                'reason' => $profileMatchesAudience
+                    ? 'Akun peserta tidak lagi memenuhi syarat kandidat aktif.'
+                    : 'Jenis kelamin peserta tidak sesuai dengan halaqoh ini.',
+            ];
+        }
+
+        return [
+            'audience_gender' => $audienceGender?->value,
+            'audience_gender_label' => $audienceGender?->label(),
+            'candidates' => $candidates,
+            'active_member_user_ids' => array_values(array_unique($activeMemberUserIds)),
+            'protected_memberships' => $protectedMemberships,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function synchronize(
+        Group $group,
+        array $data,
+        bool $canCreate,
+        bool $canDelete,
+    ): array {
+        $desiredUserIds = collect($data['user_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+        $protectedMembershipIds = collect($data['remove_protected_membership_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        DB::transaction(function () use ($group, $data, $desiredUserIds, $protectedMembershipIds, $canCreate, $canDelete): void {
+            $lockedGroup = Group::query()
+                ->active()
+                ->whereKey($group->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $lockedGroup) {
+                throw ValidationException::withMessages([
+                    'group' => 'Halaqoh tidak valid atau tidak aktif.',
+                ]);
+            }
+
+            $candidates = $this->memberCandidateQuery($lockedGroup)
+                ->orderBy('name')
+                ->get(['id', 'name', 'username', 'email', 'status']);
+            $candidateProfiles = $candidates
+                ->mapWithKeys(function (User $member): array {
+                    $profile = $member->memberProfiles->first();
+
+                    return $profile ? [$member->id => $profile] : [];
+                });
+            $submittedMembers = User::query()
+                ->with(['memberProfiles' => fn ($query) => $query
+                    ->wherePivot('status', UserStatus::Active->value)
+                    ->where('participants.status', UserStatus::Active->value)])
+                ->whereIn('id', $desiredUserIds)
+                ->get()
+                ->keyBy('id');
+
+            foreach ($desiredUserIds as $userId) {
+                if ($candidateProfiles->has($userId)) {
+                    continue;
+                }
+
+                $profile = $submittedMembers->get($userId)?->memberProfiles->first();
+
+                if ($profile && ! $this->profileMatchesGroupGender($profile, $lockedGroup)) {
+                    throw ValidationException::withMessages([
+                        'user_ids' => 'Peserta tidak sesuai dengan jenis kelamin Halaqoh.',
+                    ]);
+                }
+
+                throw ValidationException::withMessages([
+                    'user_ids' => 'Peserta tidak aktif atau profil operasionalnya belum siap digunakan.',
+                ]);
+            }
+
+            $memberships = GroupMember::query()
+                ->where('group_id', $lockedGroup->id)
+                ->lockForUpdate()
+                ->get()
+                ->groupBy('participant_id');
+            $desiredProfileIds = $desiredUserIds
+                ->map(fn (int $userId) => (int) $candidateProfiles->get($userId)->id)
+                ->all();
+            $currentActiveProfileIds = $memberships
+                ->filter(fn (Collection $rows, int $profileId) => in_array($profileId, $candidateProfiles->pluck('id')->all(), true))
+                ->filter(fn (Collection $rows) => $rows->contains(fn (GroupMember $membership) => $membership->status === UserStatus::Active))
+                ->keys()
+                ->map(fn ($profileId) => (int) $profileId)
+                ->values();
+            $hasAdditions = collect($desiredProfileIds)->diff($currentActiveProfileIds)->isNotEmpty();
+            $hasRemovals = $currentActiveProfileIds->diff($desiredProfileIds)->isNotEmpty()
+                || $protectedMembershipIds->isNotEmpty();
+
+            if ($hasAdditions && ! $canCreate) {
+                throw ValidationException::withMessages([
+                    'user_ids' => 'Anda tidak memiliki izin menambah keanggotaan.',
+                ]);
+            }
+
+            if ($hasRemovals && ! $canDelete) {
+                throw ValidationException::withMessages([
+                    'user_ids' => 'Anda tidak memiliki izin menonaktifkan keanggotaan.',
+                ]);
+            }
+
+            foreach ($currentActiveProfileIds->diff($desiredProfileIds) as $profileId) {
+                foreach ($memberships->get($profileId, collect())->where('status', UserStatus::Active) as $membership) {
+                    $this->deactivateMembership($membership);
+                }
+            }
+
+            foreach ($desiredProfileIds as $profileId) {
+                $rows = $memberships->get($profileId, collect());
+                $activeRows = $rows->where('status', UserStatus::Active)->sortBy('id')->values();
+                $membership = $activeRows->last();
+
+                foreach ($activeRows->slice(0, -1) as $duplicateMembership) {
+                    $this->deactivateMembership($duplicateMembership);
+                }
+
+                if (! $membership) {
+                    $membership = GroupMember::query()->create([
+                        'participant_id' => $profileId,
+                        'group_id' => $lockedGroup->id,
+                        'joined_at' => $data['joined_at'],
+                        'left_at' => null,
+                        'status' => UserStatus::Active->value,
+                    ]);
+                } elseif ($membership->left_at) {
+                    $membership->update(['left_at' => null]);
+                }
+
+                $this->guruAssignmentService->syncMembershipAssignment($membership->refresh());
+            }
+
+            $protectedRows = $memberships
+                ->flatten()
+                ->whereIn('id', $protectedMembershipIds)
+                ->filter(fn (GroupMember $membership) => $membership->status === UserStatus::Active);
+
+            if ($protectedRows->count() !== $protectedMembershipIds->count()) {
+                throw ValidationException::withMessages([
+                    'remove_protected_membership_ids' => 'Keanggotaan yang dipilih tidak dapat dinonaktifkan.',
+                ]);
+            }
+
+            foreach ($protectedRows as $membership) {
+                $this->deactivateMembership($membership);
+            }
+        });
+
+        Log::info('Sinkronisasi Keanggotaan Halaqoh.', [
+            'group_id' => $group->id,
+            'user_ids' => $desiredUserIds->all(),
+        ]);
+
+        return $this->membershipManagerData($group->fresh());
     }
 
     /**
@@ -101,6 +306,8 @@ class KeanggotaanHalaqohService
         $data = $this->normalizeMemberReference($data);
         $data = $this->normalizeLifecycleDates($data);
 
+        $this->ensureMemberGenderMatchesGroup($data, $memberReferenceField);
+
         $this->ensureActiveMembershipIsUnique($data, memberReferenceField: $memberReferenceField);
 
         $groupMember = GroupMember::query()->create($data);
@@ -123,6 +330,10 @@ class KeanggotaanHalaqohService
         $memberReferenceField = $this->memberReferenceField($data);
         $data = $this->normalizeMemberReference($data);
         $data = $this->normalizeLifecycleDates($data);
+
+        if (($data['status'] ?? null) === UserStatus::Active->value) {
+            $this->ensureMemberGenderMatchesGroup($data, $memberReferenceField);
+        }
 
         $this->ensureActiveMembershipIsUnique($data, $groupMember, $memberReferenceField);
 
@@ -269,12 +480,35 @@ class KeanggotaanHalaqohService
     /**
      * @param  array<string, mixed>  $data
      */
+    private function ensureMemberGenderMatchesGroup(array $data, string $memberReferenceField): void
+    {
+        $group = Group::query()->find($data['group_id'] ?? null);
+        $profile = MemberProfile::query()->find($data['participant_id'] ?? null);
+
+        if (! $group || ! $profile || $this->profileMatchesGroupGender($profile, $group)) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            $memberReferenceField => 'Peserta tidak sesuai dengan jenis kelamin Halaqoh.',
+        ]);
+    }
+
+    private function profileMatchesGroupGender(MemberProfile $profile, Group $group): bool
+    {
+        $audienceGender = $group->resolvedAudienceGender();
+
+        return ! $audienceGender || $profile->gender === $audienceGender;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
     private function ensureActiveMembershipIsUnique(
         array $data,
         ?GroupMember $currentMembership = null,
         string $memberReferenceField = 'user_id',
-    ): void
-    {
+    ): void {
         if (($data['status'] ?? null) !== UserStatus::Active->value) {
             return;
         }
@@ -303,6 +537,61 @@ class KeanggotaanHalaqohService
     private function memberReferenceField(array $data): string
     {
         return ! empty($data['user_id']) ? 'user_id' : 'participant_id';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function memberCandidateQuery(?Group $group = null): Builder
+    {
+        $audienceGender = $group?->resolvedAudienceGender();
+
+        return User::query()
+            ->active()
+            ->whereHas('role', fn (Builder $query) => $query
+                ->where('code', RoleCode::Member->value))
+            ->whereHas('memberProfiles', function (Builder $query) use ($audienceGender): void {
+                $query->where('participant_teacher_user.status', UserStatus::Active->value)
+                    ->where('participants.status', UserStatus::Active->value);
+
+                if ($audienceGender) {
+                    $query->where('participants.gender', $audienceGender->value);
+                }
+            })
+            ->with([
+                'memberProfiles' => function ($query) use ($audienceGender): void {
+                    $query->wherePivot('status', UserStatus::Active->value)
+                        ->where('participants.status', UserStatus::Active->value);
+
+                    if ($audienceGender) {
+                        $query->where('participants.gender', $audienceGender->value);
+                    }
+
+                    $query->with($this->candidateProfileRelations());
+                },
+            ]);
+    }
+
+    /**
+     * @return Collection<int, GroupMember>
+     */
+    private function activeMembershipsForGroup(Group $group): Collection
+    {
+        return GroupMember::query()
+            ->active()
+            ->where('group_id', $group->id)
+            ->with(['memberProfile.accountUsers'])
+            ->orderBy('id')
+            ->get();
+    }
+
+    private function deactivateMembership(GroupMember $membership): void
+    {
+        $membership->update([
+            'left_at' => $membership->left_at ?? Carbon::today()->toDateString(),
+            'status' => UserStatus::Inactive->value,
+        ]);
+        $this->guruAssignmentService->deactivateMembershipAssignment($membership);
     }
 
     /**

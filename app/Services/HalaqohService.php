@@ -186,7 +186,21 @@ class HalaqohService
     {
         $query = Group::withTrashed()
             ->where('program_id', $data['program_id'])
-            ->where('name', $data['name']);
+            ->where('name', $data['name'])
+            ->where('day', $data['day'])
+            ->where('start_time', $data['start_time'])
+            ->where('end_time', $data['end_time'])
+            ->where(function (Builder $teacherQuery) use ($data) {
+                if (! empty($data['teacher_user_id'])) {
+                    $teacherQuery
+                        ->where('teacher_user_id', (int) $data['teacher_user_id'])
+                        ->orWhere('teacher_id', (int) ($data['teacher_id'] ?? 0));
+
+                    return;
+                }
+
+                $teacherQuery->where('teacher_id', (int) $data['teacher_id']);
+            });
 
         if ($currentGroup) {
             $query->whereKeyNot($currentGroup->id);
@@ -197,7 +211,7 @@ class HalaqohService
         }
 
         throw ValidationException::withMessages([
-            'name' => 'Nama halaqoh sudah digunakan pada program Halaqoh.',
+            'name' => 'Halaqoh dengan guru dan jadwal yang sama sudah digunakan.',
         ]);
     }
 }

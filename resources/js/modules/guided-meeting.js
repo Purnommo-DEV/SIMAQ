@@ -162,7 +162,7 @@ function bindGuidedQuickAdd() {
         })
         .off('click.guidedMeetingQuickAdd', '[data-guided-candidate-add]')
         .on('click.guidedMeetingQuickAdd', '[data-guided-candidate-add]', function () {
-            addGuidedCandidate($(this));
+            confirmGuidedCandidate($(this));
         });
 }
 
@@ -494,6 +494,35 @@ function renderGuidedCandidates(candidates) {
     }).join(''));
 }
 
+function confirmGuidedCandidate($candidate) {
+    const $root = guidedRoot();
+    const name = $candidate.find('.text-sm.font-black').first().text().trim() || 'peserta ini';
+    const groupName = String($root.data('guided-group-name') || 'halaqoh ini');
+
+    if (! window.Swal?.fire) {
+        if (window.confirm(`Tambahkan ${name} ke ${groupName}?`)) {
+            addGuidedCandidate($candidate);
+        }
+
+        return;
+    }
+
+    window.Swal.fire({
+        icon: 'question',
+        title: 'Tambahkan peserta?',
+        text: `Anda akan menambahkan ${name} ke ${groupName}.`,
+        showCancelButton: true,
+        confirmButtonText: 'Tambahkan Peserta',
+        cancelButtonText: 'Batal',
+        reverseButtons: true,
+        focusCancel: true,
+    }).then((result) => {
+        if (result.isConfirmed) {
+            addGuidedCandidate($candidate);
+        }
+    });
+}
+
 function addGuidedCandidate($candidate) {
     const $root = guidedRoot();
     const groupId = $root.data('guided-group-id');
@@ -517,6 +546,11 @@ function addGuidedCandidate($candidate) {
             const membership = response.data?.membership;
 
             if (! membership) {
+                return;
+            }
+
+            if (membership.already_assigned) {
+                window.Simaq.alert.info('Peserta sudah terdaftar di Halaqoh ini.');
                 return;
             }
 

@@ -28,7 +28,7 @@
                 <x-label for="password" value="Password" required />
                 <div class="relative mt-2">
                     <x-input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Password" class="pr-12" />
-                    <button type="button" data-password-toggle="password" class="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-600" aria-label="Tampilkan password">
+                    <button type="button" data-password-toggle="password" class="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-600" aria-label="Tampilkan password" aria-pressed="false">
                         <i data-lucide="eye" class="h-5 w-5"></i>
                     </button>
                 </div>

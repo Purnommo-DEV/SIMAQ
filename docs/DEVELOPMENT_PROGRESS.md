@@ -1265,6 +1265,133 @@ Status:
 Next Task:
 - Tidak melanjutkan milestone lain pada sesi ini.
 
+## HAQU V2 Hotfix Halaqoh Membership Synchronization & Gender Validation (23 Agustus 2026)
+
+Completed:
+- Membership manager sekarang memuat kandidat setelah halaqoh dipilih melalui endpoint yang sudah membatasi gender di query backend. Halaqoh laki-laki hanya mengembalikan peserta laki-laki, dan halaqoh perempuan hanya mengembalikan peserta perempuan.
+- Simpan Keanggotaan memakai satu request sinkronisasi transaksional. Pilihan checkbox adalah state akhir untuk seluruh kandidat yang dapat dikelola: pilihan baru ditambahkan, pilihan yang dihapus dinonaktifkan, dan pilihan kosong menonaktifkan seluruh anggota yang dapat dikelola.
+- Sinkronisasi bersifat idempotent dan menonaktifkan baris aktif duplikat bila data lama sudah memiliki lebih dari satu membership aktif untuk peserta yang sama.
+- Existing membership yang tidak lagi memenuhi gender atau syarat kandidat tidak dimutasi saat halaman dibuka. Data tersebut ditampilkan terpisah sebagai data historis dan hanya dapat dinonaktifkan melalui aksi eksplisit.
+- Validasi gender diterapkan pada sinkronisasi, CRUD keanggotaan tunggal, pencarian Quick Add Guided Meeting, dan saat Quick Add menyimpan membership. Request manipulatif menerima error `Peserta tidak sesuai dengan jenis kelamin Halaqoh.` tanpa membuat data tidak valid.
+- Kartu peserta baru dirender dari payload server setelah halaqoh dipilih. Search dan filter hanya bekerja atas kandidat yang telah difilter gender. Setelah simpan, state checkbox dirender ulang dari hasil database.
+- Tidak ada cache membership khusus yang digunakan pada alur ini; respons sinkronisasi selalu dibentuk kembali dari database setelah transaksi selesai.
+
+Root cause:
+- UI bulk sebelumnya memuat seluruh kandidat pada render awal lalu menentukan membership aktif dengan beberapa request DataTable/detail. Penyimpanan menjalankan request tambah dan nonaktif satu per satu, sehingga kegagalan parsial atau state lama dapat meninggalkan peserta yang sudah dihapus centangnya.
+- Tidak ada pembatasan gender pada query kandidat membership maupun validasi service Quick Add.
+
+Files created:
+- `app/Http/Requests/SyncKeanggotaanHalaqohRequest.php`
+
+Files changed:
+- `app/Http/Controllers/Master/KeanggotaanHalaqohController.php`
+- `app/Services/KeanggotaanHalaqohService.php`
+- `app/Services/GuidedMeetingService.php`
+- `routes/web.php`
+- `resources/views/keanggotaan-halaqoh/index.blade.php`
+- `resources/js/modules/keanggotaan-halaqoh.js`
+- `tests/Feature/Master/KeanggotaanHalaqohManagementTest.php`
+- `tests/Feature/Activity/GuidedMeetingTest.php`
+- Generated Vite assets through `npm.cmd run build`.
+
+Verification:
+- PHP syntax checks for touched PHP files: passed.
+- JavaScript syntax check for `resources/js/modules/keanggotaan-halaqoh.js`: passed.
+- Blade cache, route audit, and migration status: passed; no new migration is required by this hotfix.
+- Targeted membership tests: 14 passed, 107 assertions.
+- Guided Meeting regression: 10 passed, 66 assertions.
+- Full regression: 164 passed, 1,000 assertions.
+- Production Vite build: passed. Existing bundle-size warning remains non-blocking.
+- One initial full-suite retry encountered a Windows Blade compiled-view file lock while an existing local server held the cache file. After stopping that server and clearing/rebuilding compiled views, the full regression passed cleanly.
+
+Status:
+- HOTFIX COMPLETED untuk Halaqoh Membership Synchronization & Gender Validation.
+- Tidak ada remaining issue pada scope milestone ini.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
+## HAQU V2 User & Registration Hotfix (23 Agustus 2026)
+
+Completed:
+- Seluruh input password yang terdeteksi pada Login, registrasi publik,
+  User Management, approval historis, reset password, dan Profile sekarang
+  memiliki tombol show/hide berbasis icon eye. Tombol memakai type="button",
+  aria-label, aria-pressed, dan touch target minimal 44px sehingga tidak
+  mengubah nilai password atau mengganggu submit/autofill.
+- Registrasi publik sekarang membuat User aktif dengan role
+  participant/Member melalui UserManagementService dalam transaksi yang
+  sama dengan pembuatan audit registration dan membership.
+- Form registrasi publik sekarang menerima password + konfirmasi dan memilih
+  banyak halaqoh melalui checkbox card yang responsif. Semua group divalidasi
+  ulang di server, termasuk status aktif, program Halaqoh, gender audience,
+  dan distinct selection.
+- Setiap halaqoh yang dipilih otomatis diaktifkan sebagai membership User.
+  Sinkronisasi membership tetap idempotent sehingga tidak membuat row duplikat.
+  Kolom group_id lama dipertahankan sebagai compatibility reference dan
+  group_ids menyimpan seluruh pilihan baru.
+- Pesan sukses publik menjadi "Registrasi berhasil. Akun Anda sudah aktif."
+  dan pengguna diarahkan ke Login melalui success dialog/link. Jalur approval
+  admin tetap tersedia untuk record pending historis.
+- Guard nama Halaqoh tidak lagi menganggap nama saja sebagai identitas unik.
+  Duplikasi hanya ditolak bila program, nama, guru, hari, dan jam mulai/selesai
+  sama; nama sama pada hari berbeda sekarang dapat coexist.
+- Quick-add peserta pada Guided Meeting sekarang selalu meminta konfirmasi
+  sebelum POST. Cancel tidak mengubah data. Respons membership idempotent
+  memberi pesan "Peserta sudah terdaftar di Halaqoh ini." tanpa menambah row.
+
+Files created:
+- database/migrations/2026_08_23_000023_add_group_ids_to_public_registrations_table.php
+
+Files changed:
+- app/Http/Controllers/PublicPortalController.php
+- app/Http/Requests/StorePublicRegistrationRequest.php
+- app/Models/PublicRegistration.php
+- app/Services/PublicRegistrationService.php
+- app/Services/HalaqohService.php
+- app/Services/GuidedMeetingService.php
+- resources/js/modules/foundation.js
+- resources/js/modules/public-portal.js
+- resources/js/modules/guided-meeting.js
+- resources/views/public/registration.blade.php
+- resources/views/auth/login.blade.php
+- resources/views/admin/users/partials/form.blade.php
+- resources/views/admin/users/partials/reset-password-modal.blade.php
+- resources/views/admin/registrations/partials/approve-modal.blade.php
+- resources/views/profile/show.blade.php
+- tests/Feature/PublicPortalTest.php
+- tests/Feature/Master/HalaqohManagementTest.php
+- tests/Feature/Activity/GuidedMeetingTest.php
+- Generated Vite assets and public/build/manifest.json
+- docs/DEVELOPMENT_PROGRESS.md
+
+Verification:
+- PHP syntax lint untuk seluruh PHP file yang berubah: passed.
+- node --check untuk foundation, public portal, dan guided meeting: passed.
+- php artisan migrate --force: migration
+  2026_08_23_000023_add_group_ids_to_public_registrations_table passed.
+- php artisan migrate:status: seluruh migration termasuk migration baru
+  berstatus Ran.
+- php artisan view:cache: passed.
+- php artisan route:list: route registration, Halaqoh, dan Guided Meeting
+  tetap terdaftar.
+- npm run build: passed, 1,846 modules transformed. Existing chunk-size
+  warning tetap non-blocking.
+- git diff --check: passed.
+- Targeted regression Public Portal: 7 passed, 57 assertions.
+- Targeted regression Halaqoh, membership, dan jadwal: passed.
+- Targeted regression Guided Meeting: 9 passed, 55 assertions.
+- Admin registration approval dan User Management: passed.
+- Full regression suite: 160 passed, 948 assertions.
+
+Status:
+- HOTFIX COMPLETED untuk scope User, Public Registration, Halaqoh duplicate
+  context, Teacher quick-add confirmation, dan Password Visibility.
+- Tidak ada remaining issue yang ditemukan pada scope milestone ini.
+
+Next Task:
+- Tidak melanjutkan milestone lain pada sesi ini.
+
 ## HAQU V2 Production Hotfix - Recurring Schedule Synchronization (04 Agustus 2026)
 
 Completed:

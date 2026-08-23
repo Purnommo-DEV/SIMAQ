@@ -11,6 +11,7 @@ use App\Models\Group;
 use App\Models\MemberProfile;
 use App\Models\Schedule;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -133,10 +134,16 @@ class PublicPortalTest extends TestCase
             ->assertDontSee('Rabu');
     }
 
-    public function test_public_registration_is_stored_as_pending_until_admin_approval(): void
+    public function test_public_registration_creates_an_active_user_and_multiple_memberships(): void
     {
+        $this->seed(RoleSeeder::class);
+
         $group = Group::factory()->create([
             'name' => 'Tahsin Dewasa A',
+            'audience_gender' => MemberGender::Male->value,
+        ]);
+        $secondGroup = Group::factory()->create([
+            'name' => 'Tahsin Dewasa B',
             'audience_gender' => MemberGender::Male->value,
         ]);
 
@@ -147,8 +154,10 @@ class PublicPortalTest extends TestCase
             'phone' => '081234567890',
             'address' => 'Dekat Masjid Ummuh',
             'birth_date' => '1995-05-10',
-            'group_id' => $group->id,
+            'group_ids' => [$group->id, $secondGroup->id],
             'notes' => 'Siap mengikuti halaqoh.',
+            'password' => 'password-rahasia',
+            'password_confirmation' => 'password-rahasia',
             'consent' => '1',
         ]);
 
@@ -157,17 +166,20 @@ class PublicPortalTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.registration.full_name', 'Ahmad Pendaftar')
             ->assertJsonPath('data.registration.username', 'ahmad-pendaftar')
-            ->assertJsonPath('data.registration.group_name', 'Tahsin Dewasa A')
-            ->assertJsonPath('data.registration.status', PublicRegistrationStatus::Pending->label());
+            ->assertJsonPath('data.registration.group_names.0', 'Tahsin Dewasa A')
+            ->assertJsonPath('data.registration.group_names.1', 'Tahsin Dewasa B')
+            ->assertJsonPath('data.registration.status', PublicRegistrationStatus::Approved->label());
 
         $this->assertDatabaseHas('public_registrations', [
             'full_name' => 'Ahmad Pendaftar',
             'username' => 'ahmad-pendaftar',
             'group_id' => $group->id,
-            'status' => PublicRegistrationStatus::Pending->value,
+            'status' => PublicRegistrationStatus::Approved->value,
         ]);
-        $this->assertDatabaseMissing('users', ['username' => 'ahmad-pendaftar']);
-        $this->assertDatabaseCount('group_members', 0);
+        $user = User::query()->where('username', 'ahmad-pendaftar')->firstOrFail();
+        $this->assertTrue($user->isMember());
+        $this->assertSame(2, $user->memberProfiles()->firstOrFail()->memberships()->count());
+        $this->assertDatabaseCount('group_members', 2);
     }
 
     public function test_public_registration_rejects_duplicate_legacy_identity_without_deleting_it(): void
@@ -186,6 +198,8 @@ class PublicPortalTest extends TestCase
             'gender' => MemberGender::Male->value,
             'phone' => '081211111111',
             'group_id' => $group->id,
+            'password' => 'password-rahasia',
+            'password_confirmation' => 'password-rahasia',
             'consent' => '1',
         ])
             ->assertUnprocessable()
@@ -207,6 +221,8 @@ class PublicPortalTest extends TestCase
             'gender' => MemberGender::Male->value,
             'phone' => '081233333333',
             'group_id' => $group->id,
+            'password' => 'password-rahasia',
+            'password_confirmation' => 'password-rahasia',
             'consent' => '1',
         ])
             ->assertUnprocessable()

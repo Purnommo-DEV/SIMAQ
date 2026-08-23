@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Helpers\AjaxResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreKeanggotaanHalaqohRequest;
+use App\Http\Requests\SyncKeanggotaanHalaqohRequest;
 use App\Http\Requests\UpdateKeanggotaanHalaqohRequest;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -45,6 +46,29 @@ class KeanggotaanHalaqohController extends Controller
             'recordsTotal' => $result['recordsTotal'],
             'recordsFiltered' => $result['recordsFiltered'],
             'data' => $result['data']->map(fn (GroupMember $groupMember, int $index) => $this->datatableRow($groupMember, $request, $index))->values(),
+        ]);
+    }
+
+    public function managerData(Group $group): JsonResponse
+    {
+        Gate::authorize('viewAny', GroupMember::class);
+
+        return AjaxResponse::success('Kandidat anggota halaqoh berhasil dimuat.', [
+            'membership_manager' => $this->keanggotaanHalaqohService->membershipManagerData($group),
+        ]);
+    }
+
+    public function synchronize(SyncKeanggotaanHalaqohRequest $request, Group $group): JsonResponse
+    {
+        $data = $this->keanggotaanHalaqohService->synchronize(
+            $group,
+            $request->validated(),
+            $request->user()->can('create', GroupMember::class),
+            $request->user()->can('keanggotaan.delete'),
+        );
+
+        return AjaxResponse::success('Anggota Halaqoh berhasil diperbarui.', [
+            'membership_manager' => $data,
         ]);
     }
 

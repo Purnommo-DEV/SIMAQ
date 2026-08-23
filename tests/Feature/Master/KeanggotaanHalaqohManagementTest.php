@@ -3,12 +3,13 @@
 namespace Tests\Feature\Master;
 
 use App\Enums\LearningDay;
+use App\Enums\MemberGender;
 use App\Enums\RoleCode;
 use App\Enums\UserStatus;
 use App\Models\Group;
 use App\Models\GroupMember;
-use App\Models\MemberProfile;
 use App\Models\LearningJournal;
+use App\Models\MemberProfile;
 use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,13 +46,24 @@ class KeanggotaanHalaqohManagementTest extends TestCase
             ->assertSee('Kelola Anggota Halaqoh')
             ->assertSee('Kelola Keanggotaan Satu Layar')
             ->assertSee('Bulk Membership')
-            ->assertSee('Save Membership')
+            ->assertSee('Simpan Keanggotaan')
             ->assertSee('Ahmad Peserta')
             ->assertSee('@ahmad_peserta')
-            ->assertSee('data-user-id="'.$memberUser->id.'"', false)
-            ->assertSee('Materi Terbaru')
+            ->assertSee('Pilih halaqoh untuk menampilkan peserta yang dapat dikelola.')
+            ->assertDontSee('data-user-id="'.$memberUser->id.'"', false)
+            ->assertDontSee('Materi Terbaru')
             ->assertDontSee('Materi Lama')
             ->assertSee('Halaqoh Ikhwan A');
+
+        $group = Group::query()->where('name', 'Halaqoh Ikhwan A')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->getJson(route('keanggotaan-halaqoh.members', $group))
+            ->assertOk()
+            ->assertJsonFragment([
+                'user_id' => $memberUser->id,
+                'latest_topic' => 'Materi Terbaru',
+            ]);
     }
 
     public function test_teacher_role_cannot_view_keanggotaan_halaqoh_index(): void
@@ -71,14 +83,20 @@ class KeanggotaanHalaqohManagementTest extends TestCase
         $unlinkedParticipant = MemberProfile::factory()->create(['full_name' => 'Peserta Belum Punya Akun']);
 
         GroupMember::factory()->create(['participant_id' => $legacyMember->id]);
+        $group = Group::factory()->create();
 
         $this->actingAs($admin)
             ->get(route('keanggotaan-halaqoh.index'))
             ->assertOk()
             ->assertSee('User Punya Profil')
-            ->assertSee('data-user-id="'.$linkedUser->id.'"', false)
+            ->assertDontSee('data-user-id="'.$linkedUser->id.'"', false)
             ->assertDontSee('Peserta Legacy Aktif')
             ->assertDontSee('Peserta Belum Punya Akun');
+
+        $this->actingAs($admin)
+            ->getJson(route('keanggotaan-halaqoh.members', $group))
+            ->assertOk()
+            ->assertJsonFragment(['user_id' => $linkedUser->id]);
 
         $this->assertNotSame($linkedParticipant->id, $unlinkedParticipant->id);
     }
@@ -200,6 +218,154 @@ class KeanggotaanHalaqohManagementTest extends TestCase
             ->assertJsonValidationErrors(['participant_id']);
     }
 
+    public function test_admin_can_fully_synchronize_memberships_without_creating_duplicates(): void
+    {
+        Carbon::setTestNow('2026-08-23');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+        $group = Group::factory()->create([
+            'name' => 'Tahsin Ikhwan Sinkron',
+            'audience_gender' => MemberGender::Male->value,
+        ]);
+        [$firstUser, $firstProfile] = $this->createMember(['gender' => MemberGender::Male->value], ['name' => 'Ahmad']);
+        [$secondUser, $secondProfile] = $this->createMember(['gender' => MemberGender::Male->value], ['name' => 'Budi']);
+        [$thirdUser, $thirdProfile] = $this->createMember(['gender' => MemberGender::Male->value], ['name' => 'Rudi']);
+        [$fourthUser, $fourthProfile] = $this->createMember(['gender' => MemberGender::Male->value], ['name' => 'Hasan']);
+
+        foreach ([$firstProfile, $secondProfile, $thirdProfile] as $profile) {
+            GroupMember::factory()->create([
+                'group_id' => $group->id,
+                'participant_id' => $profile->id,
+                'joined_at' => '2026-08-01',
+            ]);
+        }
+
+        $synchronize = function (array $userIds) use ($admin, $group) {
+            return $this->actingAs($admin)->postJson(route('keanggotaan-halaqoh.synchronize', $group), [
+                'joined_at' => '2026-08-23',
+                'user_ids' => $userIds,
+            ]);
+        };
+
+        $synchronize([$firstUser->id, $secondUser->id])
+            ->assertOk()
+            ->assertJsonPath('message', 'Anggota Halaqoh berhasil diperbarui.');
+        $this->assertActiveMembershipProfiles($group, [$firstProfile, $secondProfile]);
+
+        $synchronize([$firstUser->id, $thirdUser->id, $fourthUser->id])->assertOk();
+        $this->assertActiveMembershipProfiles($group, [$firstProfile, $thirdProfile, $fourthProfile]);
+
+        $this->actingAs($admin)
+            ->postJson(route('keanggotaan-halaqoh.synchronize', $group), [
+                'joined_at' => '2026-08-23',
+            ])
+            ->assertOk();
+        $this->assertActiveMembershipProfiles($group, []);
+
+        $synchronize([$firstUser->id, $secondUser->id, $thirdUser->id])->assertOk();
+        $synchronize([$firstUser->id, $secondUser->id, $thirdUser->id])->assertOk();
+        $this->assertActiveMembershipProfiles($group, [$firstProfile, $secondProfile, $thirdProfile]);
+
+        foreach ([$firstProfile, $secondProfile, $thirdProfile] as $profile) {
+            $this->assertSame(1, GroupMember::query()
+                ->active()
+                ->where('group_id', $group->id)
+                ->where('participant_id', $profile->id)
+                ->count());
+        }
+    }
+
+    public function test_membership_manager_filters_candidates_by_group_gender_and_preserves_protected_legacy_membership(): void
+    {
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+        $maleGroup = Group::factory()->create([
+            'name' => 'Tahsin Ikhwan Filter',
+            'audience_gender' => MemberGender::Male->value,
+        ]);
+        $femaleGroup = Group::factory()->create([
+            'name' => 'Tahsin Akhwat Filter',
+            'audience_gender' => MemberGender::Female->value,
+        ]);
+        [$maleUser] = $this->createMember(['gender' => MemberGender::Male->value], ['name' => 'Ahmad Kandidat']);
+        [$femaleUser, $femaleProfile] = $this->createMember(['gender' => MemberGender::Female->value], ['name' => 'Aisyah Kandidat']);
+        $legacyMembership = GroupMember::factory()->create([
+            'group_id' => $maleGroup->id,
+            'participant_id' => $femaleProfile->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson(route('keanggotaan-halaqoh.members', $maleGroup))
+            ->assertOk()
+            ->assertJsonPath('data.membership_manager.audience_gender', MemberGender::Male->value)
+            ->assertJsonPath('data.membership_manager.candidates.0.user_id', $maleUser->id)
+            ->assertJsonCount(1, 'data.membership_manager.candidates')
+            ->assertJsonFragment(['id' => $legacyMembership->id]);
+
+        $this->assertDatabaseHas('group_members', [
+            'id' => $legacyMembership->id,
+            'status' => UserStatus::Active->value,
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson(route('keanggotaan-halaqoh.members', $femaleGroup))
+            ->assertOk()
+            ->assertJsonPath('data.membership_manager.audience_gender', MemberGender::Female->value)
+            ->assertJsonPath('data.membership_manager.candidates.0.user_id', $femaleUser->id)
+            ->assertJsonCount(1, 'data.membership_manager.candidates');
+
+        $this->actingAs($admin)
+            ->postJson(route('keanggotaan-halaqoh.synchronize', $maleGroup), [
+                'joined_at' => '2026-08-23',
+                'user_ids' => [$femaleUser->id],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_ids'])
+            ->assertJsonPath('errors.user_ids.0', 'Peserta tidak sesuai dengan jenis kelamin Halaqoh.');
+
+        $this->assertDatabaseMissing('group_members', [
+            'group_id' => $maleGroup->id,
+            'participant_id' => $femaleProfile->id,
+            'status' => UserStatus::Inactive->value,
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson(route('keanggotaan-halaqoh.synchronize', $maleGroup), [
+                'joined_at' => '2026-08-23',
+                'user_ids' => [],
+                'remove_protected_membership_ids' => [$legacyMembership->id],
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('group_members', [
+            'id' => $legacyMembership->id,
+            'status' => UserStatus::Inactive->value,
+        ]);
+    }
+
+    public function test_single_membership_crud_rejects_a_gender_mismatch(): void
+    {
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+        $group = Group::factory()->create(['audience_gender' => MemberGender::Male->value]);
+        [$femaleUser, $femaleProfile] = $this->createMember(['gender' => MemberGender::Female->value]);
+
+        $this->actingAs($admin)
+            ->postJson(route('keanggotaan-halaqoh.store'), [
+                'user_id' => $femaleUser->id,
+                'group_id' => $group->id,
+                'joined_at' => '2026-08-23',
+                'status' => UserStatus::Active->value,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_id'])
+            ->assertJsonPath('errors.user_id.0', 'Peserta tidak sesuai dengan jenis kelamin Halaqoh.');
+
+        $this->assertDatabaseMissing('group_members', [
+            'group_id' => $group->id,
+            'participant_id' => $femaleProfile->id,
+        ]);
+    }
+
     public function test_store_keanggotaan_halaqoh_validation_returns_422(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
@@ -303,5 +469,27 @@ class KeanggotaanHalaqohManagementTest extends TestCase
                 'status' => UserStatus::Active->value,
             ])
             ->assertForbidden();
+    }
+
+    /**
+     * @param  list<MemberProfile>  $profiles
+     */
+    private function assertActiveMembershipProfiles(Group $group, array $profiles): void
+    {
+        $actualProfileIds = GroupMember::query()
+            ->active()
+            ->where('group_id', $group->id)
+            ->orderBy('participant_id')
+            ->pluck('participant_id')
+            ->map(fn ($profileId) => (int) $profileId)
+            ->all();
+        $expectedProfileIds = collect($profiles)
+            ->pluck('id')
+            ->map(fn ($profileId) => (int) $profileId)
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame($expectedProfileIds, $actualProfileIds);
     }
 }

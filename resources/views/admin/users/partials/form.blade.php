@@ -26,12 +26,18 @@
     @if ($withPassword)
         <div>
             <x-label for="{{ $idPrefix }}-password" value="Password" required />
-            <x-input id="{{ $idPrefix }}-password" class="mt-2" type="password" name="password" required minlength="8" autocomplete="new-password" />
+            <div class="relative mt-2">
+                <x-input id="{{ $idPrefix }}-password" class="pr-12" type="password" name="password" required minlength="8" autocomplete="new-password" />
+                <button type="button" data-password-toggle="{{ $idPrefix }}-password" class="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-600" aria-label="Tampilkan password" aria-pressed="false"><i data-lucide="eye" class="h-4 w-4"></i></button>
+            </div>
         </div>
 
         <div>
             <x-label for="{{ $idPrefix }}-password-confirmation" value="Konfirmasi Password" required />
-            <x-input id="{{ $idPrefix }}-password-confirmation" class="mt-2" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password" />
+            <div class="relative mt-2">
+                <x-input id="{{ $idPrefix }}-password-confirmation" class="pr-12" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password" />
+                <button type="button" data-password-toggle="{{ $idPrefix }}-password-confirmation" class="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-600" aria-label="Tampilkan password" aria-pressed="false"><i data-lucide="eye" class="h-4 w-4"></i></button>
+            </div>
         </div>
     @endif
 

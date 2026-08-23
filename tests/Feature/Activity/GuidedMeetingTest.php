@@ -3,6 +3,7 @@
 namespace Tests\Feature\Activity;
 
 use App\Enums\AttendanceStatus;
+use App\Enums\MemberGender;
 use App\Enums\UserStatus;
 use App\Models\AttendanceDetail;
 use App\Models\AttendanceSession;
@@ -278,7 +279,8 @@ class GuidedMeetingTest extends TestCase
                 'meeting_date' => '2026-07-26',
                 'user_id' => $candidate->id,
             ])
-            ->assertOk();
+            ->assertOk()
+            ->assertJsonPath('data.membership.already_assigned', true);
 
         $this->assertDatabaseHas('group_members', [
             'group_id' => $group->id,
@@ -286,6 +288,51 @@ class GuidedMeetingTest extends TestCase
             'status' => UserStatus::Active->value,
         ]);
         $this->assertDatabaseCount('group_members', 1);
+    }
+
+    public function test_guided_quick_add_enforces_the_group_gender_restriction(): void
+    {
+        Carbon::setTestNow('2026-07-26 09:00:00');
+        $this->beforeApplicationDestroyed(fn () => Carbon::setTestNow());
+
+        [$teacherUser, $group] = $this->guidedFixture(0);
+        $group->update(['audience_gender' => MemberGender::Male->value]);
+        [$maleUser, $maleProfile] = $this->createMember(['gender' => MemberGender::Male->value], ['name' => 'Peserta Ikhwan']);
+        [$femaleUser, $femaleProfile] = $this->createMember(['gender' => MemberGender::Female->value], ['name' => 'Peserta Akhwat']);
+
+        $this->actingAs($teacherUser)
+            ->getJson(route('absensi.guided.members', $group).'?search=Peserta')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $maleUser->id])
+            ->assertJsonMissing(['id' => $femaleUser->id]);
+
+        $this->actingAs($teacherUser)
+            ->postJson(route('absensi.guided.member.store', $group), [
+                'meeting_date' => '2026-07-26',
+                'user_id' => $femaleUser->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_id'])
+            ->assertJsonPath('errors.user_id.0', 'Peserta tidak sesuai dengan jenis kelamin Halaqoh.');
+
+        $this->assertDatabaseMissing('group_members', [
+            'group_id' => $group->id,
+            'participant_id' => $femaleProfile->id,
+        ]);
+
+        $this->actingAs($teacherUser)
+            ->postJson(route('absensi.guided.member.store', $group), [
+                'meeting_date' => '2026-07-26',
+                'user_id' => $maleUser->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.membership.user_id', $maleUser->id);
+
+        $this->assertDatabaseHas('group_members', [
+            'group_id' => $group->id,
+            'participant_id' => $maleProfile->id,
+            'status' => UserStatus::Active->value,
+        ]);
     }
 
     public function test_guided_workspace_defaults_new_attendance_to_absent(): void

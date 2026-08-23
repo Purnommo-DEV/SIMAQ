@@ -433,7 +433,13 @@ function bindPasswordToggle() {
             }
 
             target.type = target.type === 'password' ? 'text' : 'password';
-            $(this).find('i').attr('data-lucide', target.type === 'password' ? 'eye' : 'eye-off');
+            const visible = target.type === 'text';
+
+            $(this)
+                .attr('aria-label', visible ? 'Sembunyikan password' : 'Tampilkan password')
+                .attr('aria-pressed', visible ? 'true' : 'false')
+                .find('[data-lucide]')
+                .attr('data-lucide', visible ? 'eye-off' : 'eye');
             window.refreshSimaqIcons?.();
         });
 }

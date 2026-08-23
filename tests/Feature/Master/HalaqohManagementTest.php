@@ -160,7 +160,7 @@ class HalaqohManagementTest extends TestCase
             ->assertJsonValidationErrors(['teacher_id', 'name', 'day', 'end_time', 'status']);
     }
 
-    public function test_duplicate_halaqoh_name_is_rejected(): void
+    public function test_duplicate_halaqoh_name_is_rejected_for_the_same_teacher_and_schedule(): void
     {
         $admin = User::factory()->withRole(RoleCode::Admin)->create();
         $teacher = Teacher::factory()->create();
@@ -168,6 +168,9 @@ class HalaqohManagementTest extends TestCase
         Group::factory()->create([
             'teacher_id' => $teacher->id,
             'name' => 'Halaqoh Ikhwan A',
+            'day' => LearningDay::Sunday->value,
+            'start_time' => '08:00',
+            'end_time' => '09:30',
         ]);
 
         $this->actingAs($admin)
@@ -182,6 +185,33 @@ class HalaqohManagementTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['name']);
+    }
+
+    public function test_duplicate_halaqoh_name_is_allowed_for_a_different_day(): void
+    {
+        $admin = User::factory()->withRole(RoleCode::Admin)->create();
+        $teacher = Teacher::factory()->create();
+
+        Group::factory()->create([
+            'teacher_id' => $teacher->id,
+            'name' => 'Halaqoh Ikhwan A',
+            'day' => LearningDay::Wednesday->value,
+            'start_time' => '19:00',
+            'end_time' => '20:30',
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson(route('halaqoh.store'), [
+                'teacher_id' => $teacher->id,
+                'name' => 'Halaqoh Ikhwan A',
+                'location' => 'Lokasi lain',
+                'day' => LearningDay::Thursday->value,
+                'start_time' => '19:00',
+                'end_time' => '20:30',
+                'status' => UserStatus::Active->value,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.group.name', 'Halaqoh Ikhwan A');
     }
 
     public function test_admin_can_show_and_update_halaqoh(): void

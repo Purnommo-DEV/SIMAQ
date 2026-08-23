@@ -42,14 +42,18 @@ class PublicPortalController extends Controller
     {
         $registration = $this->publicRegistrationService->store($request->validated());
 
-        return AjaxResponse::success('Pendaftaran berhasil disimpan.', [
+        return AjaxResponse::success('Registrasi berhasil. Akun Anda sudah aktif.', [
             'registration' => [
                 'id' => $registration->id,
                 'full_name' => $registration->full_name,
                 'username' => $registration->username,
-                'group_name' => $registration->group?->name,
+                'group_names' => $registration->selectedGroups
+                    ->pluck('name')
+                    ->values()
+                    ->all(),
                 'status' => $registration->status?->label(),
             ],
+            'login_url' => route('login'),
         ]);
     }
 

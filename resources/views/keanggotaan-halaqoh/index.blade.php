@@ -29,10 +29,8 @@
     <x-card
         class="mb-6 overflow-visible border-emerald-200 bg-gradient-to-br from-white via-emerald-50/70 to-teal-50/50"
         data-membership-manager
-        data-membership-store-url="{{ route('keanggotaan-halaqoh.store') }}"
-        data-membership-datatable-url="{{ route('keanggotaan-halaqoh.datatable') }}"
-        data-membership-show-url-template="{{ route('keanggotaan-halaqoh.show', ['groupMember' => '__ID__']) }}"
-        data-membership-destroy-url-template="{{ route('keanggotaan-halaqoh.destroy', ['groupMember' => '__ID__']) }}"
+        data-membership-members-url-template="{{ route('keanggotaan-halaqoh.members', ['group' => '__ID__']) }}"
+        data-membership-synchronize-url-template="{{ route('keanggotaan-halaqoh.synchronize', ['group' => '__ID__']) }}"
         data-can-create="{{ $canCreateMembership ? 'true' : 'false' }}"
         data-can-delete="{{ $canDeleteMembership ? 'true' : 'false' }}"
     >
@@ -44,7 +42,7 @@
                 </div>
                 <h2 class="mt-3 text-xl font-black text-slate-950">Kelola Keanggotaan Satu Layar</h2>
                 <p class="mt-2 max-w-3xl text-sm font-medium leading-6 text-slate-600">
-                    Pilih satu halaqoh, centang User yang menjadi anggota, atau hapus centang untuk menonaktifkan keanggotaan aktif. Riwayat tetap tersimpan.
+                    Pilih satu halaqoh, lalu tetapkan daftar peserta akhir melalui satu kali penyimpanan. Riwayat keanggotaan tetap tersimpan.
                 </p>
             </div>
 
@@ -66,7 +64,11 @@
                 <select id="membership-manager-group" data-membership-group-select class="mt-2 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
                     <option value="">Pilih halaqoh untuk dikelola</option>
                     @foreach ($groups as $group)
-                        <option value="{{ $group->id }}">{{ $group->name }} - {{ $group->teacherLabel() }}</option>
+                        <option
+                            value="{{ $group->id }}"
+                            data-audience-gender="{{ $group->resolvedAudienceGender()?->value }}"
+                            data-audience-gender-label="{{ $group->resolvedAudienceGender()?->label() }}"
+                        >{{ $group->name }} - {{ $group->teacherLabel() }}</option>
                     @endforeach
                 </select>
             </div>
@@ -80,6 +82,10 @@
                 <p class="text-xs font-black uppercase text-emerald-700">Status</p>
                 <p class="mt-1 text-sm font-black text-slate-900" data-membership-load-state>Pilih halaqoh</p>
             </div>
+        </div>
+
+        <div data-membership-gender-notice class="mt-4 hidden rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-bold leading-6 text-sky-900">
+            <span data-membership-gender-notice-text></span>
         </div>
 
         <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_220px] xl:items-end">
@@ -103,7 +109,7 @@
         <div class="mt-5 grid gap-3 sm:grid-cols-3">
             <div class="rounded-3xl border border-emerald-100 bg-white/90 p-4 shadow-sm">
                 <p class="text-xs font-black uppercase text-emerald-700">Total User</p>
-                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-total>{{ $memberCandidates->count() }}</p>
+                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-total>0</p>
             </div>
             <div class="rounded-3xl border border-teal-100 bg-white/90 p-4 shadow-sm">
                 <p class="text-xs font-black uppercase text-teal-700">Dipilih</p>
@@ -111,7 +117,7 @@
             </div>
             <div class="rounded-3xl border border-amber-100 bg-white/90 p-4 shadow-sm">
                 <p class="text-xs font-black uppercase text-amber-700">Belum Dipilih</p>
-                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-remaining>{{ $memberCandidates->count() }}</p>
+                <p class="mt-1 text-2xl font-black text-slate-950" data-membership-remaining>0</p>
             </div>
         </div>
 
@@ -120,18 +126,18 @@
                 <div class="min-w-0">
                     <h3 class="text-base font-black text-slate-950">Daftar User</h3>
                     <p class="mt-1 text-sm font-semibold leading-6 text-slate-500" data-membership-helper>
-                        Semua akun aktif ber-role User ditampilkan sebagai kartu. Centang akun setelah memilih halaqoh.
+                        Pilih halaqoh untuk menampilkan peserta yang dapat dikelola.
                     </p>
                 </div>
                 <div class="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800 ring-1 ring-emerald-100">
                     <i data-lucide="users" class="h-4 w-4"></i>
-                    <span data-membership-visible-count>{{ $memberCandidates->count() }}</span>
+                    <span data-membership-visible-count>0</span>
                     tampil
                 </div>
             </div>
 
             <div data-membership-user-grid class="grid min-w-0 gap-3 md:grid-cols-2">
-                @forelse ($memberCandidates as $candidate)
+                @forelse ($memberCandidates->take(0) as $candidate)
                     @php
                         $initial = mb_strtoupper(mb_substr($candidate['name'], 0, 1));
                         $genderBadgeClass = $candidate['gender'] === \App\Enums\MemberGender::Male->value
@@ -207,6 +213,12 @@
                 @endforelse
             </div>
 
+            <div data-membership-protected-members class="mt-4 hidden rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <h4 class="text-sm font-black text-amber-950">Keanggotaan historis perlu ditinjau</h4>
+                <p class="mt-1 text-xs font-semibold leading-5 text-amber-800">Data ini tidak termasuk kandidat yang dapat dipilih. Centang hanya bila ingin menonaktifkan keanggotaan tersebut secara eksplisit.</p>
+                <div data-membership-protected-member-list class="mt-3 grid gap-2"></div>
+            </div>
+
             <div data-membership-empty class="hidden rounded-3xl border border-dashed border-emerald-200 bg-white p-6 text-center">
                 <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
                     <i data-lucide="search" class="h-7 w-7"></i>
@@ -220,17 +232,17 @@
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0">
                     <p class="text-sm font-black text-slate-950" data-membership-dirty-label>Belum ada perubahan</p>
-                    <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Save Membership akan menjalankan perubahan yang Anda pilih pada layar ini.</p>
+                    <p class="mt-1 text-xs font-semibold leading-5 text-slate-500">Simpan Keanggotaan akan menyamakan anggota aktif dengan pilihan pada layar ini.</p>
                 </div>
                 @if ($canManageMembership)
                     <x-button type="button" class="w-full sm:w-auto" data-membership-save>
                         <i data-lucide="save" class="h-4 w-4"></i>
-                        Save Membership
+                        Simpan Keanggotaan
                     </x-button>
                 @else
                     <x-button type="button" class="w-full sm:w-auto" data-membership-save disabled>
                         <i data-lucide="save" class="h-4 w-4"></i>
-                        Save Membership
+                        Simpan Keanggotaan
                     </x-button>
                 @endif
             </div>

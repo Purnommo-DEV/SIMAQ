@@ -46,17 +46,26 @@
 
                 <div>
                     <x-label for="profile-current-password" value="Password Saat Ini" required />
-                    <x-input id="profile-current-password" class="mt-2" type="password" name="current_password" required autocomplete="current-password" />
+                    <div class="relative mt-2">
+                        <x-input id="profile-current-password" class="pr-12" type="password" name="current_password" required autocomplete="current-password" />
+                        <button type="button" data-password-toggle="profile-current-password" class="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-600" aria-label="Tampilkan password" aria-pressed="false"><i data-lucide="eye" class="h-4 w-4"></i></button>
+                    </div>
                 </div>
 
                 <div>
                     <x-label for="profile-password" value="Password Baru" required />
-                    <x-input id="profile-password" class="mt-2" type="password" name="password" required minlength="8" autocomplete="new-password" />
+                    <div class="relative mt-2">
+                        <x-input id="profile-password" class="pr-12" type="password" name="password" required minlength="8" autocomplete="new-password" />
+                        <button type="button" data-password-toggle="profile-password" class="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-600" aria-label="Tampilkan password" aria-pressed="false"><i data-lucide="eye" class="h-4 w-4"></i></button>
+                    </div>
                 </div>
 
                 <div>
                     <x-label for="profile-password-confirmation" value="Konfirmasi Password Baru" required />
-                    <x-input id="profile-password-confirmation" class="mt-2" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password" />
+                    <div class="relative mt-2">
+                        <x-input id="profile-password-confirmation" class="pr-12" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password" />
+                        <button type="button" data-password-toggle="profile-password-confirmation" class="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-600" aria-label="Tampilkan password" aria-pressed="false"><i data-lucide="eye" class="h-4 w-4"></i></button>
+                    </div>
                 </div>
 
                 <div class="flex justify-end">

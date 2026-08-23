@@ -78,22 +78,64 @@ class PublicRegistrationService
         $data['username'] = strtolower(trim((string) $data['username']));
 
         return DB::transaction(function () use ($data) {
-            $group = Group::query()
+            $groupIds = $data['group_ids'] ?? [];
+            $groupIds = is_array($groupIds) ? array_values(array_unique(array_map('intval', $groupIds))) : [];
+
+            if ($groupIds === [] && ! empty($data['group_id'])) {
+                $groupIds = [(int) $data['group_id']];
+            }
+
+            if ($groupIds === []) {
+                throw ValidationException::withMessages([
+                    'group_ids' => 'Pilih minimal satu halaqoh.',
+                ]);
+            }
+
+            $groups = Group::query()
                 ->active()
                 ->whereHas('program', fn (Builder $query) => $query
                     ->where('code', ProgramCode::Halaqoh->value))
                 ->lockForUpdate()
-                ->find($data['group_id']);
+                ->whereIn('id', $groupIds)
+                ->get()
+                ->keyBy('id');
 
-            if (! $group) {
+            if ($groups->count() !== count($groupIds)) {
                 throw ValidationException::withMessages([
-                    'group_id' => 'Halaqah tidak tersedia untuk pendaftaran.',
+                    'group_ids' => 'Satu atau lebih halaqoh tidak tersedia untuk pendaftaran.',
                 ]);
             }
 
-            $this->ensureGenderMatchesGroup($data['gender'], $group);
+            foreach ($groups as $group) {
+                $this->ensureGenderMatchesGroup($data['gender'], $group, 'group_ids');
+            }
+
             $this->ensureUsernameIsAvailable($data['username']);
             $this->ensureIdentityIsAvailable($data['full_name'], $data['phone']);
+
+            $role = Role::query()
+                ->active()
+                ->where('code', RoleCode::Member->value)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $user = $this->userManagementService->store([
+                'name' => $data['full_name'],
+                'username' => $data['username'],
+                'email' => $this->availableEmail($data['username']),
+                'password' => $data['password'],
+                'role_id' => $role->id,
+                'teacher_id' => null,
+                'gender' => $data['gender'],
+                'phone' => $data['phone'],
+                'address' => $data['address'] ?? null,
+                'status' => UserStatus::Active->value,
+            ]);
+
+            foreach ($groups as $group) {
+                $this->activateMembership($user, $group);
+            }
+
+            $firstGroupId = $groupIds[0];
 
             $registration = PublicRegistration::query()->create([
                 'full_name' => $data['full_name'],
@@ -101,18 +143,24 @@ class PublicRegistrationService
                 'gender' => $data['gender'],
                 'phone' => $data['phone'],
                 'address' => $data['address'] ?? null,
-                'group_id' => $group->id,
+                'birth_date' => $data['birth_date'] ?? null,
+                'group_id' => $firstGroupId,
+                'group_ids' => $groupIds,
                 'notes' => $data['notes'] ?? null,
                 'status' => PublicRegistrationStatus::Approved->value,
+                'user_id' => $user->id,
             ]);
 
-            Log::info('Pendaftaran publik masuk antrean review.', [
+            $registration->setRelation('selectedGroups', $groups->values());
+
+            Log::info('Pendaftaran publik membuat akun aktif.', [
                 'public_registration_id' => $registration->id,
-                'group_id' => $group->id,
+                'group_ids' => $groupIds,
+                'user_id' => $user->id,
                 'username' => $registration->username,
             ]);
 
-            return $registration->loadMissing('group');
+            return $registration->loadMissing('group', 'user');
         });
     }
 
@@ -362,7 +410,7 @@ class PublicRegistrationService
         ]);
     }
 
-    private function ensureGenderMatchesGroup(string $gender, Group $group): void
+    private function ensureGenderMatchesGroup(string $gender, Group $group, string $errorKey = 'group_id'): void
     {
         $audience = $group->resolvedAudienceGender();
 
@@ -371,7 +419,7 @@ class PublicRegistrationService
         }
 
         throw ValidationException::withMessages([
-            'group_id' => 'Halaqah tidak sesuai dengan jenis kelamin yang dipilih.',
+            $errorKey => 'Halaqah tidak sesuai dengan jenis kelamin yang dipilih.',
         ]);
     }
 
